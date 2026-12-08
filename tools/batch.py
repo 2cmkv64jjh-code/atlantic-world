@@ -15,6 +15,7 @@ MAP = {  # game city -> BBBike extract name
  'Stockholm': 'Stockholm', 'Gothenburg': 'Goeteborg', 'Oslo': 'Oslo', 'Helsinki': 'Helsinki', 'Moscow': 'Moscow', 'St. Petersburg': 'SanktPetersburg',
  'Kyiv': 'Kiew', 'Minsk': 'Minsk', 'Riga': 'Riga', 'Tallinn': 'Tallinn', 'Sofia': 'Sofia', 'Istanbul': 'Istanbul', 'Cairo': 'Cairo',
  'Alexandria': 'Alexandria', 'Baghdad': 'Baghdad', 'Damascus': 'Damaskus', 'Tehran': 'Tehran', 'Baku': 'Baku'}
+os.makedirs('dl', exist_ok=True)
 idx = json.load(open(f'{GAME}/geo/index.json'))
 done = set(json.load(open(f'{GAME}/geo/streets/index.json'))) if os.path.exists(f'{GAME}/geo/streets/index.json') else set()
 only = sys.argv[1].split(',') if len(sys.argv) > 1 else None
