@@ -29,8 +29,9 @@ It is tuned for desktop browsers for now.
 | `cityview.js` | 3D city view: real geography, real street plans (`PLANS`), era styling |
 | `grid.json`, `series.json` | Hex grid and the historical/projected data series |
 | `geo/*.json` | Real coastlines, rivers, lakes, built-up area and roads for 145 cities |
+| `geo/streets/*.json` | Real city blocks, parks and main streets for 77 cities, from OpenStreetMap |
 | `vendor/` | three.js (MIT licence in `vendor/THREE_LICENSE.txt`) |
-| `tools/` | Headless play-test scripts (Playwright + Chrome) |
+| `tools/` | Street-data builder (`build_streets.py`, `batch.py`) and headless play-test scripts |
 
 ## Real city plans
 
@@ -38,6 +39,23 @@ It is tuned for desktop browsers for now.
 each with the year it appeared (`since`) and, where relevant, disappeared (`until`).
 Coordinates are entered by hand from the real street plans, so they are approximate.
 Buildings themselves are generated from population, era and region, not surveyed.
+
+## Real streets
+
+77 cities are drawn on today's real street plan. `tools/build_streets.py` reads a city's OpenStreetMap
+extract, finds the blocks enclosed by streets, flags parks, and stores each block as a rotated rectangle
+(metres from the city centre). The city view maps them through its fisheye projection, uses small blocks
+where they are big enough to draw and the enclosing main-street block where they are not, and places its
+generated buildings on them. In earlier years the plan is trimmed to the city's size that year.
+
+```sh
+pip install osmium shapely
+python3 tools/batch.py              # every covered city (downloads BBBike extracts, ~20 s each)
+python3 tools/batch.py "Paris,Rome" # just these
+```
+
+Street data © OpenStreetMap contributors, available under the Open Database License (ODbL);
+extracts from BBBike. The files in `geo/streets/` are a derived database under the ODbL.
 
 ## Tests
 
@@ -52,5 +70,5 @@ python3 tools/endcheck.py                                              # final-t
 ## Still to come
 
 - The Python scripts that built `grid.json`, `series.json` and `geo/`
-- Real streets from OpenStreetMap, once the map-data sites are reachable
+- Real streets for the remaining 68 cities (BBBike has no ready extract for them)
 - A lighter mode for phones

@@ -149,6 +149,15 @@ async function loadGeo(c) {
   catch (e) { GEO[c.n] = null; }
   return GEO[c.n];
 }
+// real street plans from OpenStreetMap, only for cities listed in geo/streets/index.json
+const STREETS = {}; let STIDX = null;
+async function loadStreets(c) {
+  if (STREETS[c.n] !== undefined) return STREETS[c.n];
+  try { if (!STIDX) STIDX = await fetch('geo/streets/index.json').then(r => r.ok ? r.json() : []); const slug = GEOIDX && GEOIDX[c.n];
+    STREETS[c.n] = slug && STIDX.includes(slug) ? await fetch('geo/streets/' + slug + '.json').then(r => r.json()) : null; }
+  catch (e) { STREETS[c.n] = null; }
+  return STREETS[c.n];
+}
 // Builds land/water meshes and masks for the city from real coastlines, lakes and rivers, plus the real built-up footprint
 // shrunk to the city's size in the chosen year. The real world is compressed by k so the city fits the simulation.
 // ---------- REAL CITY PLANS: hand-encoded from the real street plans (lat/lon), each with the year it appeared ----------
@@ -658,6 +667,14 @@ function build(c, y) {
   const rail = built.rail;
   const onRail = (x, z) => rail && Math.abs((x - rail.px) * -rail.sa + (z - rail.pz) * rail.ca) < B * 0.55;
   const N = Math.ceil(Rc * 1.25 / B), blocks = [];
+  const SR = STREETS[c.n] && G0.warp ? realLayout(STREETS[c.n], G0, B, road) : null; built.realStreets = !!SR;
+  if (SR) {
+    SR.forEach((q, k) => { if (!inside(q.x, q.z) || isRes(q.x, q.z, Math.min(q.w, q.h) * 0.3) || onRail(q.x, q.z) || (G0.onMotorway && G0.onMotorway(q.x, q.z))) return;
+      const qc = Math.cos(q.rot), qs = Math.sin(q.rot);
+      if (![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, b2]) => !isWater(q.x + (a * q.w * qc - b2 * q.h * qs) * 0.45, q.z + (a * q.w * qs + b2 * q.h * qc) * 0.45))) return;
+      const d = Math.hypot(q.x, q.z) / Rc; blocks.push({ i: k, j: 99999, x: q.x, z: q.z, d, core: Math.exp(-d * d / 0.16), real: q }); });
+    built.notes.push(`Streets and blocks from today's real street plan (OpenStreetMap), trimmed to the city's ${y} size`);
+  } else
   for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
     const [x, z] = toW(i * B, j * B); if (!inside(x, z)) continue; if (isRes(x, z, B * 0.4) || onRail(x, z) || (G0.onMotorway && G0.onMotorway(x, z))) continue;
     const corner = [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, b]) => !isWater(...toW(i * B + a * B * 0.45, j * B + b * B * 0.45)));
@@ -682,30 +699,33 @@ function build(c, y) {
     const r = rng(seedOf(c.n) ^ Math.imul(b.i + 999, 73856093) ^ Math.imul(b.j + 999, 19349663)); r(); r();
     const key = b.i + ',' + b.j;
     // historic cores are irregular: nudge and twist blocks a little
-    const organic = era <= 1 || (!isNA && b.d < 0.42), rj = organic ? (r() - 0.5) * 0.22 : 0, rot = thetaGrid + rj;
+    const RB = b.real, bx = RB ? RB.w : bw, bz = RB ? RB.h : bw; // a real block is a rectangle of its own size and angle
+    const organic = !RB && (era <= 1 || (!isNA && b.d < 0.42)), rj = organic ? (r() - 0.5) * 0.22 : 0, rot = RB ? RB.rot : thetaGrid + rj;
     const px = b.x + (organic ? (r() - 0.5) * road * 0.8 : 0), pz = b.z + (organic ? (r() - 0.5) * road * 0.8 : 0);
-    const cr = Math.cos(rot), sr = Math.sin(rot);
-    lists.street.push([b.x, 0.06, b.z, B + 0.6, 0.12, B + 0.6, thetaGrid, streetCol]);
+    const cr = Math.cos(rot), sr = Math.sin(rot), sc = (lu, lv) => [px + lu * cr - lv * sr, pz + lu * sr + lv * cr];
+    lists.street.push(RB ? [b.x, 0.06, b.z, bx + road, 0.12, bz + road, rot, streetCol] : [b.x, 0.06, b.z, B + 0.6, 0.12, B + 0.6, thetaGrid, streetCol]);
     const pkv = G0.inPark ? G0.inPark(b.x, b.z) : 0; if (pkv === 2) continue; // a real square stays open
-    const isPark = pkv === 1 || parkSet.has(key) || (!G0.plan && r() < (era >= 2 ? 0.05 : 0.025) && b.d > 0.15) || (G0.plan && r() < 0.015 && b.d > 0.2);
-    lists.plate.push([px, 0.12, pz, bw + 3, 0.4, bw + 3, rot, isPark ? '#5f8a4c' : b.d > 0.72 && era >= 2 ? '#7d9a5a' : walkCol]);
-    if (isPark) { const nt = Math.round(bw * bw / 220); for (let k = 0; k < nt; k++) lists.park.push([px + (r() - 0.5) * bw * 0.9, pz + (r() - 0.5) * bw * 0.9, 0.7 + r() * 0.8]); continue; }
+    const isPark = pkv === 1 || parkSet.has(key) || (RB ? RB.park : (!G0.plan && r() < (era >= 2 ? 0.05 : 0.025) && b.d > 0.15) || (G0.plan && r() < 0.015 && b.d > 0.2));
+    lists.plate.push([px, 0.12, pz, RB ? bx : bw + 3, 0.4, RB ? bz : bw + 3, rot, isPark ? '#5f8a4c' : b.d > 0.72 && era >= 2 ? '#7d9a5a' : walkCol]);
+    if (isPark) { const nt = Math.round(bx * bz / 220); for (let k = 0; k < nt; k++) lists.park.push([...sc((r() - 0.5) * bx * 0.9, (r() - 0.5) * bz * 0.9), 0.7 + r() * 0.8]); continue; }
     // street trees on boulevards
-    if (era >= 2 && b.d < 0.8 && (b.i % 3 === 0)) for (let k = -1; k <= 1; k++) { const lu = -bw / 2 - road / 2, lv = k * bw / 3; lists.park.push([px + lu * cr - lv * sr, pz + lu * sr + lv * cr, 0.55]); }
+    if (era >= 2 && b.d < 0.8 && (b.i % 3 === 0) && bz > 12) for (let k = -1; k <= 1; k++) { const lu = -bx / 2 - road / 2, lv = k * bz / 3; lists.park.push([...sc(lu, lv), 0.55]); }
     const suburb = b.d > 0.72 && era >= 2, lowRise = b.d > 0.5 || era === 0;
-    if (towerRank.has(key)) { buildTower(lists, px, pz, bw, rot, towerRank.get(key), towerBlocks.length, towerCap, era, isNA, r, y); continue; }
+    if (towerRank.has(key)) { buildTower(lists, px, pz, RB ? Math.min(bx, bz) : bw, rot, towerRank.get(key), towerBlocks.length, towerCap, era, isNA, r, y); continue; }
     const historicCore = !isNA && era >= 2 && b.d < 0.45;
     if (suburb && ((site.reg === 'ortho' && y >= 1958 && !PZ) || (CIV('planned') && era >= 3))) { // Soviet-era microdistrict: prefab panel slabs among trees
       const fl = y < 1970 ? 5 : 9 + Math.floor(r() * 8), slabCol = pickP(['#d8d4c8', '#c9c4b8', '#e0dcd2', '#bcc4c8'], r);
-      for (const o of [-0.25, 0.25]) { const lu = 0, lv = o * bw; lists.stone.push([px + lu * cr - lv * sr, 0, pz + lu * sr + lv * cr, bw * 0.85, fl * 2.9, bw * 0.16, rot, slabCol]); lists.plate.push([px + lu * cr - lv * sr, fl * 2.9, pz + lu * sr + lv * cr, bw * 0.86, 0.6, bw * 0.17, rot, '#7a7a76']); }
-      for (let k = 0; k < 4; k++) lists.park.push([px + (r() - 0.5) * bw * 0.8, pz + (r() - 0.5) * bw * 0.2, 0.7]);
+      for (const o of [-0.25, 0.25]) { const lu = 0, lv = o * bz; lists.stone.push([px + lu * cr - lv * sr, 0, pz + lu * sr + lv * cr, bx * 0.85, fl * 2.9, bz * 0.16, rot, slabCol]); lists.plate.push([px + lu * cr - lv * sr, fl * 2.9, pz + lu * sr + lv * cr, bx * 0.86, 0.6, bz * 0.17, rot, '#7a7a76']); }
+      for (let k = 0; k < 4; k++) lists.park.push([...sc((r() - 0.5) * bx * 0.8, (r() - 0.5) * bz * 0.2), 0.7]);
       continue;
     }
     const terraces = suburb && era === 2 && (site.reg === 'north' || c.c === 'GBR');
-    const n = terraces ? 3 : suburb ? 2 : era <= 1 && !flatRoofs ? 3 : 2, cell = bw / n;
-    for (let a = 0; a < n; a++) for (let bb = 0; bb < n; bb++) {
+    const n = terraces ? 3 : suburb ? 2 : era <= 1 && !flatRoofs ? 3 : 2, cellT = bw / n;
+    const nx = RB ? Math.max(1, Math.round(bx / cellT)) : n, nz = RB ? Math.max(1, Math.round(bz / cellT)) : n, cellx = bx / nx, cellz = bz / nz, cell = Math.min(cellx, cellz);
+    for (let a = 0; a < nx; a++) for (let bb = 0; bb < nz; bb++) {
       if (suburb && !terraces && r() < 0.15) continue;
-      const lu = (a - (n - 1) / 2) * cell, lv = (bb - (n - 1) / 2) * cell, x = px + lu * cr - lv * sr, z = pz + lu * sr + lv * cr;
+      if (RB && nx > 2 && nz > 2 && a > 0 && a < nx - 1 && bb > 0 && bb < nz - 1 && !suburb && r() < 0.6) continue; // courtyards inside big perimeter blocks
+      const lu = (a - (nx - 1) / 2) * cellx, lv = (bb - (nz - 1) / 2) * cellz, x = px + lu * cr - lv * sr, z = pz + lu * sr + lv * cr;
       let floors, kind;
       if (terraces) { floors = 2; kind = 'row'; }
       else if (suburb) { floors = 1 + (r() < 0.4 ? 1 : 0); kind = 'house'; }
@@ -717,7 +737,7 @@ function build(c, y) {
       if (popK < 60) floors = Math.min(floors, 3);
       // terraces fill the plot; detached houses leave gardens
       const fill = terraces ? 0.94 : suburb ? 0.5 : kind === 'house' && era >= 2 ? 0.7 : 0.94;
-      const fh = kind === 'glass' ? 3.9 : 3.4, h = floors * fh * (0.92 + r() * 0.16), w = cell * fill * (0.9 + r() * 0.1), dd = cell * fill * (0.9 + r() * 0.1);
+      const fh = kind === 'glass' ? 3.9 : 3.4, h = floors * fh * (0.92 + r() * 0.16), w = cellx * fill * (0.9 + r() * 0.1), dd = cellz * fill * (0.9 + r() * 0.1);
       const col = pickP(walls, r);
       if (kind === 'house') {
         if (flatRoofs && !suburb) { // courtyard house: four wings around a patio
@@ -729,7 +749,7 @@ function build(c, y) {
         if (flatRoofs) lists.plate.push([x, h, z, w, 0.8, dd, rot, col]);
         else { lists.roof.push([x, h, z, w * 1.06, Math.max(2.5, Math.min(w, dd) * 0.42), dd * 1.06, rot + (r() < 0.5 ? 0 : Math.PI / 2), pickP(roofs, r)]); if (era <= 2 && y >= 1780 && (site.reg === 'north' || site.reg === 'na' || site.reg === 'ortho') && r() < 0.5) chimneys.push([x + w * 0.25 * cr, h + Math.min(w, dd) * 0.42, z + w * 0.25 * sr]); }
         }
-        if (suburb && era >= 3) for (let k = 0; k < 2; k++) lists.park.push([x + (r() - 0.5) * cell * 0.9, z + (r() - 0.5) * cell * 0.9, 0.5 + r() * 0.4]);
+        if (suburb && era >= 3) for (let k = 0; k < 2; k++) lists.park.push([x + (r() - 0.5) * cellx * 0.9, z + (r() - 0.5) * cellz * 0.9, 0.5 + r() * 0.4]);
       } else if (kind === 'row') {
         lists.brick.push([x, 0, z, w, h, dd, rot, era === 1 && site.reg !== 'med' && !flatRoofs ? pickP(PAL.wall[site.reg][1], r) : col]);
         if (site.reg === 'na' && era >= 2) { lists.plate.push([x, h, z, w * 1.04, 0.9, dd * 1.04, rot, '#6a5a4e']); if (solarOn && r() < 0.5) lists.plate.push([x, h + 0.9, z, w * 0.7, 0.35, dd * 0.6, rot, '#1d3352']); }
@@ -769,7 +789,7 @@ function build(c, y) {
   if (mansardCity) built.notes.push('Mansard roofs (Haussmann-style blocks)');
   if (((site.reg === 'ortho' && y >= 1958 && !PZ) || (CIV('planned') && era >= 3)) && era >= 3) built.notes.push('Prefabricated housing estates (microdistricts)');
   if (era === 2 && (site.reg === 'north' || c.c === 'GBR')) built.notes.push('Terraced streets in the inner suburbs');
-  const lines = roadLines(blocks, B, toW, inside); built.lines = lines; bridges(lines, era, isWater);
+  const lines = SR ? realLines(STREETS[c.n], G0, thetaGrid, inside) : roadLines(blocks, B, toW, inside); built.lines = lines; bridges(lines, era, isWater);
   if (c.c === 'NLD' || c.n === 'Venice') { // canal city: some streets are water
     const wm = new THREE.MeshStandardMaterial({ color: '#2f5a6e', roughness: 0.1, metalness: 0.1, envMapIntensity: 1.2 }), parts = [];
     for (const l of lines) { if (Math.round(l.u / B) % 2 || Math.abs(l.u) > Rc * 0.75) continue; const [mx, mz] = l.pt((l.v0 + l.v1) / 2); parts.push(at(new THREE.BoxGeometry(road * 0.75, 0.3, l.len), mx, 0.2, mz, 0, l.ang - thetaGrid)); }
@@ -831,7 +851,7 @@ function bridges(lines, era, isWater) {
   const parts = [], col = era <= 1 ? '#b5a88f' : era === 2 ? '#5a6068' : '#a3a39d', B = built.B;
   for (const l of lines) { if (!l.main && Math.round(l.u / B) % 3) continue;
     let inW = false, s0 = 0;
-    for (let v = l.v0 - B * 2; v <= l.v1 + B * 2; v += 4) { const [x, z] = l.pt(v), w = isWater(x, z);
+    const ext = l.real ? 0 : B * 2; for (let v = l.v0 - ext; v <= l.v1 + ext; v += 4) { const [x, z] = l.pt(v), w = isWater(x, z);
       if (w && !inW) { inW = true; s0 = v; }
       else if (!w && inW) { inW = false; const len = v - s0; if (len > 8 && len < [150, 240, 480, 700, 900][era]) { const [mx, mz] = l.pt((s0 + v) / 2), ang = l.ang - built.theta;
         parts.push(at(paint(new THREE.BoxGeometry(Math.min(16, B * 0.2), 2.2, len + 14), col), mx, 6, mz, 0, ang));
@@ -876,6 +896,39 @@ function waterNormals() { // multi-octave value noise -> normal map
 }
 
 // ---------- road graph & traffic ----------
+// ---------- REAL STREETS (OpenStreetMap blocks, see tools/build_streets.py) ----------
+// Each real block is a rotated rectangle in metres; the view compresses the outer metro, so blocks are mapped through
+// the city's fisheye warp. Where the small blocks would be too tiny to draw, their enclosing main-street block is used,
+// and blocks much bigger than a generated block get inner streets.
+function realLayout(S, G0, B, road) {
+  const warp = G0.warp, D = Math.PI / 1800, MIN = 7, gap = road * 0.45, out = [];
+  const toScene = (x, y, w, h, a) => { const t = a * D, ux = Math.cos(t) * w / 2, uy = Math.sin(t) * w / 2, vx = -Math.sin(t) * h / 2, vy = Math.cos(t) * h / 2;
+    const [cx, cz] = warp(x, y), [ax, az] = warp(x + ux, y + uy), [bx, bz] = warp(x - ux, y - uy), [px, pz] = warp(x + vx, y + vy), [qx, qz] = warp(x - vx, y - vy);
+    return { x: cx, z: cz, w: Math.hypot(ax - bx, az - bz), h: Math.hypot(px - qx, pz - qz), rot: Math.atan2(az - bz, ax - bx) }; };
+  const read = (a, n) => { const r = []; for (let i = 0; i < a.length; i += n) r.push(a.slice(i, i + n)); return r; };
+  const coarse = read(S.c, 6).map(q => Object.assign(toScene(...q), { park: q[5] & 1 })), fine = read(S.f, 7).map(q => Object.assign(toScene(...q), { park: q[5] & 1, parent: q[6] }));
+  const kids = new Map(); for (const f of fine) { if (!kids.has(f.parent)) kids.set(f.parent, []); kids.get(f.parent).push(f); }
+  const med = a => { const s = a.map(q => Math.min(q.w, q.h)).sort((p, q) => p - q); return s[s.length >> 1]; };
+  const push = q => { // big blocks get inner streets, so a main-street block reads as a neighbourhood, not one giant building
+    if (q.park || (q.w < B * 1.7 && q.h < B * 1.7)) { q.w -= Math.min(q.w * 0.3, gap); q.h -= Math.min(q.h * 0.3, gap); out.push(q); return; } // keep a visible street even where the map is squeezed
+    const nx = Math.max(1, Math.round(q.w / B)), nz = Math.max(1, Math.round(q.h / B)), sw = q.w / nx, sh = q.h / nz, c = Math.cos(q.rot), s = Math.sin(q.rot);
+    for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) { const u = (a - (nx - 1) / 2) * sw, v = (b - (nz - 1) / 2) * sh;
+      out.push({ x: q.x + u * c - v * s, z: q.z + u * s + v * c, w: nx > 1 ? Math.max(sw * 0.5, sw - road) : sw - Math.min(sw * 0.3, gap), h: nz > 1 ? Math.max(sh * 0.5, sh - road) : sh - Math.min(sh * 0.3, gap), rot: q.rot, park: 0 }); } };
+  coarse.forEach((q, k) => { const ch = kids.get(k); if (ch && med(ch) >= MIN) ch.forEach(f => { if (Math.min(f.w, f.h) >= MIN * 0.6) push(f); }); else if (Math.min(q.w, q.h) >= MIN * 0.6) push(q); });
+  for (const f of kids.get(-1) || []) if (Math.min(f.w, f.h) >= MIN) push(f);
+  return out;
+}
+// main streets as straight pieces in the same shape as the generated grid's street lines (traffic, lamps, bridges, street view)
+function realLines(S, G0, theta, inside) {
+  const lines = [], warp = G0.warp;
+  for (const wy of S.w) { const cls = wy[0], pts = []; for (let i = 1; i + 1 < wy.length; i += 2) pts.push(warp(wy[i], wy[i + 1]));
+    for (let i = 0; i + 1 < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], len = Math.hypot(x1 - x0, z1 - z0); if (len < 12) continue;
+      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2; if (!inside(mx, mz)) continue;
+      const dx = (x1 - x0) / len, dz = (z1 - z0) / len;
+      lines.push({ o: 0, real: true, cls, u: Math.hypot(mx, mz), v0: 0, v1: len, len, main: cls <= 2, ang: Math.atan2(dx, dz) + theta,
+        pt: (v, off = 0) => [x0 + dx * v + dz * off, z0 + dz * v - dx * off] }); } }
+  return lines;
+}
 function roadLines(blocks, B, toW, inside) {
   const set = new Set(blocks.map(b => b.i + ',' + b.j)), lines = [];
   for (const o of [0, 1]) {
@@ -1315,7 +1368,7 @@ function clickPick(e) {
 }
 let streetIdx = 0;
 function streetView() { // stand on a real street near the centre and look down it; each press picks another street
-  const ls = (built.lines || []).filter(l => l.len > 260 && Math.abs(l.u) < built.Rc * 0.6).sort((a, b) => Math.abs(a.u) - Math.abs(b.u));
+  const ls = (built.lines || []).filter(l => l.len > (l.real ? 60 : 260) && Math.abs(l.u) < built.Rc * 0.6).sort((a, b) => Math.abs(a.u) - Math.abs(b.u));
   if (!ls.length) return flyCam(0, 0, 90, 0.8, 1.2);
   const l = ls[streetIdx++ % Math.min(ls.length, 8)], v = Math.max(l.v0 + 40, Math.min(l.v1 - 160, -60)), [cx, cz] = l.pt(v, 0), [tx, tz] = l.pt(v + 140, 0);
   const s0 = performance.now(), fromT = controls.target.clone(), fromP = camera.position.clone(), toT = v3(tx, 8, tz), toP = v3(cx, 13, cz); lastInteract = s0 + 20000; autoRot = false; overlay.querySelector('#cv-rot').checked = false;
@@ -1356,14 +1409,14 @@ function worksHtml() {
       return `<div class="wk"><b>${esc(w.n)}</b><em>${esc(w.d)}</em><button ${state.prod >= st.cost ? '' : 'disabled'} onclick="CityView.buildHere('${w.id}')">Build · ${st.cost.toFixed(0)} ⚒</button></div>`; }).join('') + '</div>';
   } catch (e) { return ''; } }
 function buildHere(id) { if (!city || typeof buildWork !== 'function') return; if (buildWork(city.n, id)) { setYear(year); const w = WORKS.find(x => x.id === id); const lm = { park: null }[id]; overlay.querySelector('#cv-notes').dataset.focus = 'Built: ' + w.n; hudNotes(); } }
-function hudNotes() { const el = overlay.querySelector('#cv-notes'), f = el.dataset.focus; el.innerHTML = (f ? `<div class="cv-focus">📍 ${esc(f)}</div>` : '') + `<div class="kicker">What you're seeing</div>` + [...new Set(built.notes)].map(n => `<div>· ${esc(n)}</div>`).join('') + `<div class="note">Generated from this city's real population, districts and geography for ${year}. Buildings and street layout are illustrative, not a survey.</div>`; }
+function hudNotes() { const el = overlay.querySelector('#cv-notes'), f = el.dataset.focus; el.innerHTML = (f ? `<div class="cv-focus">📍 ${esc(f)}</div>` : '') + `<div class="kicker">What you're seeing</div>` + [...new Set(built.notes)].map(n => `<div>· ${esc(n)}</div>`).join('') + `<div class="note">Generated from this city's real population, districts and geography for ${year}. ${built.realStreets ? 'Streets and blocks follow today\'s real plan (map data © OpenStreetMap contributors); the buildings on them are illustrative.' : 'Buildings and street layout are illustrative, not a survey.'}</div>`; }
 function focus(k) { const lm = k.startsWith('W:') ? built.landmarks.find(l => l.k === 'WONDER' && l.w.id === k.slice(2)) : built.landmarks.find(l => l.k === k); if (lm) focusLm(lm); }
 
 // ---------- open / close ----------
 async function open(c, y) {
   if (!R3) init();
   overlay.classList.add('open'); document.body.classList.add('cv-open'); overlay.querySelector('#cv-card').innerHTML = '<div class="kicker">Loading the city…</div>';
-  await loadGeo(c);
+  await loadGeo(c); await loadStreets(c);
   city = c; year = Math.round((y || view.year) / 5) * 5; active = true; overlay.classList.add('open'); document.body.classList.add('cv-open');
   overlay.querySelector('#cv-notes').dataset.focus = ''; resize(); emitters = []; build(c, year);
   const Rc = built.Rc; controls.target.set(0, 0, 0); controls.maxDistance = Math.max(1200, Rc * 7);
