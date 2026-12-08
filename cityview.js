@@ -413,11 +413,14 @@ function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
     out.isWater = () => false; out.inUrban = (x, z) => Math.hypot(x, z) < Rc * wob(Math.atan2(z, x)); out.k = 1; out.S = 6000;
     const g = new THREE.Mesh(new THREE.CircleGeometry(12000, 48), new THREE.MeshStandardMaterial({ color: grass, roughness: 1 })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; root.add(g); site.water = null; site.river = null; return out;
   }
-  const Rreal = Math.max(700, geo.R * Math.min(1.6, Math.max(0.035, Math.sqrt(Math.max(popK, 1) / popRef))));
+  const RrealY = Math.max(700, geo.R * Math.min(1.6, Math.max(0.035, Math.sqrt(Math.max(popK, 1) / popRef))));
+  // Then & Now: the earlier photo borrows the later year's projection, so coast and rivers line up; the city itself keeps its own size
+  const Rreal = LOCK ? LOCK.Rreal : RrealY, RcW = LOCK ? LOCK.Rc : Rc;
   // fisheye mapping: near true scale at the centre, the outer metro compressed so the whole city fits
-  const r0 = Rreal * 0.1, LN = Math.log(1 + Rreal / r0), f = r => Rc * Math.log(1 + r / r0) / LN, fd = r => Rc / (LN * (r0 + r));
+  const r0 = Rreal * 0.1, LN = Math.log(1 + Rreal / r0), f = r => RcW * Math.log(1 + r / r0) / LN, fd = r => RcW / (LN * (r0 + r));
   const warp = (xr, yr) => { const rr = Math.hypot(xr, yr); if (rr < 1e-6) return [0, 0]; const q = f(rr) / rr; return [xr * q, -yr * q]; };
-  const S = Math.min(9000, Math.max(Rc * 3, f(geo.W))), N = 2048;
+  const S = Math.min(9000, Math.max(RcW * 3, f(geo.W))), N = 2048;
+  if (LOCK) Rc = Math.max(40, f(RrealY)); out.RcEff = Rc; // this year's city, measured in the borrowed projection
   out.k = fd(0); out.S = S; out.Rreal = Rreal; out.warp = warp; out.scaleAt = rr => fd(rr);
   const P = (xr, yr) => { const [x, z] = warp(xr, yr); return [(x + S) / (2 * S) * N, (z + S) / (2 * S) * N]; };
   const ll = (la, lo) => [(lo - (geo.lon ?? lo)) * Math.cos((geo.lat ?? la) * Math.PI / 180) * 111320, (la - (geo.lat ?? la)) * 110540]; out.ll = (la, lo) => warp(...ll(la, lo));
@@ -480,7 +483,7 @@ function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
   const outer = new THREE.Mesh(new THREE.RingGeometry(S * 0.999, 30000, 64, 1), geo.coastal && (() => { let w = 0; for (let i = 0; i < N; i += 16) for (const [px, py] of [[i, 0], [i, N - 1], [0, i], [N - 1, i]]) if (mask[(py * N + px) * 4] < 128) w++; return w > N / 16 * 2; })() ? waterMat : new THREE.MeshStandardMaterial({ color: grass, roughness: 1 }));
   outer.rotation.x = -Math.PI / 2; outer.rotation.z = Math.PI / 4; outer.position.y = -0.3; root.add(outer);
   // --- the real built-up footprint, scaled to the city of this year ---
-  const s = Rreal / geo.R, U = 1024, cu = document.createElement('canvas'); cu.width = cu.height = U; const u = cu.getContext('2d');
+  const s = RrealY / geo.R, U = 1024, cu = document.createElement('canvas'); cu.width = cu.height = U; const u = cu.getContext('2d');
   const PU = (xr, yr) => { const [x, z] = warp(xr * s, yr * s); return [(x + S) / (2 * S) * U, (z + S) / (2 * S) * U]; };
   u.fillStyle = '#000'; u.fillRect(0, 0, U, U); u.fillStyle = '#fff';
   if (geo.urban.length) for (const poly of geo.urban) { u.beginPath(); for (const ring of poly) { for (let i = 0; i < ring.length; i += 2) { const [px, py] = PU(ring[i], ring[i + 1]); i ? u.lineTo(px, py) : u.moveTo(px, py); } u.closePath(); } u.fill('evenodd'); }
@@ -581,9 +584,10 @@ function build(c, y) {
   systems.push({ update: (dt, t) => { waterMat.normalMap.offset.set(t * 0.002, t * 0.0015); } });
   const nRoot = root.children.length;
   let G0 = geoSetup(c, y, Rc, popK, site, era, grass, waterMat, WK);
+  if (LOCK && G0.RcEff) { Rc = G0.RcEff; built.Rc = Rc; }
   { // harbour and island cities lose much of their disc to water: give them more room so the land part is as big as it should be
     let land = 0, tot = 0; for (let a = 0; a < 48; a++) for (let rr = 0.15; rr < 1; rr += 0.12) { tot++; if (!G0.isWater(Math.cos(a / 48 * 6.283) * Rc * rr, Math.sin(a / 48 * 6.283) * Rc * rr)) land++; }
-    const lf = land / tot; if (lf < 0.8 && popK > 30) { while (root.children.length > nRoot) root.remove(root.children[root.children.length - 1]); built.notes.length = 0; Rc = Rc / Math.sqrt(Math.max(0.42, lf)); built.Rc = Rc; G0 = geoSetup(c, y, Rc, popK, site, era, grass, waterMat, WK); } }
+    const lf = land / tot; if (lf < 0.8 && popK > 30 && !LOCK) { while (root.children.length > nRoot) root.remove(root.children[root.children.length - 1]); built.notes.length = 0; Rc = Rc / Math.sqrt(Math.max(0.42, lf)); built.Rc = Rc; G0 = geoSetup(c, y, Rc, popK, site, era, grass, waterMat, WK); } }
   built.G0 = G0;
   const isWater = G0.isWater; built.isWater = isWater; built.geo = G0;
   const thetaGrid = G0.theta != null ? G0.theta : (rs() - 0.5) * 0.6 + (site.water ? Math.atan2(site.water.z, site.water.x) : 0);
@@ -701,6 +705,12 @@ function build(c, y) {
   // today's real skyline: towers where the tallest real buildings stand, at their real height (from 1995; earlier years and your own research keep the generated skyline)
   const useRealH = realOK && y >= 1995 && towerCap > 9 && (STREETS[c.n].h || []).length >= 200;
   if (useRealH) { const wonderAt = built.landmarks.filter(l => l.k === 'WONDER'), tall = blocks.filter(b => b.real.hmax >= 90 && !(b.real.hyear > y) && !wonderAt.some(l => Math.hypot(l.x - b.x, l.z - b.z) < 90)) /* skip where a wonder already stands (Eiffel Tower, Empire State) */.sort((p, q) => q.real.hmax - p.real.hmax).slice(0, 180); if (tall.length >= 3) { towerBlocks = tall; built.realSkyline = tall.length; } }
+  const realTowerKeys = new Set(built.realSkyline ? towerBlocks.map(b => b.i + ',' + b.j) : []);
+  // before 1995: real towers whose completion year is recorded rise in that year, among the generated ones
+  if (!built.realSkyline && realOK && y >= 1885 && towerCap > 9) {
+    const wonderAt = built.landmarks.filter(l => l.k === 'WONDER'), dated = blocks.filter(b => b.real.hmax >= 90 && b.real.hyear && b.real.hyear <= y && !wonderAt.some(l => Math.hypot(l.x - b.x, l.z - b.z) < 90));
+    if (dated.length) { const keys = new Set(dated.map(b => b.i + ',' + b.j)); towerBlocks = dated.concat(towerBlocks.filter(b => !keys.has(b.i + ',' + b.j)).slice(0, Math.max(0, towerBlocks.length - dated.length))); dated.forEach(b => realTowerKeys.add(b.i + ',' + b.j)); built.datedTowers = dated.length; }
+  }
   const towerRank = new Map(towerBlocks.map((b, k) => [b.i + ',' + b.j, k]));
   const parkBig = popK > 1500 && era >= 2 ? blocks.filter(b => b.d > 0.25 && b.d < 0.55).slice(0, Math.round(blocks.length * 0.03)) : [];
   const parkSet = new Set(parkBig.map(b => b.i + ',' + b.j));
@@ -726,7 +736,7 @@ function build(c, y) {
     // street trees on boulevards
     if (era >= 2 && b.d < 0.8 && (b.i % 3 === 0) && bz > 12) for (let k = -1; k <= 1; k++) { const lu = -bx / 2 - road / 2, lv = k * bz / 3; lists.park.push([...sc(lu, lv), 0.55]); }
     const suburb = b.d > 0.72 && era >= 2, lowRise = b.d > 0.5 || era === 0;
-    if (towerRank.has(key)) { buildTower(lists, px, pz, RB ? Math.min(bx, bz) : bw, rot, towerRank.get(key), towerBlocks.length, towerCap, era, isNA, r, y, built.realSkyline && RB ? Math.min(RB.hmax, era === 4 ? 700 : 560) : 0); continue; }
+    if (towerRank.has(key)) { buildTower(lists, px, pz, RB ? Math.min(bx, bz) : bw, rot, towerRank.get(key), towerBlocks.length, towerCap, era, isNA, r, y, realTowerKeys.has(key) && RB ? Math.min(RB.hmax, era === 4 ? 700 : 560) : 0, RB ? RB.hyear : 0); continue; }
     const historicCore = !isNA && era >= 2 && b.d < 0.45;
     if (suburb && ((site.reg === 'ortho' && y >= 1958 && !PZ) || (CIV('planned') && era >= 3))) { // Soviet-era microdistrict: prefab panel slabs among trees
       const fl = y < 1970 ? 5 : 9 + Math.floor(r() * 8), slabCol = pickP(['#d8d4c8', '#c9c4b8', '#e0dcd2', '#bcc4c8'], r);
@@ -801,6 +811,7 @@ function build(c, y) {
   const tankG = merge([cyl(1.6, 1.6, 3.2, '#7a5a44', 0, 1.6), cone(1.9, 1.4, '#5a4434', 0, 4.8), cyl(0.15, 0.15, 1.6, '#3a3a3a', 1.2, 0), cyl(0.15, 0.15, 1.6, '#3a3a3a', -1.2, 0)]);
   inst(tankG, M.v, lists.tank, ([x, y0, z], i, m) => { M4.compose(P3.set(x, y0, z), Q.identity(), S3.set(1, 1, 1)); m.setMatrixAt(i, M4); });
   if (deco.length) { const dm = new THREE.Mesh(merge(deco), M.vShiny); dm.castShadow = true; root.add(dm); }
+  if (built.datedTowers) built.notes.push(`${built.datedTowers} real tower${built.datedTowers > 1 ? 's' : ''} standing by ${y}, at their real heights (completion years from OpenStreetMap)`);
   if (useRealH) built.notes.push(built.realSkyline ? `Skyline: ${built.realSkyline} real towers at their real heights, and real block heights where mapped (OpenStreetMap)` : 'Real block heights where mapped (OpenStreetMap)');
   if (towerBlocks.length) built.notes.push(era === 2 ? 'Early skyscrapers (setback towers)' : isNA ? 'Downtown skyline' : 'High-rise business district outside the historic centre');
   if (mansardCity) built.notes.push('Mansard roofs (Haussmann-style blocks)');
@@ -842,9 +853,9 @@ function signs(L, x, z, w, d, h, rot, dist, r) {
   if (r() < 0.6 && h > 10) { const [bx, bz] = off(w * 0.38, d / 2 + 1.3); L.push([bx, 5, bz, 0.4, Math.min(h - 6, 5 + r() * 7), 3, rot, pal[Math.floor(r() * pal.length)]]); }
   if (y >= 2030 && h > 14 && r() < 0.4) { const [hx, hz] = off(0, d / 2 + 0.4); L.push([hx, h * 0.35, hz, w * 0.7, h * 0.4, 0.15, rot, col]); }
 }
-function buildTower(L, x, z, bw, rot, rank, total, cap, era, isNA, r, y, hReal = 0) { // hReal: the real tallest building on this block, in metres
+function buildTower(L, x, z, bw, rot, rank, total, cap, era, isNA, r, y, hReal = 0, hYear = 0) { // hReal: the real tallest building on this block, in metres
   const g = 1 - 0.7 * (rank / Math.max(1, total)), fl = hReal ? hReal / 3.9 : Math.max(10, cap * g * (0.5 + 0.5 * r())), H = fl * 3.9, cr = Math.cos(rot), sr = Math.sin(rot), D = L.deco;
-  if (era === 2 || y < 1958) { // setback masonry towers of the 1910s-50s
+  if (era === 2 || y < 1958 || (hReal && hYear && hYear < 1960)) { // setback masonry towers of the 1910s-50s (real ones too: Woolworth, the Seven Sisters)
     const col = pickP(['#d8cbb0', '#cdbf9f', '#c4b494', '#e0d6c2', '#b88a6a'], r), w = bw * (0.72 + r() * 0.2), d = bw * (0.72 + r() * 0.2); let y0 = 0;
     for (const [sc, f] of [[1, 0.48], [0.8, 0.27], [0.6, 0.15], [0.42, 0.1]]) { L.stone.push([x, y0, z, w * sc, H * f, d * sc, rot, col]); y0 += H * f; }
     const cr2 = r(); if (cr2 < 0.1) D.push(cone(w * 0.15, H * 0.14, '#d8dcdc', x, y0, z, 8)); else if (cr2 < 0.26) D.push(at(paint(new THREE.ConeGeometry(w * 0.3, H * 0.07, 4), '#6f8f8a'), x, y0 + H * 0.035, z, 0, Math.PI / 4 - rot)); else L.stone.push([x, y0, z, w * 0.22, 4, d * 0.22, rot, '#8a8f96']);
@@ -1274,22 +1285,25 @@ function init() {
   overlay.innerHTML = `<canvas id="cvc"></canvas>
   <div class="cv-card" id="cv-card"></div>
   <div class="cv-notes" id="cv-notes"></div>
+  <div class="cv-cmpw" id="cv-cmpw"></div>
   <div class="cv-bar plate">
-    <button class="ib" id="cv-play" title="Play through the decades">▶</button>
-    <button class="btn" id="cv-street" title="Fly down to street level" style="white-space:nowrap">🚶 Street</button><button class="btn" id="cv-over" title="Back to the overview" style="white-space:nowrap">🛩 Overview</button>
-    <div class="cv-yr"><b id="cv-year">1900</b><input id="cv-slider" type="range" min="1700" max="2060" step="5"></div>
-    <span class="cv-sep"></span>
-    <span title="Time of day">☀</span><input id="cv-tod" type="range" min="0" max="1" step="0.001" style="width:120px">
-    <label class="cv-chk"><input type="checkbox" id="cv-auto" checked> day cycle</label>
-    <label class="cv-chk"><input type="checkbox" id="cv-rot" checked> orbit</label>
-    <label class="cv-chk" title="Bloom glow on lights and windows"><input type="checkbox" id="cv-glow" checked> glow</label>
-    <label class="cv-chk" title="Period colour grade: engraving and sepia tones in early centuries, film looks in the 1900s"><input type="checkbox" id="cv-film" checked> period look</label>
-    <span class="cv-sep"></span>
-    <button class="btn" id="cv-close" style="white-space:nowrap">✕ Back to map</button>
+    <button class="ib" id="cv-play" title="Play through the decades" aria-label="Play through the decades">▶</button>
+    <button class="btn" id="cv-street" title="Fly down to street level" style="white-space:nowrap">🚶<span class="t"> Street</span></button><button class="btn" id="cv-over" title="Back to the overview" style="white-space:nowrap">🛩<span class="t"> Overview</span></button><button class="btn" id="cv-cmp" title="Then &amp; Now: compare this exact view with an earlier year" style="white-space:nowrap">⇆<span class="t"> Then &amp; Now</span></button>
+    <button class="btn cv-ph" id="cv-info" title="What you're seeing" aria-label="What you're seeing">ⓘ</button><button class="btn cv-ph" id="cv-more" title="More settings" aria-label="More settings">⚙</button>
+    <div class="cv-yr"><b id="cv-year">1900</b><input id="cv-slider" type="range" min="1700" max="2060" step="5" aria-label="Year"></div>
+    <span class="cv-sep cv-x"></span>
+    <span class="cv-x" title="Time of day">☀</span><input class="cv-x" id="cv-tod" type="range" min="0" max="1" step="0.001" style="width:120px" aria-label="Time of day">
+    <label class="cv-chk cv-x"><input type="checkbox" id="cv-auto" checked> day cycle</label>
+    <label class="cv-chk cv-x"><input type="checkbox" id="cv-rot" checked> orbit</label>
+    <label class="cv-chk cv-x" title="Bloom glow on lights and windows"><input type="checkbox" id="cv-glow" checked> glow</label>
+    <label class="cv-chk cv-x" title="Period colour grade: engraving and sepia tones in early centuries, film looks in the 1900s"><input type="checkbox" id="cv-film" checked> period look</label>
+    <span class="cv-sep cv-x"></span>
+    <button class="btn" id="cv-close" style="white-space:nowrap">✕<span class="t"> Back to map</span></button>
   </div>`;
   document.body.appendChild(overlay); canvas = overlay.querySelector('#cvc');
-  R3 = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  R3.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); R3.shadowMap.enabled = true; R3.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (PHONE) { overlay.classList.add('phone'); glowOn = false; overlay.querySelector('#cv-glow').checked = false; }
+  R3 = new THREE.WebGLRenderer({ canvas, antialias: !PHONE, powerPreference: 'high-performance' });
+  R3.setPixelRatio(Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 2)); R3.shadowMap.enabled = true; R3.shadowMap.type = PHONE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   R3.toneMapping = THREE.ACESFilmicToneMapping; R3.outputColorSpace = THREE.SRGBColorSpace;
   scene = new THREE.Scene(); scene.fog = new THREE.Fog('#b8c8d8', 1500, 9000);
   camera = new THREE.PerspectiveCamera(45, 1, 1, 30000);
@@ -1300,7 +1314,7 @@ function init() {
   const su = sky.material.uniforms; su.turbidity.value = 6; su.rayleigh.value = 1.6; su.mieCoefficient.value = 0.004; su.mieDirectionalG.value = 0.8;
   skyScene = new THREE.Scene(); const sky2 = new Sky(); sky2.scale.setScalar(1000); skyScene.add(sky2); skyScene.userData.sky = sky2;
   pmrem = new THREE.PMREMGenerator(R3);
-  sunL = new THREE.DirectionalLight('#fff4e0', 2.6); sunL.castShadow = true; sunL.shadow.mapSize.set(4096, 4096); sunL.shadow.bias = -0.0005; sunL.shadow.normalBias = 1.2; scene.add(sunL, sunL.target);
+  sunL = new THREE.DirectionalLight('#fff4e0', 2.6); sunL.castShadow = true; sunL.shadow.mapSize.set(PHONE ? 2048 : 4096, PHONE ? 2048 : 4096); sunL.shadow.bias = -0.0005; sunL.shadow.normalBias = 1.2; scene.add(sunL, sunL.target);
   moonL = new THREE.DirectionalLight('#8aa4d6', 0.25); scene.add(moonL);
   hemi = new THREE.HemisphereLight('#cfe0ff', '#5a4a38', 0.9); scene.add(hemi);
   const sp = []; for (let i = 0; i < 1500; i++) { const a = Math.random() * 6.28, e = Math.random() * 1.3 + 0.08, d = 15000; sp.push(Math.cos(a) * Math.cos(e) * d, Math.sin(e) * d, Math.sin(a) * Math.cos(e) * d); }
@@ -1316,18 +1330,67 @@ function init() {
   overlay.querySelector('#cv-play').onclick = togglePlay;
   overlay.querySelector('#cv-street').onclick = streetView;
   overlay.querySelector('#cv-over').onclick = () => flyCam(0, 0, built.Rc * 1.9, 0.8, 0.95);
+  overlay.querySelector('#cv-cmp').onclick = () => thenNow();
+  // phone: the card folds to its header (tap to open), notes and extra settings sit behind buttons
+  overlay.querySelector('#cv-card').addEventListener('click', e => { if (!overlay.classList.contains('phone') || e.target.closest('button,.dchip,.wk')) return; overlay.querySelector('#cv-card').classList.toggle('open'); overlay.querySelector('#cv-notes').classList.remove('show'); });
+  overlay.querySelector('#cv-info').onclick = () => { overlay.querySelector('#cv-notes').classList.toggle('show'); overlay.querySelector('#cv-card').classList.remove('open'); };
+  overlay.querySelector('#cv-more').onclick = () => overlay.classList.toggle('more');
   window.addEventListener('resize', () => { if (active) resize(); });
-  window.addEventListener('keydown', e => { if (active && e.key === 'Escape') { e.stopPropagation(); close(); } }, true);
+  window.addEventListener('keydown', e => { if (active && e.key === 'Escape') { e.stopPropagation(); const cw = overlay.querySelector('#cv-cmpw'); if (cw.classList.contains('open')) cw.className = 'cv-cmpw'; else close(); } }, true);
   canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', e => { if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5) clickPick(e); });
 }
+// ---------- THEN & NOW: two photographs of the same view, a century apart, with a draggable divider ----------
+// The city is rebuilt for each year, so the comparison is two stills taken from the current camera, each in its own period grade.
+let cmpThen = null, LOCK = null;
+// phones and small tablets: a lighter renderer and a folded interface
+const PHONE = window.matchMedia('(max-width: 759px), (pointer: coarse) and (max-width: 1100px)').matches;
+function snap(y) { year = y; emitters = []; build(city, y); setGrade(y); controls.update(); sunUpdate(true); if (!composer) makeComposer(); bloom.enabled = glowOn; composer.render(); return canvas.toDataURL('image/jpeg', 0.88); }
+function cmpFacts(a, b) {
+  const pa = cityPop(city, a), pb = cityPop(city, b), out = [];
+  if (pa > 0 && pb > 0) out.push(`<b>${fmtN(pa * 1000)}</b> people in ${a} → <b>${fmtN(pb * 1000)}</b> in ${b}` + (pa > 0 ? ` (${pb >= pa ? '+' : ''}${Math.round((pb / pa - 1) * 100)}%)` : ''));
+  else if (pb > 0) out.push(`Not yet founded in ${a}; <b>${fmtN(pb * 1000)}</b> people in ${b}`);
+  const P = PLANS[city.n], born = [], gone = [];
+  if (P) for (const it of P.items) { if (it.since != null && it.since > a && it.since <= b) born.push([it.since, it.name]); if (it.until != null && it.until > a && it.until <= b) gone.push([it.until, it.name]); }
+  for (const d of city.d || []) if (d[1] > a && d[1] <= b) born.push([d[1], (DISTRICTS[d[0]] || [d[0]])[0]]);
+  const fmt = l => l.sort((p, q) => p[0] - q[0]).slice(0, 7).map(([yy, n]) => `${esc(n)} <em>${yy}</em>`).join(' · ');
+  if (born.length) out.push('New since ' + a + ': ' + fmt(born));
+  if (gone.length) out.push('Gone: ' + fmt(gone));
+  return out.map(x => `<div>${x}</div>`).join('');
+}
+function thenNow(aYear) {
+  const w = overlay.querySelector('#cv-cmpw'), now = year, first = Math.max(1700, Math.ceil((firstYearOf(city) || 1700) / 50) * 50);
+  let a = aYear || cmpThen || Math.max(first, now >= 1900 ? now - 100 : 1700); a = Math.min(a, now - 5); if (a < 1700) return;
+  cmpThen = a; if (playT) togglePlay();
+  const keepRot = controls.autoRotate; controls.autoRotate = false; const keepAuto = autoTime; autoTime = false;
+  w.className = 'cv-cmpw open'; w.innerHTML = '<div class="cv-dev">Developing the photographs…</div>';
+  requestAnimationFrame(() => setTimeout(() => {
+    LOCK = built.geo && built.geo.Rreal ? { Rc: built.Rc, Rreal: built.geo.Rreal } : null; let imgA; try { imgA = snap(a); } finally { LOCK = null; } const imgB = snap(now); year = now; hud(); autoTime = keepAuto; controls.autoRotate = keepRot;
+    const chips = [1700, 1750, 1800, 1850, 1900, 1950, 2000].filter(y2 => y2 >= first && y2 < now).map(y2 => `<button class="${y2 === a ? 'on' : ''}" data-y="${y2}">${y2}</button>`).join('');
+    w.innerHTML = `<div class="cv-pics"><img class="b" src="${imgB}" alt="${esc(city.n)} in ${now}"><div class="a" style="width:50%"><img src="${imgA}" alt="${esc(city.n)} in ${a}"></div>
+      <div class="cv-div" style="left:50%"><span>⇆</span></div><div class="cv-tag l">${a}</div><div class="cv-tag r">${now}</div></div>
+      <div class="cv-cmpcap plate"><div class="kicker">Then &amp; Now · ${esc(city.n)}</div><div class="cv-facts">${cmpFacts(a, now)}</div>
+      <div class="cv-then">Then: ${chips}</div><div class="cv-act"><button class="btn" data-x="retake" title="Close, move the camera, then press Then &amp; Now again">↻ New view</button><button class="btn gold" data-x="close">✕ Close</button></div></div>`;
+    const pics = w.querySelector('.cv-pics'), A = w.querySelector('.a'), D = w.querySelector('.cv-div'), A_img = A.querySelector('img');
+    const fit = () => { A_img.style.width = pics.clientWidth + 'px'; }; fit();
+    const setX = px => { const r = pics.getBoundingClientRect(), f = Math.max(0, Math.min(1, (px - r.left) / r.width)); A.style.width = f * 100 + '%'; D.style.left = f * 100 + '%'; };
+    let drag = false; pics.onpointerdown = e => { drag = true; pics.setPointerCapture(e.pointerId); setX(e.clientX); };
+    pics.onpointermove = e => { if (drag) setX(e.clientX); }; pics.onpointerup = () => { drag = false; };
+    w.tabIndex = -1; w.focus(); w.onkeydown = e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const f = parseFloat(A.style.width) + (e.key === 'ArrowLeft' ? -5 : 5); const r = pics.getBoundingClientRect(); setX(r.left + r.width * f / 100); } if (e.key === 'Escape') { e.stopPropagation(); w.className = 'cv-cmpw'; } };
+    w.querySelectorAll('.cv-then button').forEach(bt => bt.onclick = () => thenNow(+bt.dataset.y));
+    w.querySelector('[data-x=close]').onclick = () => { w.className = 'cv-cmpw'; };
+    w.querySelector('[data-x=retake]').onclick = () => { w.className = 'cv-cmpw'; overlay.querySelector('#cv-cmp').classList.add('pulse'); setTimeout(() => overlay.querySelector('#cv-cmp').classList.remove('pulse'), 2400); };
+    window.addEventListener('resize', fit);
+  }, 30));
+}
+function firstYearOf(c) { for (let y = 1700; y <= 2060; y += 10) if (cityPop(c, y) >= 1) return y; return 1700; }
 let downAt = null, autoRotPause = false, playT = 0;
 function togglePlay() { const b = overlay.querySelector('#cv-play'); if (playT) { clearInterval(playT); playT = 0; b.textContent = '▶'; return; } b.textContent = '❚❚';
   playT = setInterval(() => { let y2 = year + 10; if (y2 > 2060) y2 = 1700; overlay.querySelector('#cv-slider').value = y2; setYear(y2); }, 1400); }
 let composer = null, bloom = null, glowOn = true;
 function makeComposer() {
   const w = window.innerWidth, h = window.innerHeight, pr = R3.getPixelRatio();
-  const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 });
+  const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: PHONE ? 0 : 4 });
   composer = new EffectComposer(R3, rt); composer.addPass(new RenderPass(scene, camera));
   bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.3, 0.55, 0.85); composer.addPass(bloom); composer.addPass(new OutputPass());
   grade = new ShaderPass(GradeShader); composer.addPass(grade); setGrade(year || 2000);
@@ -1451,5 +1514,5 @@ async function open(c, y) {
   camera.position.set(Math.cos(away) * Rc * 1.5, Rc * 0.8 + 70, Math.sin(away) * Rc * 1.5);
   tod = 0.36; autoTime = overlay.querySelector('#cv-auto').checked; sunUpdate(true); hud(); last = performance.now(); raf = requestAnimationFrame(frame);
 }
-function close() { if (!overlay) return; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
-window.CityView = { buildHere, _built: () => built, _top: (h = 1900) => { controls.target.set(0, 0, 0); camera.position.set(0, h, 1); controls.update(); },  open, close, focus, get active() { return active; } };
+function close() { if (!overlay) return; overlay.querySelector('#cv-cmpw').className = 'cv-cmpw'; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
+window.CityView = { buildHere, thenNow, _built: () => built, _top: (h = 1900) => { controls.target.set(0, 0, 0); camera.position.set(0, h, 1); controls.update(); },  open, close, focus, get active() { return active; } };

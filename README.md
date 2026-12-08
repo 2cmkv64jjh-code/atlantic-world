@@ -61,8 +61,22 @@ From 1995 on, cities with enough mapped heights also get their real skyline: OSM
 `building:levels` give each block its typical height, and blocks whose tallest building is 90 m or more
 get a tower at that building's real height, appearing only from its completion year where that is
 tagged. Towers, masts, chimneys, monuments and religious buildings are left out (the game draws its own
-landmarks), and no real tower is drawn where a world wonder already stands. Earlier years keep the
-generated skyline.
+landmarks), and no real tower is drawn where a world wonder already stands. Before 1995 the generated
+skyline is kept, but real towers whose completion year is known (from 1885 on) join it once built, so
+New York in 1930 or Moscow in 1960 shows its real early skyscrapers. Real towers finished before 1960
+are drawn in the masonry setback style.
+
+## Then & Now
+
+The ⇆ button in the city view shows the same city in two years side by side with a draggable divider
+(default: the city's first year against the current one). Both pictures use the later year's projection,
+so streets and the river line up and the city's growth shows as spread. Esc closes it.
+
+## Phones
+
+On narrow or touch screens the city view switches to a lighter mode: smaller render resolution, no
+antialiasing or glow, smaller shadow map, and a compact toolbar where the city card (ⓘ) and settings (⚙)
+open on demand. On desktop the toolbar labels collapse to icons below 1350 px.
 
 Street data © OpenStreetMap contributors, available under the Open Database License (ODbL);
 extracts from BBBike. The files in `geo/streets/` are a derived database under the ODbL.
@@ -75,10 +89,12 @@ With the game served on port 8765:
 python3 tools/playtest.py http://localhost:8765/index.html GBR out/   # full campaign, screenshots, error report
 python3 tools/citycheck.py "Lisbon,Milan" 1750,1900,2020 out/ shots    # open cities in given years
 python3 tools/endcheck.py                                              # final-turn and turn-counter check
+python3 tools/notes.py "New York:1930,Moscow:1960" out/sky             # skyline notes (+ screenshots)
+python3 tools/cmptest.py                                               # Then & Now comparison
+python3 tools/phone.py                                                 # phone layout at 390×844
 ```
 
 ## Still to come
 
 - The Python scripts that built `grid.json`, `series.json` and `geo/`
 - Real streets for Atlanta
-- A lighter mode for phones
