@@ -72,6 +72,34 @@ The ⇆ button in the city view shows the same city in two years side by side wi
 (default: the city's first year against the current one). Both pictures use the later year's projection,
 so streets and the river line up and the city's growth shows as spread. Esc closes it.
 
+The ▶ Time-lapse button in Then & Now renders the city every 5–25 years between the two years, all in
+the later year's projection, and plays them as a crossfading film with a scrubber and a caption of what
+was built between frames.
+
+## Street level
+
+The 🚶 street view stands at eye level on a real main street near the centre. It skips motorways,
+streets over water (bridges) and spots where a ray test finds a building in the way. Along the streets:
+
+- lamp posts by lighting era (oil lanterns, gas lamps, electric globes, modern steel poles)
+- market stalls, pumps and barrels before about 1860
+- post boxes where the colours are documented: British pillar boxes from 1853 (green 1859–74, red after),
+  Irish green after 1922, Canadian red, and US boxes from 1858 (green, olive drab after WWI,
+  red-white-blue 1955–71, blue after)
+- advertising columns (Berlin from 1855, Paris's Morris columns from 1868, other countries later)
+- London's red K2 phone kiosks from 1926, phone booths elsewhere 1950–2010
+- newspaper kiosks (1860–1990), bus shelters (from 1950), bike-share docks (from 2010, large cities),
+  café terraces (France, Italy, Spain and others, from 1880) and benches (from 1850)
+
+## More real plans
+
+45 cities have hand-entered plans. The 10 added last (Prague, Warsaw, Munich, Hamburg, Cairo, Oslo,
+Helsinki, Ottawa, Vancouver, Kyiv) take their geometry from OpenStreetMap by name with
+`tools/plan_from_osm.py city.pbf LAT,LON "Name|street" "Name|park"` and their years from published
+histories (e.g. Saxon Garden 1727, Marszałkowska 1757, Englischer Garten 1789, Esplanadi 1818,
+Rideau Canal 1832, Stanley Park 1888, Mönckebergstraße 1909). A few years are approximate
+(Letná Gardens, Vinohradská, Aleje Jerozolimskie, Bygdøy allé, Shevchenko Park).
+
 ## Phones
 
 On narrow or touch screens the city view switches to a lighter mode: smaller render resolution, no
@@ -92,6 +120,8 @@ python3 tools/endcheck.py                                              # final-t
 python3 tools/notes.py "New York:1930,Moscow:1960" out/sky             # skyline notes (+ screenshots)
 python3 tools/cmptest.py                                               # Then & Now comparison
 python3 tools/phone.py                                                 # phone layout at 390×844
+python3 tools/lapsetest.py Chicago 2020 1850 out/lapse                 # time-lapse: frames, scrub, back
+python3 tools/look.py "Paris:1890,London:1950" out/look                # aerial + street-level screenshots
 ```
 
 ## Still to come

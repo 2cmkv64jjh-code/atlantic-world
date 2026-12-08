@@ -365,6 +365,74 @@ const PLANS = {
     { k: 'park', c: [46.8010, -71.2160], rx: 1200, ry: 400, rot: 30, since: 1908, name: 'Plains of Abraham' },
     { k: 'blvd', pts: [[46.8100, -71.2140], [46.8050, -71.2250], [46.7990, -71.2380]], w: 34, tree: 1, since: 1800, name: 'Grande Allée' },
     { k: 'park', c: [46.8122, -71.2047], r: 60, plaza: 1, since: 1700, name: "Place d'Armes" }] },
+  // 10 more (Dec 2026): geometry from OpenStreetMap by name (tools/plan_from_osm.py), years from sources (see README)
+  'Prague': { items: [
+    { k: 'park', c: [50.0815, 14.4273], rx: 49, ry: 297, rot: 135, plaza: 1, since: 1700, name: 'Wenceslas Square' },
+    { k: 'park', c: [50.0875, 14.4209], rx: 72, ry: 79, rot: 58, plaza: 1, since: 1700, name: 'Old Town Square' },
+    { k: 'blvd', pts: [[50.0844, 14.4237], [50.0872, 14.4284]], w: 28, tree: 1, since: 1760, name: 'Na Příkopě (the filled moat)' },
+    { k: 'blvd', pts: [[50.0815, 14.4157], [50.0830, 14.4218]], w: 24, since: 1781, name: 'Národní' },
+    { k: 'park', c: [50.0758, 14.4199], rx: 80, ry: 286, rot: 7, since: 1863, name: 'Charles Square garden' },
+    { k: 'park', c: [50.1059, 14.4194], rx: 313, ry: 701, rot: 83, since: 1804, name: 'Stromovka' },
+    { k: 'park', c: [50.0961, 14.4180], rx: 211, ry: 635, rot: 77, since: 1860, name: 'Letná Gardens' },
+    { k: 'blvd', pts: [[50.0776, 14.4570], [50.0769, 14.4892]], w: 26, since: 1875, name: 'Vinohradská' }] },
+  'Warsaw': { items: [
+    { k: 'blvd', pts: [[52.2470, 21.0135], [52.2436, 21.0144], [52.2382, 21.0176], [52.2349, 21.0187], [52.2322, 21.0202]], w: 28, since: 1700, name: 'Royal Route (Krakowskie Przedmieście, Nowy Świat)' },
+    { k: 'blvd', pts: [[52.2277, 21.0231], [52.2206, 21.0249]], w: 40, tree: 1, since: 1724, name: 'Aleje Ujazdowskie' },
+    { k: 'park', c: [52.2406, 21.0082], rx: 213, ry: 231, rot: 64, since: 1727, name: 'Saxon Garden' },
+    { k: 'park', c: [52.2133, 21.0337], rx: 444, ry: 509, rot: 5, since: 1778, name: 'Łazienki Park' },
+    { k: 'blvd', pts: [[52.2424, 21.0035], [52.2301, 21.0120]], w: 34, since: 1757, name: 'Marszałkowska' },
+    { k: 'blvd', pts: [[52.2317, 21.0227], [52.2289, 21.0040], [52.2250, 20.9886]], w: 40, since: 1770, name: 'Aleje Jerozolimskie' },
+    { k: 'park', c: [52.2317, 21.0060], rx: 132, ry: 141, rot: 172, plaza: 1, since: 1955, name: 'Parade Square (Palace of Culture)' }] },
+  'Munich': { items: [
+    { k: 'park', c: [48.1666, 11.6066], rx: 495, ry: 2508, rot: 31, since: 1789, name: 'Englischer Garten' },
+    { k: 'park', c: [48.1427, 11.5804], rx: 113, ry: 185, rot: 106, since: 1700, name: 'Hofgarten' },
+    { k: 'blvd', pts: [[48.1442, 11.5785], [48.1521, 11.5822]], w: 40, since: 1830, name: 'Ludwigstraße' },
+    { k: 'blvd', pts: [[48.1633, 11.5865], [48.1843, 11.5847]], w: 34, tree: 1, since: 1700, name: 'Leopoldstraße' },
+    { k: 'blvd', pts: [[48.1381, 11.5856], [48.1367, 11.5930]], w: 36, tree: 1, since: 1853, name: 'Maximilianstraße' },
+    { k: 'blvd', pts: [[48.1437, 11.5844], [48.1416, 11.5956], [48.1397, 11.6052]], w: 34, since: 1891, name: 'Prinzregentenstraße' },
+    { k: 'park', c: [48.1313, 11.5494], rx: 308, ry: 473, rot: 177, plaza: 1, since: 1810, name: 'Theresienwiese (Oktoberfest)' },
+    { k: 'park', c: [48.1707, 11.5508], rx: 567, ry: 702, rot: 28, since: 1972, name: 'Olympiapark' }] },
+  'Hamburg': { items: [
+    { k: 'blvd', pts: [[53.5546, 9.9904], [53.5520, 9.9946]], w: 30, tree: 1, since: 1700, name: 'Jungfernstieg' },
+    { k: 'blvd', pts: [[53.5505, 9.9945], [53.5518, 10.0057]], w: 28, since: 1909, name: 'Mönckebergstraße' },
+    { k: 'park', c: [53.5620, 9.9815], rx: 193, ry: 287, rot: 90, since: 1930, name: 'Planten un Blomen' }] },
+  'Cairo': { items: [
+    { k: 'park', c: [30.0444, 31.2357], r: 120, plaza: 1, since: 1865, name: 'Tahrir Square (Ismailia Square until 1952)' },
+    { k: 'blvd', pts: [[30.0477, 31.2386], [30.0495, 31.2442], [30.0494, 31.2467]], w: 30, since: 1870, name: 'Qasr El Nil Street' },
+    { k: 'blvd', pts: [[30.0280, 31.2323], [30.0442, 31.2361]], w: 28, since: 1700, name: 'Qasr El Eini Street' },
+    { k: 'park', c: [30.0406, 31.2648], rx: 158, ry: 570, rot: 32, since: 2005, name: 'Al-Azhar Park' }] },
+  'Oslo': { items: [
+    { k: 'blvd', pts: [[59.9162, 10.7307], [59.9111, 10.7499]], w: 32, tree: 1, since: 1848, name: 'Karl Johans gate' },
+    { k: 'park', c: [59.9172, 10.7282], rx: 237, ry: 285, rot: 92, since: 1848, name: 'Palace Park' },
+    { k: 'park', c: [59.9146, 10.7344], rx: 47, ry: 100, rot: 120, since: 1840, name: 'Studenterlunden' },
+    { k: 'park', c: [59.9268, 10.7019], rx: 337, ry: 390, rot: 174, since: 1904, name: 'Frogner Park' },
+    { k: 'blvd', pts: [[59.9148, 10.7169], [59.9186, 10.7043], [59.9193, 10.6955]], w: 30, tree: 1, since: 1880, name: 'Bygdøy allé' }] },
+  'Helsinki': { items: [
+    { k: 'green', pts: [[60.1677, 24.9522], [60.1671, 24.9427]], w: 70, since: 1818, name: 'Esplanadi' },
+    { k: 'park', c: [60.1695, 24.9523], rx: 50, ry: 85, rot: 87, plaza: 1, since: 1822, name: 'Senate Square' },
+    { k: 'blvd', pts: [[60.1619, 24.9300], [60.1667, 24.9435]], w: 36, tree: 1, since: 1812, name: 'Bulevardi' },
+    { k: 'blvd', pts: [[60.1668, 24.9430], [60.1889, 24.9177], [60.1955, 24.9020], [60.2081, 24.8994]], w: 36, since: 1812, name: 'Mannerheimintie' },
+    { k: 'park', c: [60.1584, 24.9752], rx: 584, ry: 1330, rot: 93, since: 1834, name: 'Kaivopuisto' }] },
+  'Ottawa': { items: [
+    { k: 'canal', pts: [[45.4244, -75.6945], [45.4189, -75.6807], [45.4121, -75.6834], [45.4002, -75.6791], [45.3914, -75.7007], [45.3847, -75.6999]], w: 32, since: 1832, name: 'Rideau Canal' },
+    { k: 'blvd', pts: [[45.4205, -75.7049], [45.4188, -75.7091], [45.4188, -75.7120], [45.4145, -75.7184]], w: 30, since: 1827, name: 'Wellington Street' },
+    { k: 'blvd', pts: [[45.4194, -75.7054], [45.4236, -75.6957]], w: 22, since: 1827, name: 'Sparks Street' },
+    { k: 'blvd', pts: [[45.4123, -75.6855], [45.4192, -75.6915]], w: 24, since: 1850, name: 'Elgin Street' },
+    { k: 'park', c: [45.4274, -75.6973], rx: 74, ry: 198, rot: 139, since: 1874, name: "Major's Hill Park" }] },
+  'Vancouver': { items: [
+    { k: 'park', c: [49.3022, -123.1425], rx: 993, ry: 1243, rot: 67, since: 1888, name: 'Stanley Park' },
+    { k: 'blvd', pts: [[49.2109, -123.1405], [49.2665, -123.1385], [49.2840, -123.1190]], w: 30, since: 1886, name: 'Granville Street' },
+    { k: 'blvd', pts: [[49.2786, -123.1120], [49.2939, -123.1357]], w: 30, since: 1886, name: 'West Georgia Street' },
+    { k: 'blvd', pts: [[49.2776, -123.1140], [49.2934, -123.1384]], w: 24, since: 1890, name: 'Robson Street' },
+    { k: 'park', c: [49.2409, -123.1118], rx: 404, ry: 421, rot: 92, since: 1940, name: 'Queen Elizabeth Park' }] },
+  'Kyiv': { items: [
+    { k: 'blvd', pts: [[50.4523, 30.5271], [50.4479, 30.5221], [50.4412, 30.5207], [50.4387, 30.5220]], w: 40, tree: 1, since: 1797, name: 'Khreshchatyk' },
+    { k: 'park', c: [50.4496, 30.5248], rx: 55, ry: 72, rot: 118, plaza: 1, since: 1876, name: 'Maidan Nezalezhnosti' },
+    { k: 'blvd', pts: [[50.4537, 30.5170], [50.4326, 30.5079]], w: 26, since: 1700, name: 'Volodymyrska Street' },
+    { k: 'blvd', pts: [[50.4464, 30.4951], [50.4423, 30.5201]], w: 44, tree: 1, since: 1835, name: 'Shevchenko Boulevard' },
+    { k: 'park', c: [50.4562, 30.5256], rx: 150, ry: 221, rot: 151, since: 1853, name: 'Volodymyr Hill' },
+    { k: 'park', c: [50.4467, 30.5407], rx: 164, ry: 242, rot: 131, since: 1874, name: 'Mariinskyi Park' },
+    { k: 'park', c: [50.4417, 30.5131], rx: 92, ry: 196, rot: 14, since: 1860, name: 'Shevchenko Park' }] },
   'Havana': { items: [
     { k: 'wall', pts: [[23.1430, -82.3570], [23.1400, -82.3590], [23.1350, -82.3570], [23.1320, -82.3530], [23.1310, -82.3480]], w: 60, until: 1863, name: 'City walls' },
     { k: 'blvd', pts: [[23.1460, -82.3570], [23.1400, -82.3590], [23.1350, -82.3600]], w: 40, tree: 1, since: 1772, name: 'Paseo del Prado' },
@@ -833,6 +901,7 @@ function build(c, y) {
   // ----- life -----
   traffic(lines, era, popK, site, r);
   streetLamps(lines, era, Rc, r);
+  streetFurniture(lines, era, Rc, r, y, c.c, isWater);
   if (site.water || site.river) boats(era, Rc, site, isWater, r, ds.has('PORT'));
   smoke();
   clouds(r, Rc);
@@ -1033,6 +1102,83 @@ function streetLamps(lines, era, Rc, r) {
   pim.renderOrder = 2; root.add(pim);
   systems.push({ update: () => { mat.opacity = U.uNight.value * 0.95; pm.opacity = U.uNight.value * (era <= 1 ? 0.28 : era === 4 ? 0.14 : 0.3); } });
   built.notes.push(U.uLight.value > 1 ? 'Electric street lighting' : U.uLight.value > 0.7 ? 'Gas street lamps' : 'Oil lanterns in the old centre');
+}
+// ---------- street furniture: lamp posts, post boxes, kiosks, columns, stalls, shelters, bike docks ----------
+// Dated by real introductions: British pillar boxes from 1853 (green 1859–74, then red); US collection boxes from the late
+// 1850s (green, olive drab after WWI, red-white-blue 1955–71, then blue); Berlin's advertising columns from 1855, Paris's
+// Morris columns from 1868; London's red K2 phone kiosks from 1926.
+const COLUMN_SINCE = { DEU: 1855, AUT: 1860, CHE: 1865, CZE: 1870, POL: 1870, HUN: 1870, FRA: 1868, BEL: 1870, NLD: 1880, DNK: 1880, ESP: 1880, ITA: 1880, PRT: 1885 };
+const CAFE = new Set(['FRA', 'ITA', 'ESP', 'PRT', 'BEL', 'AUT', 'GRC', 'CHE', 'NLD', 'DEU', 'HUN', 'CZE', 'TUR', 'MAR', 'TUN', 'DZA']);
+function postBoxCol(cc, y) {
+  if (cc === 'GBR' || (cc === 'IRL' && y < 1922)) return y < 1853 ? null : y >= 1859 && y < 1874 ? '#2f5a3a' : '#c0231e';
+  if (cc === 'IRL') return '#2f7a46';
+  if (cc === 'CAN') return y < 1860 ? null : '#c0231e';
+  if (cc === 'USA') return y < 1858 ? null : y < 1918 ? '#2f4a32' : y < 1955 ? '#5b5a3a' : y < 1971 ? '#2a3f7a' : '#1f3a78';
+  return null;
+}
+function streetFurniture(lines, era, Rc, r, y, cc, isWater) {
+  const core = lines.filter(l => Math.abs(l.u) < Rc * (era <= 1 ? 0.45 : 0.6) && l.cls !== 1);
+  if (!core.length) return;
+  const kinds = {}, add = (k, x, z, ang) => (kinds[k] = kinds[k] || []).push([x, z, ang]);
+  const W = isWater || (() => false), mains = core.filter(l => l.main || !l.real), light = U.uLight.value;
+  const pbCol = postBoxCol(cc, y), colSince = COLUMN_SINCE[cc], cafe = CAFE.has(cc) && y >= 1880;
+  const big = built.popK > 400, uk = cc === 'GBR' || (cc === 'IRL' && y < 1922);
+  for (const l of core) {
+    const step = [60, 40, 30, 24, 24][era], ang = l.ang - built.theta;
+    for (let v = l.v0 + step / 2; v < l.v1; v += step) { const [x, z] = l.pt(v, 6); if (W(x, z)) continue; add(light > 1 ? 'lampE' : light > 0.7 ? 'lampG' : 'lampO', x, z, ang); }
+  }
+  for (const l of mains) {
+    const ang = l.ang - built.theta;
+    for (let v = l.v0 + 10; v < l.v1 - 10; v += 22) {
+      const side = r() < 0.5 ? 1 : -1, [x, z] = l.pt(v, side * 7.5); if (W(x, z)) continue; const q = r();
+      if (era <= 1 && y < 1860) { if (q < 0.10 && Math.abs(l.u) < Rc * 0.3) add('stall', x, z, ang); else if (q < 0.16) add('pump', x, z, ang); else if (q < 0.24) add('barrel', x, z, ang); continue; }
+      if (pbCol && q < 0.07) { add('post', x, z, ang); continue; }
+      if (colSince && y >= colSince && q < 0.13) { add('column', x, z, ang); continue; }
+      if (uk && y >= 1926 && q < 0.18) { add('k2', x, z, ang); continue; }
+      if (!uk && y >= 1950 && y < 2010 && q < 0.17) { add('booth', x, z, ang); continue; }
+      if (y >= 1860 && y < 1990 && era >= 2 && q < 0.22 && cc !== 'USA' && cc !== 'CAN') { add('kiosk', x, z, ang); continue; }
+      if (y >= 1950 && q < 0.30) { add('shelter', x, z, ang); continue; }
+      if (y >= 2010 && big && q < 0.38) { add('bikes', x, z, ang); continue; }
+      if (cafe && q < 0.52) { add('cafe', x, z, ang); continue; }
+      if (y >= 1850 && q < 0.62) add('bench', x, z, ang);
+    }
+  }
+  const pole = era >= 3 ? '#5c6168' : '#23262a';
+  const G = {
+    lampO: () => merge([box(0.22, 3.6, 0.22, '#3a2c20'), box(0.55, 0.7, 0.55, '#d8b060', 0, 3.6)]),
+    lampG: () => merge([cyl(0.12, 0.2, 4.2, '#1f2326', 0, 0, 0, 6), box(0.6, 0.8, 0.6, '#efe2b0', 0, 4.2), cone(0.5, 0.4, '#1f2326', 0, 5.0, 0, 4)]),
+    lampE: () => era >= 3 ? merge([cyl(0.1, 0.16, 7.5, pole, 0, 0, 0, 6), box(0.2, 0.2, 2.2, pole, 0, 7.4, -1), box(0.5, 0.18, 0.9, '#f4f0e0', 0, 7.25, -2)])
+      : merge([cyl(0.12, 0.2, 5.4, '#1f2326', 0, 0, 0, 6), sph(0.42, '#f4ecd0', 0, 5.8, 0, 1, 8)]),
+    stall: () => merge([box(3.2, 0.9, 1.6, '#7a5a3a'), box(3.6, 0.15, 2.2, '#c9b48a', 0, 2.2), box(0.12, 2.2, 0.12, '#5a4028', -1.6, 0, -0.9), box(0.12, 2.2, 0.12, '#5a4028', 1.6, 0, -0.9)]),
+    pump: () => merge([box(0.45, 1.5, 0.45, '#4a4a48'), box(0.12, 0.12, 0.7, '#4a4a48', 0, 1.3, 0.35), cyl(0.5, 0.55, 0.35, '#6a6a66', 0, 0, 0.8, 8)]),
+    barrel: () => merge([cyl(0.38, 0.38, 0.9, '#6b4a2e', 0, 0, 0, 8), cyl(0.38, 0.38, 0.9, '#6b4a2e', 0.85, 0, 0.2, 8)]),
+    post: () => cyl(0.32, 0.36, 1.6, '#ffffff', 0, 0, 0, 10),
+    column: () => merge([cyl(0.6, 0.65, 3.4, '#e9e3cf', 0, 0, 0, 14), cyl(0.75, 0.7, 0.35, '#2f4a3a', 0, 3.4, 0, 14), cone(0.55, 0.6, '#2f4a3a', 0, 3.75, 0, 14)]),
+    k2: () => merge([box(1.0, 2.6, 1.0, '#c0231e'), box(1.1, 0.3, 1.1, '#c0231e', 0, 2.6), box(0.7, 1.5, 1.02, '#e8e2c8', 0, 0.9)]),
+    booth: () => merge([box(0.9, 2.3, 0.9, '#9aa3a8'), box(0.92, 1.6, 0.92, '#c8dde6', 0, 0.5), box(1.0, 0.2, 1.0, '#3a4046', 0, 2.3)]),
+    kiosk: () => merge([cyl(1.2, 1.2, 2.4, '#2f5a3a', 0, 0, 0, 8), cone(1.5, 0.9, '#2f5a3a', 0, 2.4, 0, 8), box(1.6, 0.5, 0.2, '#e8d8a8', 0, 1.6, 1.15)]),
+    shelter: () => merge([box(3.6, 0.15, 1.4, '#3a4046', 0, 2.5), box(3.6, 2.4, 0.08, '#b8d0da', 0, 0, -0.65), box(0.12, 2.5, 0.12, '#3a4046', -1.75, 0, 0.6), box(0.12, 2.5, 0.12, '#3a4046', 1.75, 0, 0.6), box(2.2, 0.45, 0.4, '#6a6f75', 0, 0, -0.4)]),
+    bikes: () => { const p = [box(4.8, 0.25, 0.25, '#5c6168'), box(0.3, 1.1, 0.3, '#5c6168', -2.4), box(0.3, 1.1, 0.3, '#5c6168', 2.4)];
+      const wheel = (x, z, col) => at(paint(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 10), col), x, 0.36, z, 0, 0, Math.PI / 2);
+      for (let i = 0; i < 5; i++) { const x = -2 + i, col = ['#3a8a5a', '#2a6db0', '#c43b2c'][i % 3]; p.push(wheel(x, 0.35, '#202326'), wheel(x, 1.45, '#202326'), at(paint(new THREE.BoxGeometry(0.06, 0.08, 1.1), col), x, 0.75, 0.9), box(0.06, 0.4, 0.06, col, x, 0.75, 0.5), box(0.4, 0.06, 0.06, '#202326', x, 1.15, 1.35)); }
+      return merge(p); },
+    cafe: () => { const p = []; for (const [a, b] of [[-1.3, 0], [1.3, 0]]) p.push(cyl(0.4, 0.4, 0.75, '#e8e2d8', a, 0, b, 8), cyl(0.04, 0.04, 2.2, '#5a4a3a', a, 0, b, 4), cone(1.3, 0.5, ['#c43b2c', '#e8e2d8'][a < 0 ? 0 : 1], a, 2.1, b, 8)); return merge(p); },
+    bench: () => merge([box(1.8, 0.1, 0.5, '#6b4a2e', 0, 0.45), box(1.8, 0.45, 0.08, '#6b4a2e', 0, 0.55, -0.22), box(0.08, 0.45, 0.45, '#2a2a2a', -0.8), box(0.08, 0.45, 0.45, '#2a2a2a', 0.8)]),
+  };
+  let total = 0; const seen = [];
+  for (const [k, arr] of Object.entries(kinds)) {
+    const n = Math.min(arr.length, k.startsWith('lamp') ? (PHONE ? 900 : 2200) : 500); if (!n) continue;
+    const m = new THREE.InstancedMesh(G[k](), materials().v, n); m.castShadow = !k.startsWith('lamp') && !PHONE; m.receiveShadow = false;
+    for (let i = 0; i < n; i++) { const [x, z, a] = arr[Math.floor(i * arr.length / n)]; M4.compose(P3.set(x, 0.3, z), Q.setFromEuler(E.set(0, a, 0)), S3.set(1, 1, 1)); m.setMatrixAt(i, M4); if (k === 'post') m.setColorAt(i, CC.set(pbCol)); }
+    root.add(m); total += n; seen.push(k);
+  }
+  const has = k => seen.includes(k), bits = [];
+  if (has('stall')) bits.push('market stalls'); if (has('pump')) bits.push('street pumps');
+  if (has('post')) bits.push(uk ? (y >= 1859 && y < 1874 ? 'green pillar boxes (1859–74)' : 'red pillar boxes') : cc === 'USA' ? (y < 1955 ? 'green mail boxes' : y < 1971 ? 'red-white-blue mail boxes' : 'blue mail boxes') : 'post boxes');
+  if (has('column')) bits.push(cc === 'FRA' ? 'Morris advertising columns' : 'advertising columns');
+  if (has('k2')) bits.push('red telephone kiosks'); if (has('booth')) bits.push('phone booths'); if (has('kiosk')) bits.push('newspaper kiosks');
+  if (has('shelter')) bits.push('bus shelters'); if (has('bikes')) bits.push('bike-share docks'); if (has('cafe')) bits.push('café terraces'); if (has('bench')) bits.push('benches');
+  if (bits.length) built.notes.push('Street furniture: ' + bits.join(', '));
 }
 function glowTex() { if (glowTex.t) return glowTex.t; const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (glowTex.t = new THREE.CanvasTexture(cv)); }
 function puffTex() { if (puffTex.t) return puffTex.t; const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); for (let k = 0; k < 7; k++) { const a = k * 0.9, d = k ? 14 : 0, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, rr = k ? 30 : 40, gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(255,255,255,0.5)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); } return (puffTex.t = new THREE.CanvasTexture(cv)); }
@@ -1370,7 +1516,7 @@ function thenNow(aYear) {
     w.innerHTML = `<div class="cv-pics"><img class="b" src="${imgB}" alt="${esc(city.n)} in ${now}"><div class="a" style="width:50%"><img src="${imgA}" alt="${esc(city.n)} in ${a}"></div>
       <div class="cv-div" style="left:50%"><span>⇆</span></div><div class="cv-tag l">${a}</div><div class="cv-tag r">${now}</div></div>
       <div class="cv-cmpcap plate"><div class="kicker">Then &amp; Now · ${esc(city.n)}</div><div class="cv-facts">${cmpFacts(a, now)}</div>
-      <div class="cv-then">Then: ${chips}</div><div class="cv-act"><button class="btn" data-x="retake" title="Close, move the camera, then press Then &amp; Now again">↻ New view</button><button class="btn gold" data-x="close">✕ Close</button></div></div>`;
+      <div class="cv-then">Then: ${chips}</div><div class="cv-act"><button class="btn" data-x="lapse" title="Watch the city grow from ${a} to ${now}">▶ Time-lapse</button><button class="btn" data-x="retake" title="Close, move the camera, then press Then &amp; Now again">↻ New view</button><button class="btn gold" data-x="close">✕ Close</button></div></div>`;
     const pics = w.querySelector('.cv-pics'), A = w.querySelector('.a'), D = w.querySelector('.cv-div'), A_img = A.querySelector('img');
     const fit = () => { A_img.style.width = pics.clientWidth + 'px'; }; fit();
     const setX = px => { const r = pics.getBoundingClientRect(), f = Math.max(0, Math.min(1, (px - r.left) / r.width)); A.style.width = f * 100 + '%'; D.style.left = f * 100 + '%'; };
@@ -1379,9 +1525,39 @@ function thenNow(aYear) {
     w.tabIndex = -1; w.focus(); w.onkeydown = e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const f = parseFloat(A.style.width) + (e.key === 'ArrowLeft' ? -5 : 5); const r = pics.getBoundingClientRect(); setX(r.left + r.width * f / 100); } if (e.key === 'Escape') { e.stopPropagation(); w.className = 'cv-cmpw'; } };
     w.querySelectorAll('.cv-then button').forEach(bt => bt.onclick = () => thenNow(+bt.dataset.y));
     w.querySelector('[data-x=close]').onclick = () => { w.className = 'cv-cmpw'; };
+    w.querySelector('[data-x=lapse]').onclick = () => timeLapse(a, now);
     w.querySelector('[data-x=retake]').onclick = () => { w.className = 'cv-cmpw'; overlay.querySelector('#cv-cmp').classList.add('pulse'); setTimeout(() => overlay.querySelector('#cv-cmp').classList.remove('pulse'), 2400); };
     window.addEventListener('resize', fit);
   }, 30));
+}
+// time-lapse: the city every few decades from `a` to `b`, all in b's projection so the frames line up, played as a film
+function lapseYears(a, b) { const span = b - a, st = span > 240 ? 25 : span > 120 ? 20 : span > 60 ? 10 : 5, ys = [a]; for (let y2 = Math.ceil((a + 1) / st) * st; y2 < b; y2 += st) ys.push(y2); ys.push(b); return ys; }
+function timeLapse(a, b) {
+  const w = overlay.querySelector('#cv-cmpw'), ys = lapseYears(a, b), frames = [], keepAuto = autoTime, keepRot = controls.autoRotate; autoTime = false; controls.autoRotate = false;
+  const lock = built.geo && built.geo.Rreal ? { Rc: built.Rc, Rreal: built.geo.Rreal } : null; let stop = false;
+  w.innerHTML = `<div class="cv-dev">Developing frame <b id="lp-n">1</b> of ${ys.length}…</div>`;
+  const next = i => { if (stop) return; if (i >= ys.length) { year = b; hud(); autoTime = keepAuto; controls.autoRotate = keepRot; return show(); }
+    w.querySelector('#lp-n').textContent = i + 1; LOCK = i < ys.length - 1 ? lock : null; try { frames.push(snap(ys[i])); } finally { LOCK = null; } setTimeout(() => next(i + 1), 0); };
+  setTimeout(() => next(0), 30);
+  function show() {
+    w.innerHTML = `<div class="cv-pics lapse"><img class="on" src="${frames[0]}" alt=""><img src="${frames[0]}" alt=""><div class="cv-tag l lp-y">${ys[0]}</div></div>
+      <div class="cv-cmpcap plate"><div class="kicker">Time-lapse · ${esc(city.n)} · ${ys[0]}–${b}</div><div class="cv-facts lp-f"></div>
+      <div class="cv-lp"><button class="btn" data-x="pp" aria-label="Pause">❚❚</button><input type="range" min="0" max="${ys.length - 1}" value="0" aria-label="Year"><span class="lp-yy">${ys[0]}</span></div>
+      <div class="cv-act"><button class="btn" data-x="back">⇆ Back to Then &amp; Now</button><button class="btn gold" data-x="close">✕ Close</button></div></div>`;
+    const imgs = w.querySelectorAll('.cv-pics img'), rng = w.querySelector('input'), pp = w.querySelector('[data-x=pp]'); let k = 0, front = 0, t = 0;
+    const go = j => { k = j; const back = 1 - front; imgs[back].src = frames[j]; imgs[back].classList.add('on'); imgs[front].classList.remove('on'); front = back;
+      w.querySelector('.lp-y').textContent = ys[j]; w.querySelector('.lp-yy').textContent = ys[j]; rng.value = j;
+      w.querySelector('.lp-f').innerHTML = j ? cmpFacts(ys[j - 1], ys[j]) : `<div>${cityPop(city, ys[0]) > 0 ? `<b>${fmtN(cityPop(city, ys[0]) * 1000)}</b> people in ${ys[0]}` : 'Before the city was founded'}</div>`; };
+    const play = () => { pp.textContent = '❚❚'; pp.setAttribute('aria-label', 'Pause'); clearInterval(t); t = setInterval(() => { if (k >= ys.length - 1) { clearInterval(t); t = 0; pp.textContent = '↻'; pp.setAttribute('aria-label', 'Replay'); return; } go(k + 1); }, 1500); };
+    const pause = () => { clearInterval(t); t = 0; pp.textContent = '▶'; pp.setAttribute('aria-label', 'Play'); };
+    pp.onclick = () => { if (t) pause(); else { if (k >= ys.length - 1) go(0); play(); } };
+    rng.oninput = () => { pause(); go(+rng.value); };
+    w.tabIndex = -1; w.focus(); w.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); pause(); w.className = 'cv-cmpw'; } if (e.key === 'ArrowRight' && k < ys.length - 1) { pause(); go(k + 1); } if (e.key === 'ArrowLeft' && k > 0) { pause(); go(k - 1); } if (e.key === ' ') { e.preventDefault(); pp.click(); } };
+    w.querySelector('[data-x=close]').onclick = () => { pause(); w.className = 'cv-cmpw'; };
+    w.querySelector('[data-x=back]').onclick = () => { pause(); thenNow(a); };
+    go(0); setTimeout(play, 900); w._stopLapse = () => { stop = true; pause(); };
+  }
+  w._stopLapse = () => { stop = true; };
 }
 function firstYearOf(c) { for (let y = 1700; y <= 2060; y += 10) if (cityPop(c, y) >= 1) return y; return 1700; }
 let downAt = null, autoRotPause = false, playT = 0;
@@ -1457,11 +1633,25 @@ function clickPick(e) {
   let o = hit.object; while (o && !built.landmarks.find(l => l.obj === o)) o = o.parent; const lm = built.landmarks.find(l => l.obj === o); if (lm) focusLm(lm);
 }
 let streetIdx = 0;
-function streetView() { // stand on a real street near the centre and look down it; each press picks another street
-  const ls = (built.lines || []).filter(l => l.len > (l.real ? 60 : 260) && Math.abs(l.u) < built.Rc * 0.6).sort((a, b) => Math.abs(a.u) - Math.abs(b.u));
-  if (!ls.length) return flyCam(0, 0, 90, 0.8, 1.2);
-  const l = ls[streetIdx++ % Math.min(ls.length, 8)], v = Math.max(l.v0 + 40, Math.min(l.v1 - 160, -60)), [cx, cz] = l.pt(v, 0), [tx, tz] = l.pt(v + 140, 0);
-  const s0 = performance.now(), fromT = controls.target.clone(), fromP = camera.position.clone(), toT = v3(tx, 8, tz), toP = v3(cx, 13, cz); lastInteract = s0 + 20000; autoRot = false; overlay.querySelector('#cv-rot').checked = false;
+function streetSpots() { // dry, open street spots: no water, not inside a building, a clear view ahead (rays against the scene)
+  if (built.spots) return built.spots;
+  const W = built.isWater || (() => false), vAt = l => Math.max(l.v0 + 40, Math.min(l.v1 - 160, -60));
+  const dry = l => { const v = vAt(l); for (let s = v - 30; s <= Math.min(l.v1, v + 160); s += 8) if (W(...l.pt(s, 0))) return false; return true; };
+  const ls = (built.lines || []).filter(l => l.len > (l.real ? 60 : 260) && Math.abs(l.u) < built.Rc * 0.6 && l.cls !== 1 && dry(l)).sort((a, b) => (a.cls === 2 ? 0 : 1) - (b.cls === 2 ? 0 : 1) || Math.abs(a.u) - Math.abs(b.u));
+  const rc = new THREE.Raycaster(), objs = root.children.filter(o => o.isMesh || o.isInstancedMesh), out = [];
+  for (const l of ls.slice(0, 40)) { if (out.length >= 8) break;
+    for (const v of [vAt(l), l.v0 + 20, (l.v0 + l.v1) / 2]) { if (v + 60 > l.v1) continue;
+      const [cx, cz] = l.pt(v, 0), [tx, tz] = l.pt(v + 120, 0);
+      rc.set(v3(cx, 120, cz), v3(0, -1, 0)); rc.far = 200; const down = rc.intersectObjects(objs, false)[0]; if (down && down.point.y > 1.5) continue; // inside or under something
+      const dir = v3(tx - cx, 0, tz - cz).normalize(); rc.set(v3(cx, 3, cz), dir); rc.far = 70; if (rc.intersectObjects(objs, false).length) continue; // blocked view
+      out.push({ cx, cz, tx, tz }); break; } }
+  return (built.spots = out);
+}
+function streetView() { // stand on a real street near the centre at eye level and look down it; each press picks another street
+  const sp = streetSpots();
+  if (!sp.length) return flyCam(0, 0, 90, 0.8, 1.2);
+  const { cx, cz, tx, tz } = sp[streetIdx++ % sp.length];
+  const s0 = performance.now(), fromT = controls.target.clone(), fromP = camera.position.clone(), toT = v3(cx + (tx - cx) * 0.6, 0.5, cz + (tz - cz) * 0.6), toP = v3(cx, 7.5, cz); lastInteract = s0 + 20000; autoRot = false; overlay.querySelector('#cv-rot').checked = false;
   (function st(now) { const u = Math.min(1, (now - s0) / 1600), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; controls.target.lerpVectors(fromT, toT, e); camera.position.lerpVectors(fromP, toP, e); if (u < 1) requestAnimationFrame(st); })(s0);
 }
 function flyCam(tx, tz, dist, yaw, pitch = 1.32) { // pitch: angle from vertical
@@ -1514,5 +1704,5 @@ async function open(c, y) {
   camera.position.set(Math.cos(away) * Rc * 1.5, Rc * 0.8 + 70, Math.sin(away) * Rc * 1.5);
   tod = 0.36; autoTime = overlay.querySelector('#cv-auto').checked; sunUpdate(true); hud(); last = performance.now(); raf = requestAnimationFrame(frame);
 }
-function close() { if (!overlay) return; overlay.querySelector('#cv-cmpw').className = 'cv-cmpw'; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
+function close() { if (!overlay) return; const cw = overlay.querySelector('#cv-cmpw'); if (cw._stopLapse) cw._stopLapse(); cw.className = 'cv-cmpw'; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
 window.CityView = { buildHere, thenNow, _built: () => built, _top: (h = 1900) => { controls.target.set(0, 0, 0); camera.position.set(0, h, 1); controls.update(); },  open, close, focus, get active() { return active; } };
