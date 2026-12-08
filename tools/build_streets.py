@@ -8,9 +8,10 @@ buildings on the real street plan. Two levels:
   f  fine blocks from every street, near the centre
   c  coarse blocks from main streets only, out to the edge of the metro
 Each record: x, y, w, h, angle (tenths of a degree), flags (1 = park); fine records add the index of their coarse block.
+  h  building heights from OSM height / building:levels: [fine block index, median height m (0 if under 3 tagged), tallest m, tallest's completion year or 0, ...]
   w  street centrelines: [class, x, y, x, y, ...] (1 motorway/trunk, 2 primary, 3 secondary/tertiary, 4 minor)
 """
-import json, math, sys, time
+import json, math, re, sys, time
 import osmium
 from shapely.geometry import LineString, Point, Polygon, MultiPolygon, box
 from shapely.ops import unary_union, polygonize
@@ -26,6 +27,32 @@ PARK_TAGS = {('leisure', 'park'), ('leisure', 'garden'), ('landuse', 'recreation
 
 FOOT_ON = '--foot' in sys.argv
 
+NOT_TOWERS = {'church', 'cathedral', 'chapel', 'mosque', 'synagogue', 'temple', 'shrine', 'tower', 'bell_tower', 'minaret', 'transformer_tower', 'water_tower', 'monument', 'castle', 'ruins'}
+
+
+def year_of(tags):
+    """year the building was completed, where tagged"""
+    for k in ('start_date', 'building:start_date', 'construction_date', 'year_of_construction'):
+        m = re.search(r'(1[5-9][0-9][0-9]|20[0-9][0-9])', tags.get(k, ''))
+        if m: return int(m.group(1))
+    return 0
+
+
+def height_of(tags):
+    """metres from height=, else floors from building:levels (3.2 m a floor); None when untagged"""
+    v = tags.get('height')
+    if v:
+        m = re.match(r'\s*([0-9]+(?:[.,][0-9]+)?)\s*(m|ft|\'|feet)?', v)
+        if m:
+            h = float(m.group(1).replace(',', '.')) * (0.3048 if m.group(2) in ('ft', "'", 'feet') else 1)
+            if 2 <= h <= 900: return h
+    v = tags.get('building:levels')
+    if v:
+        m = re.match(r'\s*([0-9]+)', v)
+        if m and 0 < int(m.group(1)) <= 200: return int(m.group(1)) * 3.2 + 1
+    return None
+
+
 def main(pbf, geo_path, out_path):
     t0 = time.time()
     geo = json.load(open(geo_path))
@@ -38,8 +65,9 @@ def main(pbf, geo_path, out_path):
     # bounding box in degrees for a fast reject
     dlat, dlon = r_coarse / ky * 1.05, r_coarse / kx * 1.05
     bb = (lon0 - dlon, lat0 - dlat, lon0 + dlon, lat0 + dlat)
+    fb = (lon0 - r_fine / kx, lat0 - r_fine / ky, lon0 + r_fine / kx, lat0 + r_fine / ky)
 
-    major, minor, parks, classes = [], [], [], {}
+    major, minor, parks, classes, bldg = [], [], [], {}, []
     fab = osmium.geom.WKBFactory()
 
     class H(osmium.SimpleHandler):
@@ -55,6 +83,17 @@ def main(pbf, geo_path, out_path):
             else: minor.append(ln)
 
         def area(self, a):
+            if 'building' in a.tags or 'building:part' in a.tags:
+                if a.tags.get('man_made') or 'tower:type' in a.tags or a.tags.get('amenity') == 'place_of_worship' or a.tags.get('building') in NOT_TOWERS or a.tags.get('historic'): return
+                h = height_of(a.tags)
+                if h is None: return
+                try:
+                    pts = [(n.lon, n.lat) for ring in a.outer_rings() for n in ring]
+                except Exception: return
+                if not pts: return
+                lon = sum(p[0] for p in pts) / len(pts); lat = sum(p[1] for p in pts) / len(pts)
+                if fb[0] <= lon <= fb[2] and fb[1] <= lat <= fb[3]: bldg.append((*proj(lon, lat), h, year_of(a.tags)))
+                return
             if not any((k, a.tags.get(k)) in PARK_TAGS for k in ('leisure', 'landuse', 'natural')): return
             try: g = shapely.wkb.loads(fab.create_multipolygon(a), hex=True)
             except Exception: return
@@ -113,11 +152,27 @@ def main(pbf, geo_path, out_path):
             if coarse[i].contains(c): return int(i)
         return -1
 
+    # building heights per fine block: typical (median) height and the tallest building, where tagged
+    import numpy as np
+    hstat = {}
+    if bldg and fine:
+        ftree = STRtree(fine); pts = shapely.points(np.array([(b[0], b[1]) for b in bldg]))
+        bi, pi = ftree.query(pts, predicate='within')
+        per = {}
+        for b, p in zip(bi, pi): per.setdefault(int(p), []).append(bldg[int(b)][2:4])
+        for p, hy in per.items():
+            hy.sort(); hs = [q[0] for q in hy]
+            hstat[p] = (hs[len(hs) // 2] if len(hs) >= 3 else 0, hy[-1][0], hy[-1][1])
+
+    hb = []
     def pack(polys, with_parent):
         out = []
-        for p in polys:
+        for k, p in enumerate(polys):
             r = rect(p)
             if not r: continue
+            if with_parent and k in hstat:
+                med, mx, yr = hstat[k]
+                if med or mx >= 40: hb.extend([len(out) // 7, round(med), round(mx), yr])
             out += r + [1 if park_frac(p) > 0.5 else 0] + ([parent(p)] if with_parent else [])
         return out
 
@@ -141,11 +196,11 @@ def main(pbf, geo_path, out_path):
         add_ways(parts, disc_c, 12, [cls] * len(parts))
     # minor streets show as the gaps between blocks; only main streets are kept as lines
 
-    res = {'f': pack(fine, True), 'c': pack(coarse, False), 'w': ways, 'rf': round(r_fine), 'rc': round(r_coarse), 'src': 'OpenStreetMap contributors (ODbL), via BBBike'}
+    res = {'f': pack(fine, True), 'c': pack(coarse, False), 'w': ways, 'h': hb, 'rf': round(r_fine), 'rc': round(r_coarse), 'src': 'OpenStreetMap contributors (ODbL), via BBBike'}
     json.dump(res, open(out_path, 'w'), separators=(',', ':'))
     t3 = time.time()
     import os
-    print(f"{geo['n']}: {len(ways)} street pieces, {len(major)} main + {len(minor)} minor ways, {len(parks)} parks | fine {len(res['f'])//6} blocks (r {r_fine/1000:.1f} km), coarse {len(res['c'])//6} (r {r_coarse/1000:.1f} km) | {os.path.getsize(out_path)/1024:.0f} KB | read {t1-t0:.0f}s, blocks {t2-t1:.0f}s, pack {t3-t2:.0f}s")
+    print(f"{geo['n']}: {len(bldg)} buildings with heights -> {len(hb)//4} blocks, {len(ways)} street pieces, {len(major)} main + {len(minor)} minor ways, {len(parks)} parks | fine {len(res['f'])//6} blocks (r {r_fine/1000:.1f} km), coarse {len(res['c'])//6} (r {r_coarse/1000:.1f} km) | {os.path.getsize(out_path)/1024:.0f} KB | read {t1-t0:.0f}s, blocks {t2-t1:.0f}s, pack {t3-t2:.0f}s")
 
 
 if __name__ == '__main__':

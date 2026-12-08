@@ -671,9 +671,14 @@ function build(c, y) {
   const gridN = (() => { let n = 0; for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) { const [x, z] = toW(i * B, j * B); if (inside(x, z)) n++; } return n; })();
   let realOK = false;
   if (SR) {
-    SR.forEach((q, k) => { if (!inside(q.x, q.z) || isRes(q.x, q.z, Math.min(q.w, q.h) * 0.3) || onRail(q.x, q.z) || (G0.onMotorway && G0.onMotorway(q.x, q.z))) return;
+    SR.forEach((q, k) => {
+      const tower = q.hmax >= 60 && y >= 1995;
+      if (tower && isWater(q.x, q.z)) { // the drawn river is wider than life: a real tower on its bank is nudged back onto land
+        let ok = null; for (let rr = 6; rr <= 48 && !ok; rr += 6) for (let a = 0; a < 12 && !ok; a++) { const tx = q.x + Math.cos(a * 0.5236) * rr, tz = q.z + Math.sin(a * 0.5236) * rr; if (!isWater(tx, tz) && G0.inUrban(tx, tz)) ok = [tx, tz]; }
+        if (!ok) return; q.x = ok[0]; q.z = ok[1]; q.w = Math.min(q.w, 14); q.h = Math.min(q.h, 14); }
+      if (!inside(q.x, q.z) || isRes(q.x, q.z, Math.min(q.w, q.h) * 0.3) || (!tower && (onRail(q.x, q.z) || (G0.onMotorway && G0.onMotorway(q.x, q.z))))) return;
       const qc = Math.cos(q.rot), qs = Math.sin(q.rot);
-      if (![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, b2]) => !isWater(q.x + (a * q.w * qc - b2 * q.h * qs) * 0.45, q.z + (a * q.w * qs + b2 * q.h * qc) * 0.45))) return;
+      if (!tower && ![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, b2]) => !isWater(q.x + (a * q.w * qc - b2 * q.h * qs) * 0.45, q.z + (a * q.w * qs + b2 * q.h * qc) * 0.45))) return;
       const d = Math.hypot(q.x, q.z) / Rc; blocks.push({ i: k, j: 99999, x: q.x, z: q.z, d, core: Math.exp(-d * d / 0.16), real: q }); });
     // real blocks must cover the city about as well as the generated grid would; where the map has gaps (e.g. lanes tagged only as footpaths) fall back
     const area = blocks.reduce((t, b) => t + b.real.w * b.real.h, 0); realOK = area >= gridN * B * B * 0.1;
@@ -693,6 +698,9 @@ function build(c, y) {
   let towerBlocks;
   if (isNA || site.reg === 'latam') towerBlocks = blocks.filter(b => b.d < 0.55).slice(0, towerN);
   else { const a0 = rs() * Math.PI * 2, cx = Math.cos(a0) * Rc * 0.55, cz = Math.sin(a0) * Rc * 0.55; towerBlocks = blocks.filter(b => b.d > 0.3).sort((p, q) => Math.hypot(p.x - cx, p.z - cz) - Math.hypot(q.x - cx, q.z - cz)).slice(0, towerN); }
+  // today's real skyline: towers where the tallest real buildings stand, at their real height (from 1995; earlier years and your own research keep the generated skyline)
+  const useRealH = realOK && y >= 1995 && towerCap > 9 && (STREETS[c.n].h || []).length >= 200;
+  if (useRealH) { const wonderAt = built.landmarks.filter(l => l.k === 'WONDER'), tall = blocks.filter(b => b.real.hmax >= 90 && !(b.real.hyear > y) && !wonderAt.some(l => Math.hypot(l.x - b.x, l.z - b.z) < 90)) /* skip where a wonder already stands (Eiffel Tower, Empire State) */.sort((p, q) => q.real.hmax - p.real.hmax).slice(0, 180); if (tall.length >= 3) { towerBlocks = tall; built.realSkyline = tall.length; } }
   const towerRank = new Map(towerBlocks.map((b, k) => [b.i + ',' + b.j, k]));
   const parkBig = popK > 1500 && era >= 2 ? blocks.filter(b => b.d > 0.25 && b.d < 0.55).slice(0, Math.round(blocks.length * 0.03)) : [];
   const parkSet = new Set(parkBig.map(b => b.i + ',' + b.j));
@@ -718,7 +726,7 @@ function build(c, y) {
     // street trees on boulevards
     if (era >= 2 && b.d < 0.8 && (b.i % 3 === 0) && bz > 12) for (let k = -1; k <= 1; k++) { const lu = -bx / 2 - road / 2, lv = k * bz / 3; lists.park.push([...sc(lu, lv), 0.55]); }
     const suburb = b.d > 0.72 && era >= 2, lowRise = b.d > 0.5 || era === 0;
-    if (towerRank.has(key)) { buildTower(lists, px, pz, RB ? Math.min(bx, bz) : bw, rot, towerRank.get(key), towerBlocks.length, towerCap, era, isNA, r, y); continue; }
+    if (towerRank.has(key)) { buildTower(lists, px, pz, RB ? Math.min(bx, bz) : bw, rot, towerRank.get(key), towerBlocks.length, towerCap, era, isNA, r, y, built.realSkyline && RB ? Math.min(RB.hmax, era === 4 ? 700 : 560) : 0); continue; }
     const historicCore = !isNA && era >= 2 && b.d < 0.45;
     if (suburb && ((site.reg === 'ortho' && y >= 1958 && !PZ) || (CIV('planned') && era >= 3))) { // Soviet-era microdistrict: prefab panel slabs among trees
       const fl = y < 1970 ? 5 : 9 + Math.floor(r() * 8), slabCol = pickP(['#d8d4c8', '#c9c4b8', '#e0dcd2', '#bcc4c8'], r);
@@ -741,6 +749,7 @@ function build(c, y) {
       else if (historicCore) { floors = 4 + Math.round(r() * 3 * b.core + 1); kind = 'mid'; }
       else if (era === 2) { floors = 3 + Math.round((5 + r() * 4) * b.core + r() * 2); kind = lowRise ? 'row' : 'mid'; }
       else { floors = 3 + Math.round((8 + r() * 10) * b.core * b.core + r() * 3); kind = lowRise ? (b.d > 0.65 ? 'house' : 'mid') : (r() < 0.45 ? 'glass' : 'mid'); }
+      if (useRealH && RB && RB.hmed) { floors = Math.max(1, Math.round(RB.hmed / 3.4 * (0.85 + r() * 0.3))); if (floors >= 7 && (kind === 'house' || kind === 'row')) kind = 'mid'; else if (floors <= 2 && kind === 'mid') kind = 'row'; }
       if (popK < 60) floors = Math.min(floors, 3);
       // terraces fill the plot; detached houses leave gardens
       const fill = terraces ? 0.94 : suburb ? 0.5 : kind === 'house' && era >= 2 ? 0.7 : 0.94;
@@ -792,6 +801,7 @@ function build(c, y) {
   const tankG = merge([cyl(1.6, 1.6, 3.2, '#7a5a44', 0, 1.6), cone(1.9, 1.4, '#5a4434', 0, 4.8), cyl(0.15, 0.15, 1.6, '#3a3a3a', 1.2, 0), cyl(0.15, 0.15, 1.6, '#3a3a3a', -1.2, 0)]);
   inst(tankG, M.v, lists.tank, ([x, y0, z], i, m) => { M4.compose(P3.set(x, y0, z), Q.identity(), S3.set(1, 1, 1)); m.setMatrixAt(i, M4); });
   if (deco.length) { const dm = new THREE.Mesh(merge(deco), M.vShiny); dm.castShadow = true; root.add(dm); }
+  if (useRealH) built.notes.push(built.realSkyline ? `Skyline: ${built.realSkyline} real towers at their real heights, and real block heights where mapped (OpenStreetMap)` : 'Real block heights where mapped (OpenStreetMap)');
   if (towerBlocks.length) built.notes.push(era === 2 ? 'Early skyscrapers (setback towers)' : isNA ? 'Downtown skyline' : 'High-rise business district outside the historic centre');
   if (mansardCity) built.notes.push('Mansard roofs (Haussmann-style blocks)');
   if (((site.reg === 'ortho' && y >= 1958 && !PZ) || (CIV('planned') && era >= 3)) && era >= 3) built.notes.push('Prefabricated housing estates (microdistricts)');
@@ -832,8 +842,8 @@ function signs(L, x, z, w, d, h, rot, dist, r) {
   if (r() < 0.6 && h > 10) { const [bx, bz] = off(w * 0.38, d / 2 + 1.3); L.push([bx, 5, bz, 0.4, Math.min(h - 6, 5 + r() * 7), 3, rot, pal[Math.floor(r() * pal.length)]]); }
   if (y >= 2030 && h > 14 && r() < 0.4) { const [hx, hz] = off(0, d / 2 + 0.4); L.push([hx, h * 0.35, hz, w * 0.7, h * 0.4, 0.15, rot, col]); }
 }
-function buildTower(L, x, z, bw, rot, rank, total, cap, era, isNA, r, y) {
-  const g = 1 - 0.7 * (rank / Math.max(1, total)), fl = Math.max(10, cap * g * (0.5 + 0.5 * r())), H = fl * 3.9, cr = Math.cos(rot), sr = Math.sin(rot), D = L.deco;
+function buildTower(L, x, z, bw, rot, rank, total, cap, era, isNA, r, y, hReal = 0) { // hReal: the real tallest building on this block, in metres
+  const g = 1 - 0.7 * (rank / Math.max(1, total)), fl = hReal ? hReal / 3.9 : Math.max(10, cap * g * (0.5 + 0.5 * r())), H = fl * 3.9, cr = Math.cos(rot), sr = Math.sin(rot), D = L.deco;
   if (era === 2 || y < 1958) { // setback masonry towers of the 1910s-50s
     const col = pickP(['#d8cbb0', '#cdbf9f', '#c4b494', '#e0d6c2', '#b88a6a'], r), w = bw * (0.72 + r() * 0.2), d = bw * (0.72 + r() * 0.2); let y0 = 0;
     for (const [sc, f] of [[1, 0.48], [0.8, 0.27], [0.6, 0.15], [0.42, 0.1]]) { L.stone.push([x, y0, z, w * sc, H * f, d * sc, rot, col]); y0 += H * f; }
@@ -842,7 +852,8 @@ function buildTower(L, x, z, bw, rot, rank, total, cap, era, isNA, r, y) {
     return;
   }
   const cols = era === 4 ? ['#d6e6e4', '#e4ece9', '#cfe0dc', '#bcd3d6'] : ['#8fa6b8', '#6f8798', '#a9b6bd', '#5d7486', '#b9c3c8', '#7d8f8a', '#9a8a70', '#4f6272'];
-  const col = pickP(cols, r), shape = r(), w = bw * (0.62 + r() * 0.28), d = bw * (0.62 + r() * 0.28);
+  const wMin = hReal ? Math.min(bw * 1.8, H / 10) : 0; // real supertalls get a believable footprint (about 1:7), even on a small block
+  const col = pickP(cols, r), shape = r(), w = Math.max(wMin, bw * (0.62 + r() * 0.28)), d = Math.max(wMin, bw * (0.62 + r() * 0.28));
   if (era === 3 && y < 1985 && r() < 0.35) { L.stone.push([x, 0, z, w, H * 0.8, d * 0.6, rot, pickP(['#b9b6ae', '#a8a59c', '#c9c4b8'], r)]); return; } // concrete slab of the 1960s-70s
   if (shape < 0.42) L.glass.push([x, 0, z, w, H, d, rot, col]);
   else if (shape < 0.68) { L.glass.push([x, 0, z, w, H * 0.6, d, rot, col]); L.glass.push([x, H * 0.6, z, w * 0.76, H * 0.25, d * 0.76, rot, col]); L.glass.push([x, H * 0.85, z, w * 0.5, H * 0.15, d * 0.5, rot, col]); }
@@ -913,15 +924,24 @@ function realLayout(S, G0, B, road) {
     const [cx, cz] = warp(x, y), [ax, az] = warp(x + ux, y + uy), [bx, bz] = warp(x - ux, y - uy), [px, pz] = warp(x + vx, y + vy), [qx, qz] = warp(x - vx, y - vy);
     return { x: cx, z: cz, w: Math.hypot(ax - bx, az - bz), h: Math.hypot(px - qx, pz - qz), rot: Math.atan2(az - bz, ax - bx) }; };
   const read = (a, n) => { const r = []; for (let i = 0; i < a.length; i += n) r.push(a.slice(i, i + n)); return r; };
-  const coarse = read(S.c, 6).map(q => Object.assign(toScene(...q), { park: q[5] & 1 })), fine = read(S.f, 7).map(q => Object.assign(toScene(...q), { park: q[5] & 1, parent: q[6] }));
+  const HT = new Map(); for (let i = 0; i + 3 < (S.h || []).length; i += 4) HT.set(S.h[i], [S.h[i + 1], S.h[i + 2], S.h[i + 3]]);
+  const coarse = read(S.c, 6).map(q => Object.assign(toScene(...q), { park: q[5] & 1 })), fine = read(S.f, 7).map((q, k) => Object.assign(toScene(...q), { park: q[5] & 1, parent: q[6], hmed: (HT.get(k) || [0, 0, 0])[0], hmax: (HT.get(k) || [0, 0, 0])[1], hyear: (HT.get(k) || [0, 0, 0])[2] }));
   const kids = new Map(); for (const f of fine) { if (!kids.has(f.parent)) kids.set(f.parent, []); kids.get(f.parent).push(f); }
   const med = a => { const s = a.map(q => Math.min(q.w, q.h)).sort((p, q) => p - q); return s[s.length >> 1]; };
   const push = q => { // big blocks get inner streets, so a main-street block reads as a neighbourhood, not one giant building
+    if (q.top && !q.park && !(q.w < B * 1.7 && q.h < B * 1.7)) { // the tallest real building goes to the piece it stands in
+      const before = out.length; q.top = Object.assign({}, q.top); const t = q.top; delete q.top; push(q);
+      let best = null, bd = 1e9; for (let i = before; i < out.length; i++) { const d = Math.hypot(out[i].x - t.x, out[i].z - t.z); if (d < bd) { bd = d; best = out[i]; } }
+      if (best) { best.hmax = t.hmax; best.hyear = t.hyear; } return; }
     if (q.park || (q.w < B * 1.7 && q.h < B * 1.7)) { q.w -= Math.min(q.w * 0.3, gap); q.h -= Math.min(q.h * 0.3, gap); out.push(q); return; } // keep a visible street even where the map is squeezed
     const nx = Math.max(1, Math.round(q.w / B)), nz = Math.max(1, Math.round(q.h / B)), sw = q.w / nx, sh = q.h / nz, c = Math.cos(q.rot), s = Math.sin(q.rot);
     for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) { const u = (a - (nx - 1) / 2) * sw, v = (b - (nz - 1) / 2) * sh;
-      out.push({ x: q.x + u * c - v * s, z: q.z + u * s + v * c, w: nx > 1 ? Math.max(sw * 0.5, sw - road) : sw - Math.min(sw * 0.3, gap), h: nz > 1 ? Math.max(sh * 0.5, sh - road) : sh - Math.min(sh * 0.3, gap), rot: q.rot, park: 0 }); } };
-  coarse.forEach((q, k) => { const ch = kids.get(k); if (ch && med(ch) >= MIN) ch.forEach(f => { if (Math.min(f.w, f.h) >= MIN * 0.6) push(f); }); else if (Math.min(q.w, q.h) >= MIN * 0.6) push(q); });
+      out.push({ hmed: q.hmed || 0, hmax: 0, hyear: 0, x: q.x + u * c - v * s, z: q.z + u * s + v * c, w: nx > 1 ? Math.max(sw * 0.5, sw - road) : sw - Math.min(sw * 0.3, gap), h: nz > 1 ? Math.max(sh * 0.5, sh - road) : sh - Math.min(sh * 0.3, gap), rot: q.rot, park: 0 }); } };
+  coarse.forEach((q, k) => { const ch = kids.get(k); if (ch && med(ch) >= MIN) ch.forEach(f => { if (Math.min(f.w, f.h) >= MIN * 0.6 || f.hmax >= 60) push(f); }); // a block with a real tower is kept even when small
+    else if (Math.min(q.w, q.h) >= MIN * 0.6) { // too small to draw one by one: the big block takes their typical height and their tallest tower
+      if (ch) { const hs = ch.map(f => f.hmed).filter(v => v > 0).sort((p, r) => p - r); q.hmed = hs.length >= 2 ? hs[hs.length >> 1] : 0;
+        const t = ch.reduce((a, f) => f.hmax > (a ? a.hmax : 0) ? f : a, null); if (t && t.hmax >= 60) { q.hmax = t.hmax; q.hyear = t.hyear; q.top = { x: t.x, z: t.z, hmax: t.hmax, hyear: t.hyear }; } }
+      push(q); } });
   for (const f of kids.get(-1) || []) if (Math.min(f.w, f.h) >= MIN) push(f);
   return out;
 }

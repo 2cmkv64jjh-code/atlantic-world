@@ -29,7 +29,7 @@ It is tuned for desktop browsers for now.
 | `cityview.js` | 3D city view: real geography, real street plans (`PLANS`), era styling |
 | `grid.json`, `series.json` | Hex grid and the historical/projected data series |
 | `geo/*.json` | Real coastlines, rivers, lakes, built-up area and roads for 145 cities |
-| `geo/streets/*.json` | Real city blocks, parks and main streets for 144 cities, from OpenStreetMap |
+| `geo/streets/*.json` | Real city blocks, parks, main streets and building heights for 144 cities, from OpenStreetMap |
 | `vendor/` | three.js (MIT licence in `vendor/THREE_LICENSE.txt`) |
 | `tools/` | Street-data builder (`build_streets.py`, `batch.py`) and headless play-test scripts |
 
@@ -56,6 +56,13 @@ python3 tools/batch.py "Paris,Rome" # just these
 cd tools && python3 bbrun.py rome,milan   # slugs from geo/index.json
 python3 fixup.py venice --foot           # rebuild one city; --foot counts footpaths as streets (Venice)
 ```
+
+From 1995 on, cities with enough mapped heights also get their real skyline: OSM `height` and
+`building:levels` give each block its typical height, and blocks whose tallest building is 90 m or more
+get a tower at that building's real height, appearing only from its completion year where that is
+tagged. Towers, masts, chimneys, monuments and religious buildings are left out (the game draws its own
+landmarks), and no real tower is drawn where a world wonder already stands. Earlier years keep the
+generated skyline.
 
 Street data © OpenStreetMap contributors, available under the Open Database License (ODbL);
 extracts from BBBike. The files in `geo/streets/` are a derived database under the ODbL.
