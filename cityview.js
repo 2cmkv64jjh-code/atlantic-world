@@ -667,14 +667,21 @@ function build(c, y) {
   const rail = built.rail;
   const onRail = (x, z) => rail && Math.abs((x - rail.px) * -rail.sa + (z - rail.pz) * rail.ca) < B * 0.55;
   const N = Math.ceil(Rc * 1.25 / B), blocks = [];
-  const SR = STREETS[c.n] && G0.warp ? realLayout(STREETS[c.n], G0, B, road) : null; built.realStreets = !!SR;
+  const SR = STREETS[c.n] && G0.warp ? realLayout(STREETS[c.n], G0, B, road) : null;
+  const gridN = (() => { let n = 0; for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) { const [x, z] = toW(i * B, j * B); if (inside(x, z)) n++; } return n; })();
+  let realOK = false;
   if (SR) {
     SR.forEach((q, k) => { if (!inside(q.x, q.z) || isRes(q.x, q.z, Math.min(q.w, q.h) * 0.3) || onRail(q.x, q.z) || (G0.onMotorway && G0.onMotorway(q.x, q.z))) return;
       const qc = Math.cos(q.rot), qs = Math.sin(q.rot);
       if (![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, b2]) => !isWater(q.x + (a * q.w * qc - b2 * q.h * qs) * 0.45, q.z + (a * q.w * qs + b2 * q.h * qc) * 0.45))) return;
       const d = Math.hypot(q.x, q.z) / Rc; blocks.push({ i: k, j: 99999, x: q.x, z: q.z, d, core: Math.exp(-d * d / 0.16), real: q }); });
-    built.notes.push(`Streets and blocks from today's real street plan (OpenStreetMap), trimmed to the city's ${y} size`);
-  } else
+    // real blocks must cover the city about as well as the generated grid would; where the map has gaps (e.g. lanes tagged only as footpaths) fall back
+    const area = blocks.reduce((t, b) => t + b.real.w * b.real.h, 0); realOK = area >= gridN * B * B * 0.1;
+    built.realCover = +(area / Math.max(1, gridN * B * B)).toFixed(2);
+    if (realOK) built.notes.push(`Streets and blocks from today's real street plan (OpenStreetMap), trimmed to the city's ${y} size`); else blocks.length = 0;
+  }
+  built.realStreets = realOK;
+  if (!realOK)
   for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
     const [x, z] = toW(i * B, j * B); if (!inside(x, z)) continue; if (isRes(x, z, B * 0.4) || onRail(x, z) || (G0.onMotorway && G0.onMotorway(x, z))) continue;
     const corner = [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, b]) => !isWater(...toW(i * B + a * B * 0.45, j * B + b * B * 0.45)));
@@ -789,7 +796,7 @@ function build(c, y) {
   if (mansardCity) built.notes.push('Mansard roofs (Haussmann-style blocks)');
   if (((site.reg === 'ortho' && y >= 1958 && !PZ) || (CIV('planned') && era >= 3)) && era >= 3) built.notes.push('Prefabricated housing estates (microdistricts)');
   if (era === 2 && (site.reg === 'north' || c.c === 'GBR')) built.notes.push('Terraced streets in the inner suburbs');
-  const lines = SR ? realLines(STREETS[c.n], G0, thetaGrid, inside) : roadLines(blocks, B, toW, inside); built.lines = lines; bridges(lines, era, isWater);
+  const lines = realOK ? realLines(STREETS[c.n], G0, thetaGrid, inside) : roadLines(blocks, B, toW, inside); built.lines = lines; bridges(lines, era, isWater);
   if (c.c === 'NLD' || c.n === 'Venice') { // canal city: some streets are water
     const wm = new THREE.MeshStandardMaterial({ color: '#2f5a6e', roughness: 0.1, metalness: 0.1, envMapIntensity: 1.2 }), parts = [];
     for (const l of lines) { if (Math.round(l.u / B) % 2 || Math.abs(l.u) > Rc * 0.75) continue; const [mx, mz] = l.pt((l.v0 + l.v1) / 2); parts.push(at(new THREE.BoxGeometry(road * 0.75, 0.3, l.len), mx, 0.2, mz, 0, l.ang - thetaGrid)); }

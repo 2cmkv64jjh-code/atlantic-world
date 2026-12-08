@@ -20,8 +20,11 @@ import shapely.wkb
 
 MAJOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link'}
 MINOR = {'unclassified', 'residential', 'living_street', 'pedestrian', 'road'}
+FOOT = {'footway', 'steps', 'path'}  # added with --foot, for cities whose lanes are mapped only as footpaths (Venice)
 PARK_TAGS = {('leisure', 'park'), ('leisure', 'garden'), ('landuse', 'recreation_ground'), ('landuse', 'cemetery'), ('landuse', 'forest'), ('natural', 'wood'), ('leisure', 'golf_course')}
 
+
+FOOT_ON = '--foot' in sys.argv
 
 def main(pbf, geo_path, out_path):
     t0 = time.time()
@@ -42,7 +45,7 @@ def main(pbf, geo_path, out_path):
     class H(osmium.SimpleHandler):
         def way(self, w):
             hw = w.tags.get('highway')
-            if hw not in MAJOR and hw not in MINOR: return
+            if hw not in MAJOR and hw not in MINOR and not (FOOT_ON and hw in FOOT): return
             if w.tags.get('area') == 'yes': return
             try: pts = [(n.lon, n.lat) for n in w.nodes]
             except osmium.InvalidLocationError: return
