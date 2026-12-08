@@ -1,0 +1,475 @@
+'use strict';
+// ===================== DATA =====================
+let G, S;                 // grid, series
+let N, COLS, ROWS, R, HW; // hex count etc
+let TER, CTY, POL = [];   // terrain codes, country idx per hex, polity idx per snapshot
+let HX, HY;               // hex centers km
+let CITIES, CTAB, CINFO, CHEX = {};
+let NATIVE = new Set();
+const YRS0 = 1700, YSTEP = 5;
+const TER_NAMES = ['Ocean','Coast','Lake','Plains','Grassland','Forest','Boreal Forest','Jungle','Desert','Tundra','Ice','Hills','Mountains','Marsh'];
+const TER_COL = ['#16314f','#24597e','#3a7db0','#a2ad5c','#bdb764','#4f7a3a','#3d5f42','#2f6b35','#d8c38a','#a7a991','#e6edf2','#8f8a58','#8a8072','#617b5b'];
+const TER_YIELD = ['','','','Food 2 · Prod 1','Food 2','Food 1 · Prod 2','Food 1 · Prod 2','Food 2 · Prod 1','Prod 1','Food 1','—','Food 1 · Prod 2','Prod 3','Food 2'];
+
+function unrle(a) { const o = new Int16Array(N); let k = 0; for (let i = 0; i < a.length; i += 2) { o.fill(a[i], k, k + a[i + 1]); k += a[i + 1]; } return o; }
+
+async function loadData() {
+  const [g, s] = await Promise.all([fetch('grid.json').then(r => r.json()), fetch('series.json').then(r => r.json())]);
+  G = g; S = s; COLS = g.cols; ROWS = g.rows; N = COLS * ROWS; R = g.R; HW = Math.sqrt(3) * R;
+  HEXAREA = 2.598 * R * R; TER = new Uint8Array(N); for (let i = 0; i < N; i++) TER[i] = g.terrain.charCodeAt(i) - 97;
+  CTY = unrle(g.country); POL = g.polity.map(unrle); CTAB = g.ctab;
+  HX = new Float32Array(N); HY = new Float32Array(N);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const i = r * COLS + c; HX[i] = HW * (c + 0.5 * (r & 1)); HY[i] = 1.5 * R * r + R; }
+  // country hex counts
+  CITIES = S.cities;
+  CITIES.forEach((c, k) => { c.k = k; c.y += R; CHEX[c.h] = c;
+    if (TER[c.h] < 3) { // city sits on a coast/lake tile: make it land, borrowing owner/country from land neighbours
+      const nb = neighbors(c.h).filter(j => TER[j] >= 3); TER[c.h] = 3;
+      const maj = arr => { const m = {}; nb.forEach(j => { if (arr[j] >= 0) m[arr[j]] = (m[arr[j]] || 0) + 1; }); const e = Object.entries(m).sort((a, b) => b[1] - a[1])[0]; return e ? +e[0] : -1; };
+      if (CTY[c.h] < 0) CTY[c.h] = maj(CTY); POL.forEach(arr => { arr[c.h] = maj(arr); }); } });
+  CINFO = CTAB.map(code => ({ code, n: 0, s: S.countries[code] }));
+  for (let i = 0; i < N; i++) if (CTY[i] >= 0) CINFO[CTY[i]].n++;
+  // natives: polities mostly in Americas that are not states
+  const STATES = new Set(['USA','CAN','MEX','GBR','FRA','ESP','PRT','NLD','DNK','RUS','SWE','Cuba','Haiti','Guatemala','Honduras','Nicaragua','Costa Rica','Panama','El Salvador','Belize','Dominican Republic','Jamaica','Puerto Rico','Colombia','Venezuela','Bahamas','Iceland']);
+  const sumx = {}, cnt = {};
+  POL.forEach(arr => { for (let i = 0; i < N; i++) { const p = arr[i]; if (p >= 0) { sumx[p] = (sumx[p] || 0) + HX[i]; cnt[p] = (cnt[p] || 0) + 1; } } });
+  const xAt52 = projectLL(-52, 50)[0];
+  G.pnames.forEach((nm, p) => { if (cnt[p] && sumx[p] / cnt[p] < xAt52 && !STATES.has(nm)) NATIVE.add(p); });
+  WONDERS.forEach(w => { const [x, y] = projectLL(w.lon, w.lat); w.x = x; w.yy = y; w.h = pickHex(x, y); });
+  CITIES.forEach(c => c.pop = t => cityPop(c, t));
+}
+
+// Lambert azimuthal equal-area (sphere) matching +proj=laea +lat_0=50 +lon_0=-45
+function projectLL(lon, lat) {
+  const d = Math.PI / 180, R0 = 6371.0072, p0 = 50 * d, l0 = -45 * d, p = lat * d, l = lon * d;
+  const k = Math.sqrt(2 / (1 + Math.sin(p0) * Math.sin(p) + Math.cos(p0) * Math.cos(p) * Math.cos(l - l0)));
+  const x = R0 * k * Math.cos(p) * Math.sin(l - l0), y = R0 * k * (Math.cos(p0) * Math.sin(p) - Math.sin(p0) * Math.cos(p) * Math.cos(l - l0));
+  return [x - G.X0, G.Y1 - y + R];
+}
+function pickHex(x, y) {
+  const r0 = Math.round((y - R) / (1.5 * R)); let best = -1, bd = 1e18;
+  for (let r = r0 - 1; r <= r0 + 1; r++) { if (r < 0 || r >= ROWS) continue; const c0 = Math.round(x / HW - 0.5 * (r & 1));
+    for (let c = c0 - 1; c <= c0 + 1; c++) { if (c < 0 || c >= COLS) continue; const i = r * COLS + c, dd = (HX[i] - x) ** 2 + (HY[i] - y) ** 2; if (dd < bd) { bd = dd; best = i; } } }
+  return best;
+}
+function neighbors(i) {
+  const r = (i / COLS) | 0, c = i % COLS, o = [];
+  const d = (r & 1) ? [[0,-1],[0,1],[-1,0],[-1,1],[1,0],[1,1]] : [[0,-1],[0,1],[-1,-1],[-1,0],[1,-1],[1,0]];
+  for (const [dr, dc] of d) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < ROWS && cc >= 0 && cc < COLS) o.push(rr * COLS + cc); }
+  return o;
+}
+const isLand = i => TER[i] >= 3;
+
+// ---------- time series ----------
+function sv(arr, t) { const f = Math.max(0, Math.min(arr.length - 1, (t - YRS0) / YSTEP)), i = Math.floor(f), u = f - i; return i + 1 < arr.length ? arr[i] * (1 - u) + arr[i + 1] * u : arr[i]; }
+function cval(code, key, t) { const s = S.countries[code]; return s ? sv(s[key], t) : null; }
+function cityPop(c, t) {
+  const Y = [1700, 1750, 1800, 1850, 1900, 1950, 2000, 2025, 2060];
+  if (t <= 1700) return c.p[0];
+  for (let k = 0; k < 8; k++) if (t <= Y[k + 1]) { const a = c.p[k], b = c.p[k + 1], u = (t - Y[k]) / (Y[k + 1] - Y[k]);
+    if (a <= 0) return u > 0.85 ? b * (u - 0.85) / 0.15 * 0.3 : 0; return Math.exp(Math.log(a) * (1 - u) + Math.log(Math.max(b, 0.1)) * u); }
+  return c.p[8];
+}
+function snapIndex(t) { let k = 0; G.years.forEach((y, j) => { if (t >= y) k = j; }); return k; }
+
+// polity aggregates (cached per snapshot)
+const shareCache = {};
+function polityShares(si) {
+  if (shareCache[si]) return shareCache[si];
+  const arr = POL[si], m = {};
+  for (let i = 0; i < N; i++) { const p = arr[i], c = CTY[i]; if (p < 0 || c < 0) continue; (m[p] = m[p] || {}); m[p][c] = (m[p][c] || 0) + 1; }
+  const out = {};
+  for (const p in m) out[p] = Object.entries(m[p]).map(([c, n]) => [+c, n / CINFO[c].n]);
+  return (shareCache[si] = out);
+}
+function aggShares(shares, t) {
+  let pop = 0, gdp = 0, le = 0, lit = 0;
+  for (const [c, sh] of shares) { const s = CINFO[c].s; if (!s) continue; const p = sv(s.pop, t) * s.f * sh; pop += p; gdp += p * sv(s.gdp, t); le += p * sv(s.le, t); lit += p * sv(s.lit, t); }
+  return pop > 0 ? { pop, gdp, gdppc: gdp / pop, le: le / pop, lit: lit / pop } : { pop: 0, gdp: 0, gdppc: 0, le: 0, lit: 0 };
+}
+function polityStats(p, t) { const sh = polityShares(snapIndex(t))[p]; return sh ? aggShares(sh, t) : null; }
+function pcode(p) { return G.pnames[p]; }
+function eraName(code, t) { const e = ERA_NAMES[code]; if (!e) return code; let n = e[0][1]; e.forEach(([y, nm]) => { if (t >= y) n = nm; }); return n; }
+function pdisplay(p, t) { const c = pcode(p); return ERA_NAMES[c] ? eraName(c, t) : c; }
+function hashCol(str, native) { let h = 0; for (const ch of str) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return native ? `hsl(${25 + h % 30},${18 + h % 14}%,${38 + (h >> 4) % 16}%)` : `hsl(${h % 360},${45 + (h >> 3) % 25}%,${48 + (h >> 6) % 14}%)`; }
+const pcolCache = {};
+function pcolor(p) { if (pcolCache[p]) return pcolCache[p]; const c = pcode(p); return (pcolCache[p] = POLITY_COLORS[c] || hashCol(c, NATIVE.has(p))); }
+
+// nation territory (handles nations before they appear in the border snapshots)
+function nationHexes(nat, t) {
+  const codes = new Set(nat.codes);
+  let si = snapIndex(t);
+  const pid = new Set(G.pnames.map((n, k) => codes.has(n) ? k : -1).filter(k => k >= 0));
+  const out = [];
+  if (nat.id === 'USA' && t < 1783) si = G.years.indexOf(1783);
+  if (nat.id === 'PRU' && t < 1783) si = G.years.indexOf(1783); // Brandenburg-Prussia sits inside the Holy Roman Empire polygon in earlier snapshots
+  if (nat.id === 'CAN' && t < 1878) si = G.years.indexOf(1878);
+  if (nat.id === 'MEX' && t < 1878) {
+    if (t >= 1848) si = G.years.indexOf(1878);
+    else { const s15 = POL[G.years.indexOf(1815)], esp = G.pnames.indexOf('ESP');
+      for (let i = 0; i < N; i++) if (s15[i] === esp && HX[i] < projectLL(-86, 20)[0] && llOf(i)[1] > 15.8 && llOf(i)[0] < -86) out.push(i);
+      return out; }
+  }
+  if (nat.id === 'PRU' && G.years[si] === 1945) si = G.years.indexOf(1960); // occupied Germany has no polygon in the 1945 snapshot: use West Germany
+  const scan = s => { const arr = POL[s], o = []; for (let i = 0; i < N; i++) if (pid.has(arr[i])) o.push(i); return o; };
+  let res = scan(si);
+  for (let d = 1; !res.length && t >= nat.start && d < G.years.length; d++) { if (si + d < G.years.length) res = scan(si + d); if (!res.length && si - d >= 0) res = scan(si - d); } // gap in the data: borrow the nearest snapshot
+  return res;
+}
+const llCache = {};
+function llOf(i) { // inverse: approximate via search on cached grid of lon/lat (computed lazily by Newton-free inversion)
+  if (llCache[i]) return llCache[i];
+  const R0 = 6371.0072, d = Math.PI / 180, x = HX[i] + G.X0, y = G.Y1 - (HY[i] - R), rho = Math.hypot(x, y), cc = 2 * Math.asin(Math.min(1, rho / (2 * R0))), p0 = 50 * d;
+  const lat = Math.asin(Math.cos(cc) * Math.sin(p0) + (rho ? y * Math.sin(cc) * Math.cos(p0) / rho : 0)) / d;
+  const lon = -45 + Math.atan2(x * Math.sin(cc), rho * Math.cos(p0) * Math.cos(cc) - y * Math.sin(p0) * Math.sin(cc)) / d;
+  return (llCache[i] = [lon, lat]);
+}
+const natHexCache = {};
+function nationHexesC(nat, t) { const key = nat.id + ':' + (nat.id === 'MEX' && t < 1848 ? 'early' : snapIndex(t)) + (t < 1783 && nat.id === 'USA' ? 'x' : '') + (t < 1878 && nat.id === 'CAN' ? 'x' : '') + (t < 1783 && nat.id === 'PRU' ? 'x' : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
+function nationShares(nat, t) {
+  const hx = nationHexesC(nat, t), m = {};
+  for (const i of hx) { const c = CTY[i]; if (c >= 0) m[c] = (m[c] || 0) + 1; }
+  return Object.entries(m).map(([c, n]) => [+c, n / CINFO[c].n]);
+}
+function nationReal(nat, t) { return aggShares(nationShares(nat, t), t); }
+function nationCities(nat, t) { const hs = new Set(nationHexesC(nat, t)); return CITIES.filter(c => hs.has(c.h) && cityPop(c, t) > 0).sort((a, b) => cityPop(b, t) - cityPop(a, t)); }
+
+// ===================== FORMAT =====================
+const fmtN = v => v >= 1e9 ? (v / 1e9).toFixed(v >= 1e10 ? 1 : 2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(v >= 1e8 ? 0 : v >= 1e7 ? 1 : 2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + 'K' : Math.round(v) + '';
+const fmt$ = v => '$' + (v >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? (v / 1e9).toFixed(v >= 1e11 ? 0 : 1) + 'B' : (v / 1e6).toFixed(0) + 'M');
+const fmtPc = v => '$' + Math.round(v).toLocaleString('en-US');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $ = s => document.querySelector(s);
+
+// ===================== RENDER =====================
+const cv = document.getElementById('map'), ctx = cv.getContext('2d');
+let DPR = 1, VW = 0, VH = 0;
+const cam = { x: 6000, y: 3600, s: 0.1 };
+let MAPW, MAPH;
+const base = document.createElement('canvas'), bctx = base.getContext('2d');
+let BS = 0.25; // base canvas px per km
+let baseKey = '';
+const view = { lens: 'political', year: 1700, sel: null, highlight: null, player: null, override: null, ovVer: 0 };
+// territory changed by the player's wars & treaties overrides the historical snapshot for the current year
+function polAt(si, i) { const o = view.override; if (o && si === snapIndex(view.year)) { const v = o.get(i); if (v !== undefined) return v; } return POL[si][i]; }
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2); VW = cv.clientWidth; VH = cv.clientHeight;
+  cv.width = VW * DPR; cv.height = VH * DPR; draw();
+}
+function fitView(region) {
+  MAPW = HW * (COLS + 0.5); MAPH = 1.5 * R * ROWS + R;
+  let b = region || [0, 0, MAPW, MAPH * 0.86];
+  cam.s = Math.min(VW / (b[2] - b[0]), VH / (b[3] - b[1])) * 0.98; cam.x = (b[0] + b[2]) / 2; cam.y = (b[1] + b[3]) / 2; clampCam();
+}
+function clampCam() { const minS = Math.min(VW / MAPW, VH / MAPH) * 0.9; cam.s = Math.max(minS, Math.min(cam.s, 1.6)); cam.x = Math.max(0, Math.min(MAPW, cam.x)); cam.y = Math.max(0, Math.min(MAPH, cam.y)); }
+
+// colour scales
+function lerpCol(stops, u) { u = Math.max(0, Math.min(1, u || 0)); const n = stops.length - 1, k = Math.min(n - 1, Math.floor(u * n)), f = u * n - k, a = stops[k], b = stops[k + 1];
+  return `rgb(${a[0] + (b[0] - a[0]) * f | 0},${a[1] + (b[1] - a[1]) * f | 0},${a[2] + (b[2] - a[2]) * f | 0})`; }
+const SC_GOLD = [[40, 38, 48], [92, 66, 120], [190, 90, 90], [240, 170, 70], [255, 240, 170]];
+const SC_TEAL = [[45, 30, 40], [120, 50, 60], [200, 140, 70], [120, 190, 120], [80, 210, 220]];
+const SC_BLUE = [[50, 35, 30], [140, 90, 50], [200, 180, 110], [90, 170, 200], [180, 230, 255]];
+const LENSES = {
+  political: { n: 'Political' }, terrain: { n: 'Terrain' },
+  population: { n: 'Population', unit: 'people/km²', scale: SC_GOLD, v: (i, t) => hexDensity(i, t), tr: v => Math.log10(Math.max(v, 0.1) / 0.3) / Math.log10(3000 / 0.3), legend: ['0.3', '3', '30', '300', '3000'] },
+  prosperity: { n: 'Prosperity', unit: 'GDP per person (2011 $)', scale: SC_GOLD, v: (i, t) => hexC(i, 'gdp', t), tr: v => Math.log10(v / 400) / Math.log10(250), legend: ['$400', '$2K', '$10K', '$40K', '$100K'] },
+  health: { n: 'Life expectancy', unit: 'years at birth', scale: SC_TEAL, v: (i, t) => hexC(i, 'le', t), tr: v => (v - 25) / 60, legend: ['25', '40', '55', '70', '85'] },
+  elevation: { n: 'Elevation', unit: 'metres (approx.)', scale: [[34, 92, 60], [120, 150, 80], [190, 165, 110], [150, 110, 80], [245, 245, 250]], v: (i) => G.elev[i] * 10, tr: v => Math.sqrt(v / 3500), legend: ['0', '220', '900', '2000', '3500'] },
+  literacy: { n: 'Literacy', unit: '% of adults', scale: SC_BLUE, v: (i, t) => hexC(i, 'lit', t), tr: v => v / 100, legend: ['0%', '25%', '50%', '75%', '100%'] },
+};
+function hexC(i, key, t) { const c = CTY[i]; if (c < 0 || !CINFO[c].s) return null; return sv(CINFO[c].s[key], t); }
+let HEXAREA = 1;
+function hexDensity(i, t) { const c = CTY[i]; if (c < 0 || !CINFO[c].s) return null; const s = CINFO[c].s; let p = sv(s.pop, t) * s.f / CINFO[c].n; const city = CHEX[i]; if (city) p += cityPop(city, t) * 1000; return p / HEXAREA; }
+
+function hexPath(g, x, y, r) { g.moveTo(x + r * 0.866, y - r * 0.5); g.lineTo(x + r * 0.866, y + r * 0.5); g.lineTo(x, y + r); g.lineTo(x - r * 0.866, y + r * 0.5); g.lineTo(x - r * 0.866, y - r * 0.5); g.lineTo(x, y - r); g.closePath(); }
+function noise(i) { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); }
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; r = Math.min(255, r * f) | 0; g = Math.min(255, g * f) | 0; b = Math.min(255, b * f) | 0; return `rgb(${r},${g},${b})`; }
+function mix(h1, h2, u) { const p = s => s.startsWith('#') ? [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)] : s.match(/\d+(\.\d+)?/g).map(Number);
+  let a = p(h1), b = h2.startsWith('hsl') ? hsl2rgb(h2) : p(h2); return `rgb(${a[0] * (1 - u) + b[0] * u | 0},${a[1] * (1 - u) + b[1] * u | 0},${a[2] * (1 - u) + b[2] * u | 0})`; }
+function hsl2rgb(s) { let [h, sat, l] = s.match(/[\d.]+/g).map(Number); sat /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = sat * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return [f(0) * 255, f(8) * 255, f(4) * 255]; }
+const terCache = [];
+function terColor(i) { if (terCache[i]) return terCache[i]; const t = TER[i]; const f = 0.92 + noise(i) * 0.16; return (terCache[i] = shade(TER_COL[t], t < 3 ? 1 : f)); }
+
+function hexFill(i, si, t) {
+  const tr = TER[i];
+  if (tr < 3) return terColor(i);
+  const L = view.lens;
+  if (L === 'terrain') return terColor(i);
+  if (L === 'political') {
+    const p = polAt(si, i);
+    if (CTY[i] < 0 && p < 0) return shade(TER_COL[tr], 0.55);
+    if (p < 0) return mix(terColor(i), '#777064', 0.25);
+    return mix(terColor(i), pcolor(p), NATIVE.has(p) ? 0.28 : 0.42);
+  }
+  const lz = LENSES[L], v = lz.v(i, t);
+  if (v == null) return shade(TER_COL[tr], 0.45);
+  return lerpCol(lz.scale, lz.tr(v));
+}
+
+function polOf(i, si) { return isLand(i) ? polAt(si, i) : -2; }
+function renderHexes(g, scale, ox, oy, i0, i1, rowsRange, colsRange, detail) {
+  const t = view.year, si = snapIndex(t), r = R * scale;
+  const [ra, rb] = rowsRange, [ca, cb] = colsRange;
+  for (let rr = ra; rr <= rb; rr++) for (let cc = ca; cc <= cb; cc++) {
+    const i = rr * COLS + cc, x = HX[i] * scale - ox, y = HY[i] * scale - oy;
+    g.fillStyle = hexFill(i, si, t); g.beginPath(); hexPath(g, x, y, r + 0.6); g.fill();
+  }
+  // grid lines + decorations when zoomed
+  if (detail) {
+    g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,0.10)';
+    for (let rr = ra; rr <= rb; rr++) for (let cc = ca; cc <= cb; cc++) { const i = rr * COLS + cc; if (TER[i] < 2 && TER[i] === 0) continue; g.beginPath(); hexPath(g, HX[i] * scale - ox, HY[i] * scale - oy, r); g.stroke(); }
+    if (view.lens === 'political' || view.lens === 'terrain') for (let rr = ra; rr <= rb; rr++) for (let cc = ca; cc <= cb; cc++) { const i = rr * COLS + cc; decorate(g, i, HX[i] * scale - ox, HY[i] * scale - oy, r); }
+  }
+  // borders
+  if (view.lens !== 'terrain') {
+    const lw = Math.max(1.2, r * 0.16);
+    for (let rr = ra; rr <= rb; rr++) for (let cc = ca; cc <= cb; cc++) {
+      const i = rr * COLS + cc; if (!isLand(i)) continue; const p = polAt(si, i); if (p < 0) continue;
+      const x = HX[i] * scale - ox, y = HY[i] * scale - oy;
+      for (const j of neighbors(i)) { const q = polOf(j, si); if (q === p) continue;
+        const a = Math.atan2(HY[j] - HY[i], HX[j] - HX[i]);
+        const inset = view.lens === 'political' ? lw * 0.5 : 0;
+        const cx = x + Math.cos(a) * -inset, cy = y + Math.sin(a) * -inset;
+        g.strokeStyle = view.lens === 'political' ? (NATIVE.has(p) ? 'rgba(80,60,40,0.55)' : shade(pcolor(p).startsWith('#') ? pcolor(p) : rgbHex(pcolor(p)), 1.05)) : 'rgba(20,15,10,0.5)';
+        g.lineWidth = view.lens === 'political' ? (NATIVE.has(p) ? lw * 0.5 : lw) : Math.max(0.6, lw * 0.35);
+        g.beginPath(); g.moveTo(cx + Math.cos(a - Math.PI / 6) * r, cy + Math.sin(a - Math.PI / 6) * r); g.lineTo(cx + Math.cos(a + Math.PI / 6) * r, cy + Math.sin(a + Math.PI / 6) * r); g.stroke();
+      }
+    }
+  }
+}
+function rgbHex(s) { const v = s.startsWith('hsl') ? hsl2rgb(s) : s.match(/\d+/g).map(Number); return '#' + v.map(x => (x | 0).toString(16).padStart(2, '0')).join(''); }
+function decorate(g, i, x, y, r) {
+  const t = TER[i]; if (r < 7) return;
+  if (t === 12) { g.fillStyle = 'rgba(70,60,52,0.85)'; g.beginPath(); g.moveTo(x - r * .55, y + r * .35); g.lineTo(x - r * .1, y - r * .45); g.lineTo(x + r * .35, y + r * .35); g.fill();
+    g.fillStyle = 'rgba(240,240,245,0.9)'; g.beginPath(); g.moveTo(x - r * .24, y - r * .2); g.lineTo(x - r * .1, y - r * .45); g.lineTo(x + r * .04, y - r * .2); g.fill();
+    g.fillStyle = 'rgba(90,80,70,0.8)'; g.beginPath(); g.moveTo(x + r * .05, y + r * .35); g.lineTo(x + r * .35, y - r * .1); g.lineTo(x + r * .62, y + r * .35); g.fill(); }
+  else if (t === 11) { g.strokeStyle = 'rgba(70,60,40,0.5)'; g.lineWidth = Math.max(1, r * .07); g.beginPath(); g.arc(x - r * .2, y + r * .2, r * .28, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); g.beginPath(); g.arc(x + r * .25, y + r * .1, r * .22, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+  else if (t === 5 || t === 6 || t === 7) { g.fillStyle = t === 6 ? 'rgba(25,55,35,0.75)' : 'rgba(30,70,30,0.7)'; const n = noise(i * 3);
+    for (const [dx, dy] of [[-.3, .1], [.15, -.15], [.3, .25], [-.05, .35]]) { const tx = x + dx * r + (n - .5) * r * .2, ty = y + dy * r; g.beginPath();
+      if (t === 6) { g.moveTo(tx, ty - r * .25); g.lineTo(tx + r * .12, ty + r * .08); g.lineTo(tx - r * .12, ty + r * .08); } else g.arc(tx, ty, r * .13, 0, 7); g.fill(); } }
+  else if (t === 8) { g.fillStyle = 'rgba(150,120,70,0.35)'; g.beginPath(); g.ellipse(x, y + r * .15, r * .4, r * .1, 0, 0, 7); g.fill(); }
+  else if (t === 13) { g.strokeStyle = 'rgba(60,110,130,0.6)'; g.lineWidth = Math.max(1, r * .06); for (const dy of [-.15, .1, .32]) { g.beginPath(); g.moveTo(x - r * .35, y + dy * r); g.lineTo(x + r * .35, y + dy * r); g.stroke(); } }
+  else if (t === 3 && view.lens === 'terrain' && noise(i * 7) < .4) { g.strokeStyle = 'rgba(110,100,40,0.35)'; g.lineWidth = Math.max(1, r * .05); for (const dx of [-.25, 0, .25]) { g.beginPath(); g.moveTo(x + dx * r, y - r * .3); g.lineTo(x + dx * r, y + r * .3); g.stroke(); } }
+}
+function drawRivers(g, scale, ox, oy) {
+  g.strokeStyle = 'rgba(70,140,200,0.85)'; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const rv of G.rivers) { g.lineWidth = Math.max(0.6, (7 - rv[0]) * 0.35 * Math.max(1, scale * 3)); g.beginPath();
+    for (let k = 1; k < rv.length; k += 2) { const x = rv[k] * scale - ox, y = (rv[k + 1] + R) * scale - oy; k === 1 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); }
+}
+function renderBase() {
+  const key = view.lens + ':' + (view.lens === 'political' || view.lens === 'terrain' ? snapIndex(view.year) : Math.round(view.year)) + ':' + view.ovVer;
+  if (key === baseKey) return; baseKey = key;
+  const W0 = Math.min(3072, 4096); BS = W0 / MAPW; base.width = W0; base.height = Math.ceil(MAPH * BS);
+  bctx.fillStyle = TER_COL[0]; bctx.fillRect(0, 0, base.width, base.height);
+  renderHexes(bctx, BS, 0, 0, 0, N, [0, ROWS - 1], [0, COLS - 1], false);
+  drawRivers(bctx, BS, 0, 0);
+}
+let drawPending = false;
+// the map's look ages with the year: engraved sepia in the 1700s, ink-and-colour atlas in the 1800s, clean modern cartography, a cool projected-future tint after 2025
+function eraStyle(y) { const sep = Math.max(0, Math.min(0.55, (1880 - y) / 330)), fut = Math.max(0, Math.min(1, (y - 2025) / 30));
+  const b = document.body.style; b.setProperty('--map-filter', `sepia(${sep.toFixed(3)}) saturate(${(1 - sep * 0.35 + fut * 0.1).toFixed(3)}) contrast(${(1 + fut * 0.06).toFixed(3)})`);
+  b.setProperty('--vig', (0.08 + sep * 0.55).toFixed(3)); b.setProperty('--fut', (fut * 0.5).toFixed(3)); }
+function draw() { eraStyle(view.year); if (view.is3D && window.V3) { V3.update(); return; } if (drawPending) return; drawPending = true; requestAnimationFrame(() => { drawPending = false; drawNow(); }); }
+function drawNow() {
+  if (!G) return; if (view.is3D && window.V3) { V3.update(); return; }
+  const g = ctx; g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.fillStyle = '#0e1d30'; g.fillRect(0, 0, VW, VH);
+  const s = cam.s, ox = cam.x * s - VW / 2, oy = cam.y * s - VH / 2;
+  if (s <= BS * 1.15) { renderBase(); g.imageSmoothingEnabled = true; g.drawImage(base, -ox, -oy, base.width / BS * s, base.height / BS * s); }
+  else {
+    const ra = Math.max(0, Math.floor((oy / s - 2 * R) / (1.5 * R))), rb = Math.min(ROWS - 1, Math.ceil(((oy + VH) / s) / (1.5 * R)) + 1);
+    const ca = Math.max(0, Math.floor(ox / s / HW) - 1), cb = Math.min(COLS - 1, Math.ceil((ox + VW) / s / HW) + 1);
+    g.fillStyle = TER_COL[0]; g.fillRect(0, 0, VW, VH);
+    renderHexes(g, s, ox, oy, 0, 0, [ra, rb], [ca, cb], true);
+    drawRivers(g, s, ox, oy);
+  }
+  // highlight set (explorer / player)
+  const hl = view.highlight;
+  if (hl && hl.length) { g.strokeStyle = 'rgba(255,230,140,0.95)'; g.lineWidth = 2; const r = R * s;
+    const set = new Set(hl); for (const i of hl) { const x = HX[i] * s - ox, y = HY[i] * s - oy; if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue;
+      for (const j of neighbors(i)) if (!set.has(j)) { const a = Math.atan2(HY[j] - HY[i], HX[j] - HX[i]); g.beginPath(); g.moveTo(x + Math.cos(a - Math.PI / 6) * r, y + Math.sin(a - Math.PI / 6) * r); g.lineTo(x + Math.cos(a + Math.PI / 6) * r, y + Math.sin(a + Math.PI / 6) * r); g.stroke(); } } }
+  // wonders
+  const t = view.year, wl = [];
+  for (const w of WONDERS) { const own = wonderOwner(w, t); if (!own) continue; const L = wonderXY(w), x = L[0] * s - ox, y = L[1] * s - oy; if (x < -30 || y < -30 || x > VW + 30 || y > VH + 30) continue;
+    const z = Math.max(5, Math.min(11, s * 40)); g.fillStyle = own === 'player' ? '#ffd166' : '#e9dfc4'; g.strokeStyle = '#3a2a10'; g.lineWidth = 1.2;
+    g.beginPath(); for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 5, a2 = a + Math.PI / 5; g.lineTo(x + Math.cos(a) * z, y + Math.sin(a) * z); g.lineTo(x + Math.cos(a2) * z * .45, y + Math.sin(a2) * z * .45); } g.closePath(); g.fill(); g.stroke();
+    if (s > 0.22) { const ly = y + z + 11; if (!wl.some(p => Math.abs(p[0] - x) < 90 && Math.abs(p[1] - ly) < 12)) { wl.push([x, ly]); g.font = '600 10px Inter,system-ui'; g.fillStyle = '#ffe9a8'; g.textAlign = 'center'; g.fillText(w.n, x, ly); } } }
+  drawCities(g, s, ox, oy, t);
+  // selection
+  if (view.sel != null) { const i = view.sel, x = HX[i] * s - ox, y = HY[i] * s - oy; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); hexPath(g, x, y, R * s); g.stroke(); }
+  drawMiniLegend();
+}
+function drawCities(g, s, ox, oy, t) {
+  const list = []; for (const c of CITIES) { const p = cityPop(c, t); if (p >= 1) list.push([c, p]); }
+  list.sort((a, b) => b[1] - a[1]);
+  const placed = []; const showN = s < 0.06 ? 14 : s < 0.1 ? 30 : s < 0.2 ? 70 : 200;
+  let k = 0;
+  for (const [c, p] of list) {
+    const x = c.x * s - ox, y = c.y * s - oy; if (x < -60 || y < -30 || x > VW + 60 || y > VH + 30) continue;
+    const rad = Math.max(2.5, Math.min(9, 1.6 + Math.log10(p) * 1.9)) * (s > 0.25 ? 1.3 : 1);
+    const isPlayer = view.playerHexSet && view.playerHexSet.has(c.h);
+    g.fillStyle = isPlayer ? '#ffd166' : '#fff6dc'; g.strokeStyle = '#2a1f12'; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill(); g.stroke();
+    if (k++ < showN) {
+      const label = c.n, pl = fmtN(p * 1000); g.font = '600 11px Cinzel,Georgia,serif';
+      const w1 = g.measureText(label.toUpperCase()).width; g.font = '600 10px Inter,system-ui'; const w2 = g.measureText(pl).width;
+      const bw = w1 + w2 + 16, bx = x - bw / 2, by = y - rad - 19;
+      if (placed.some(b => bx < b[0] + b[2] && bx + bw > b[0] && by < b[1] + 16 && by + 16 > b[1])) continue;
+      placed.push([bx, by, bw]);
+      const si = snapIndex(t), pp = polAt(si, c.h);
+      g.fillStyle = 'rgba(14,22,36,0.82)'; roundRect(g, bx, by, bw, 15, 3); g.fill();
+      g.fillStyle = pp >= 0 ? pcolor(pp) : '#888'; g.fillRect(bx, by, 3, 15);
+      g.font = '600 11px Cinzel,Georgia,serif'; g.fillStyle = '#f5e7c0'; g.textAlign = 'left'; g.fillText(label.toUpperCase(), bx + 7, by + 11.5);
+      g.font = '600 10px Inter,system-ui'; g.fillStyle = '#9fd3ff'; g.fillText(pl, bx + 11 + w1, by + 11.5);
+    }
+  }
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function drawMiniLegend() {
+  const el = $('#legend'); const lz = LENSES[view.lens];
+  if (!lz || !lz.scale) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  const key = view.lens; if (el.dataset.k === key) return; el.dataset.k = key;
+  const grad = [0, .25, .5, .75, 1].map(u => lerpCol(lz.scale, u)).join(',');
+  el.innerHTML = `<div class="lg-t">${lz.n} · ${lz.unit}</div><div class="lg-bar" style="background:linear-gradient(90deg,${grad})"></div><div class="lg-l">${lz.legend.map(x => `<span>${x}</span>`).join('')}</div>`;
+}
+
+// ===================== INPUT =====================
+const ptrs = new Map(); let panStart = null, moved = 0, pinch = null;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0;
+  if (ptrs.size === 1) panStart = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: cam.s, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, cx: cam.x, cy: cam.y }; } });
+cv.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2 && pinch) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const ns = pinch.s * d / pinch.d;
+    const r = cv.getBoundingClientRect(), mx = pinch.mx - r.left, my = pinch.my - r.top; const wx = pinch.cx + (mx - VW / 2) / pinch.s, wy = pinch.cy + (my - VH / 2) / pinch.s;
+    cam.s = ns; clampCam(); const nmx = (a[0] + b[0]) / 2 - r.left, nmy = (a[1] + b[1]) / 2 - r.top; cam.x = wx - (nmx - VW / 2) / cam.s; cam.y = wy - (nmy - VH / 2) / cam.s; clampCam(); moved = 99; draw(); return; }
+  if (panStart) { const dx = e.clientX - panStart.x, dy = e.clientY - panStart.y; moved = Math.max(moved, Math.hypot(dx, dy)); if (moved > 4) { cam.x = panStart.cx - dx / cam.s; cam.y = panStart.cy - dy / cam.s; clampCam(); draw(); } } });
+function ptrUp(e) { const wasTap = ptrs.size === 1 && moved < 6; ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
+  if (ptrs.size === 1) { const [p] = [...ptrs.values()]; panStart = { x: p[0], y: p[1], cx: cam.x, cy: cam.y }; } else panStart = null;
+  if (wasTap && e.type === 'pointerup') { const r = cv.getBoundingClientRect(); onTap(e.clientX - r.left, e.clientY - r.top); } }
+cv.addEventListener('pointerup', ptrUp); cv.addEventListener('pointercancel', ptrUp);
+cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const wx = cam.x + (mx - VW / 2) / cam.s, wy = cam.y + (my - VH / 2) / cam.s; cam.s *= Math.exp(-e.deltaY * 0.0015); clampCam();
+  cam.x = wx - (mx - VW / 2) / cam.s; cam.y = wy - (my - VH / 2) / cam.s; clampCam(); draw(); }, { passive: false });
+function zoomBy(f) { cam.s *= f; clampCam(); draw(); }
+function onTap(mx, my) {
+  const wx = cam.x + (mx - VW / 2) / cam.s, wy = cam.y + (my - VH / 2) / cam.s;
+  // city hit?
+  let best = null, bd = 1e9; for (const c of CITIES) { if (cityPop(c, view.year) < 1) continue; const d = Math.hypot((c.x - wx) * cam.s, (c.y - wy) * cam.s); if (d < 14 && d < bd) { bd = d; best = c; } }
+  for (const w of WONDERS) { if (!wonderOwner(w, view.year)) continue; const L = wonderXY(w), d = Math.hypot((L[0] - wx) * cam.s, (L[1] - wy) * cam.s); if (d < 12 && d < bd) { bd = d; best = { wonder: w }; } }
+  if (best && best.wonder) { view.sel = pickHex(...wonderXY(best.wonder)); showWonder(best.wonder); draw(); return; }
+  if (best) { view.sel = best.h; showCity(best); draw(); return; }
+  const i = pickHex(wx, wy); if (i < 0) return; view.sel = i; showHex(i); draw();
+}
+function flyTo(x, y, s) { if (view.is3D && window.V3) return V3.flyTo(x, y); const sx = cam.x, sy = cam.y, ss = cam.s, t0 = performance.now(), dur = 600;
+  (function step(now) { const u = Math.min(1, (now - t0) / dur), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; cam.x = sx + (x - sx) * e; cam.y = sy + (y - sy) * e; cam.s = ss + ((s || ss) - ss) * e; clampCam(); drawNow(); if (u < 1) requestAnimationFrame(step); })(t0); }
+
+// ===================== PANELS =====================
+function openPanel(html, cls) { const p = $('#panel'); p.innerHTML = `<button class="x" onclick="closePanel()" aria-label="Close">×</button>` + html; p.className = 'panel open ' + (cls || ''); p.scrollTop = 0; }
+function closePanel() { $('#panel').className = 'panel'; view.sel = null; view.highlight = view.playerHexes || null; draw(); }
+function spark(values, years, markYear, opts = {}) {
+  const w = opts.w || 300, h = opts.h || 70, pad = 4; const vmax = Math.max(...values.flat().filter(v => v != null)) || 1, vmin = opts.log ? Math.max(1e-9, Math.min(...values.flat().filter(v => v > 0))) : 0;
+  const X = y => pad + (y - years[0]) / (years[years.length - 1] - years[0]) * (w - 2 * pad);
+  const Y = v => opts.log ? h - pad - (Math.log(v / vmin) / Math.log(vmax / vmin || 2)) * (h - 2 * pad) : h - pad - (v - vmin) / (vmax - vmin || 1) * (h - 2 * pad);
+  const series = Array.isArray(values[0]) ? values : [values]; const cols = opts.cols || ['#ffd166', '#7fb3ff'];
+  let svg = `<svg viewBox="0 0 ${w} ${h}" class="spark" preserveAspectRatio="none">`;
+  const projX = X(2025); svg += `<rect x="${projX}" y="0" width="${w - projX}" height="${h}" fill="rgba(255,255,255,0.05)"/><text x="${w - 4}" y="11" text-anchor="end" class="sp-l">projection</text>`;
+  series.forEach((vals, k) => { const pts = vals.map((v, j) => v == null ? null : `${X(years[j]).toFixed(1)},${Y(Math.max(v, vmin)).toFixed(1)}`).filter(Boolean).join(' ');
+    svg += `<polyline points="${pts}" fill="none" stroke="${cols[k]}" stroke-width="${k ? 1.5 : 2}" ${k ? 'stroke-dasharray="4 3"' : ''}/>`; });
+  if (markYear != null) svg += `<line x1="${X(markYear)}" x2="${X(markYear)}" y1="0" y2="${h}" stroke="#fff" stroke-opacity=".5"/>`;
+  return svg + `</svg><div class="sp-ax"><span>${years[0]}</span><span>${years[years.length - 1]}</span></div>`;
+}
+const YRS = []; for (let y = 1700; y <= 2060; y += 5) YRS.push(y);
+function statBlock(items) { return `<div class="stats">${items.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>`; }
+function showCity(c, panel) {
+  if (window.CityView && !panel) return CityView.open(c, view.year);
+  const t = view.year, p = cityPop(c, t) * 1000, si = snapIndex(t), pp = polAt(si, c.h);
+  const live = CITIES.map(x => [x, cityPop(x, t)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]); const rank = live.findIndex(x => x[0] === c) + 1;
+  const ds = c.d.filter(d => d[1] <= t); const future = c.d.filter(d => d[1] > t);
+  const country = S.countries[c.c];
+  const p50 = cityPop(c, t - 50) * 1000;
+  openPanel(`<div class="kicker">City View · ${t}${t > 2025 ? ' (projected)' : ''}</div><h2 class="title">${esc(c.n)}</h2>
+  <div class="sub">${pp >= 0 ? 'Held by <b style="color:' + pcolor(pp) + '">' + esc(pdisplay(pp, t)) + '</b> · ' : ''}today ${esc(country ? country.n : c.c)}</div>
+  ${statBlock([[p ? fmtN(p) : '—', 'People'], ['#' + (rank || '—'), 'On the map'], [p50 > 0 ? ((p / p50 - 1) * 100).toFixed(0) + '%' : 'new', 'Growth, 50 yrs']])}
+  <div class="sec">Population 1700–2060</div>${spark(YRS.map(y => cityPop(c, y) * 1000), YRS, t)}
+  <div class="sec">Districts</div><div class="districts">${ds.length ? ds.map(d => dchip(d, false)).join('') : '<i>None yet</i>'}${future.map(d => dchip(d, true)).join('')}</div>
+  <div class="note">Districts mark the city's real economic specialisations and when they took hold. Population: urban area estimates (Chandler, Bairoch, UN World Urbanization Prospects); after 2025 a projection.</div>`);
+}
+function dchip(d, fut) { const D = DISTRICTS[d[0]] || [d[0], '#ccc']; return `<span class="dchip${fut ? ' fut' : ''}" style="--c:${D[1]}">${D[0]}<em>${fut ? 'from ' : 'since '}${d[1]}</em></span>`; }
+function showHex(i) {
+  const t = view.year, si = snapIndex(t), p = isLand(i) ? polAt(si, i) : -1, c = CTY[i];
+  let html = `<div class="kicker">${TER_NAMES[TER[i]]}${TER_YIELD[TER[i]] ? ' · ' + TER_YIELD[TER[i]] : ''}${isLand(i) ? ' · ~' + (G.elev[i] * 10).toLocaleString('en-US') + ' m' : ''}</div>`;
+  if (p >= 0) {
+    const mine = window.isPlayerPid && isPlayerPid(p), st = mine ? playerStats(t) : polityStats(p, t), nm = pdisplay(p, t), cities = CITIES.filter(x => polAt(si, x.h) === p && cityPop(x, t) > 0).sort((a, b) => cityPop(b, t) - cityPop(a, t)).slice(0, 6);
+    const hexes = []; for (let k = 0; k < N; k++) if (polAt(si, k) === p) hexes.push(k); view.highlight = hexes;
+    const series = YRS.map(y => { const sh = polityShares(snapIndex(y))[p]; return sh ? aggShares(sh, y).gdp : null; });
+    html += `<h2 class="title" style="color:${pcolor(p)}">${esc(nm)}</h2><div class="sub">${NATIVE.has(p) ? 'Indigenous nation · ' : ''}${mine ? 'Your nation · ' : ''}${hexes.length} tiles · borders as of ${G.years[si]}</div>`;
+    if (st && st.pop > 0) html += statBlock([[fmtN(st.pop), 'People'], [fmt$(st.gdp), 'GDP'], [fmtPc(st.gdppc), 'Per person'], [st.le.toFixed(0), 'Life exp.'], [st.lit.toFixed(0) + '%', 'Literacy']]) +
+      `<div class="sec">GDP of this polity's territory over time</div>${spark(series, YRS, t, { log: true })}`;
+    if (NATIVE.has(p)) html += `<div class="note">Population and GDP for Indigenous nations aren't in the country datasets, so none are shown here.</div>`;
+    if (cities.length) html += `<div class="sec">Largest cities</div><div class="list">${cities.map(x => `<button onclick="showCity(CITIES[${x.k}])">${esc(x.n)}<span>${fmtN(cityPop(x, t) * 1000)}</span></button>`).join('')}</div>`;
+  } else html += `<h2 class="title">${TER[i] < 3 ? TER_NAMES[TER[i]] : 'Unclaimed land'}</h2>`;
+  if (c >= 0 && CINFO[c].s) { const s = CINFO[c].s; html += `<div class="sec">Present-day ${esc(s.n)} · ${t}</div>` + statBlock([[fmtN(cval(CTAB[c], 'pop', t)), 'People'], [fmtPc(cval(CTAB[c], 'gdp', t)), 'GDP/person'], [cval(CTAB[c], 'le', t).toFixed(1), 'Life exp.']]);
+    if (S.notes[CTAB[c]]) html += `<div class="note">${esc(S.notes[CTAB[c]])}.</div>`; }
+  openPanel(html); draw();
+}
+function showWonder(w) {
+  const own = wonderOwner(w, view.year);
+  openPanel(`<div class="kicker">World Wonder · ${w.proj ? 'projected ' : ''}${w.y}</div><h2 class="title">★ ${esc(w.n)}</h2><div class="sub">${esc(w.d)}</div>
+  <div class="sec">Effect</div><p>${bonusText(w.b)}</p><p class="note">${own === 'player' ? 'Built by you.' : 'Built in real history by ' + w.by.map(c => eraName(c, w.y)).join(' & ') + '.'}</p>`);
+}
+function bonusText(b) { const o = []; if (b.cul) o.push(`+${b.cul} culture/turn`); if (b.sci) o.push(`+${Math.round(b.sci * 100)}% science`); if (b.g) o.push(`+${b.g}% economy/turn`); if (b.stab) o.push(`+${b.stab} stability`); if (b.prod) o.push(`+${Math.round(b.prod * 100)}% production`); if (b.pop) o.push(`+${b.pop}% population/turn`); if (b.le) o.push(`+${b.le} life exp./turn`); if (b.lit) o.push(`+${b.lit} literacy/turn`); return o.join(' · ') || '—'; }
+
+// ===================== ADVISORS & EXPLORER =====================
+function majorPolities(t) { const si = snapIndex(t), sh = polityShares(si); return Object.keys(sh).map(Number).filter(p => !NATIVE.has(p)).map(p => [p, aggShares(sh[p], t)]).filter(x => x[1].pop > 0); }
+function showAdvisors() {
+  const t = view.year, M = majorPolities(t), byG = [...M].sort((a, b) => b[1].gdp - a[1].gdp), byPc = [...M].filter(x => x[1].pop > 1e6).sort((a, b) => b[1].gdppc - a[1].gdppc);
+  const cities = CITIES.map(c => [c, cityPop(c, t)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+  const totalPop = M.reduce((a, x) => a + x[1].pop, 0);
+  const past = TECHS.filter(x => x.y <= t).slice(-3).reverse(), next = TECHS.find(x => x.y > t);
+  const ctry = Object.entries(S.countries).filter(([k, s]) => cval(k, 'pop', t) * s.f > 2e6); const leS = ctry.map(([k, s]) => [s.n, cval(k, 'le', t)]).sort((a, b) => b[1] - a[1]);
+  const wonders = WONDERS.filter(w => wonderOwner(w, t)).slice(-4).reverse();
+  const ev = EVENTS.filter(e => e.y <= t && e.y > t - 15 && !e.proj).slice(-4).reverse();
+  const A = (icon, name, body) => `<div class="adv"><div class="adv-i">${icon}</div><div><div class="adv-n">${name}</div>${body}</div></div>`;
+  let html = `<div class="kicker">Council of Advisors · ${t}${t > 2025 ? ' (projected)' : ''}</div><h2 class="title">State of the Atlantic World</h2>`;
+  if (state && state.nat) html += A('👑', 'Chancellor', `<p>${campaignAdvice().join('<br>')}</p>`);
+  html += A('💰', 'Treasurer', `<p>Largest economy: <b>${esc(pdisplay(byG[0][0], t))}</b> at ${fmt$(byG[0][1].gdp)}, then ${byG.slice(1, 4).map(x => esc(pdisplay(x[0], t)) + ' ' + fmt$(x[1].gdp)).join(', ')}. Richest per person (over 1M people): <b>${esc(pdisplay(byPc[0][0], t))}</b> (${fmtPc(byPc[0][1].gdppc)}).</p>`);
+  html += A('🏙️', 'Demographer', `<p>About <b>${fmtN(totalPop)}</b> people live on this map. Largest cities: ${cities.slice(0, 5).map(x => `<b>${esc(x[0].n)}</b> ${fmtN(x[1] * 1000)}`).join(', ')}.</p>`);
+  html += A('⚗️', 'Scientist', `<p>Recent breakthroughs: ${past.map(x => `${esc(x.n)} (${x.y})`).join(', ') || 'none yet'}. ${next ? `Next on the historical timeline: <b>${esc(next.n)}</b> in ${next.y}${next.proj ? ' (projected)' : ''}.` : ''}</p>`);
+  html += A('⚕️', 'Physician', `<p>Longest lives: <b>${esc(leS[0][0])}</b> (${leS[0][1].toFixed(1)} yrs). Shortest: ${esc(leS[leS.length - 1][0])} (${leS[leS.length - 1][1].toFixed(1)}).</p>`);
+  html += A('🏛️', 'Curator', `<p>${wonders.length ? 'Latest wonders: ' + wonders.map(w => `${esc(w.n)} (${wonderYear(w)})`).join(', ') + '.' : 'No wonders completed yet in this era.'}</p>`);
+  html += A('📜', 'Historian', `<p>${ev.length ? ev.map(e => `<b>${e.y}</b> ${esc(e.t)}`).join('<br>') : 'A quiet decade.'}</p>`);
+  openPanel(html);
+}
+let exSort = 'gdp', exDir = -1;
+function showExplorer() {
+  const t = view.year;
+  const rows = Object.entries(S.countries).map(([k, s]) => ({ k, n: s.n, pop: cval(k, 'pop', t), gdppc: cval(k, 'gdp', t), le: cval(k, 'le', t), lit: cval(k, 'lit', t) })).filter(r => r.pop > 0);
+  rows.forEach(r => r.gdp = r.pop * r.gdppc);
+  rows.sort((a, b) => exDir * ((a[exSort] > b[exSort]) - (a[exSort] < b[exSort])) || 0);
+  if (exSort === 'n') rows.sort((a, b) => exDir * a.n.localeCompare(b.n) * -1);
+  const H = (k, l) => `<th onclick="exSort==='${k}'?exDir*=-1:(exSort='${k}',exDir=-1);showExplorer()" class="${exSort === k ? 'on' : ''}">${l}</th>`;
+  // scatter
+  const W = 320, Hh = 200; const X = v => 28 + Math.log10(v / 300) / Math.log10(400) * (W - 36), Y = v => Hh - 18 - (v - 20) / 70 * (Hh - 26);
+  let sc = `<svg viewBox="0 0 ${W} ${Hh}" class="scatter"><text x="${W / 2}" y="${Hh - 2}" text-anchor="middle">GDP per person (log) →</text><text x="8" y="${Hh / 2}" transform="rotate(-90 8 ${Hh / 2})" text-anchor="middle">Life expectancy →</text>`;
+  for (const v of [1000, 10000, 100000]) sc += `<line x1="${X(v)}" x2="${X(v)}" y1="6" y2="${Hh - 18}" class="gl"/><text x="${X(v)}" y="${Hh - 8}" text-anchor="middle" class="tk">${fmtPc(v).replace(',000', 'K')}</text>`;
+  for (const v of [30, 50, 70, 90]) sc += `<line x1="28" x2="${W - 6}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="24" y="${Y(v) + 3}" text-anchor="end" class="tk">${v}</text>`;
+  rows.slice().sort((a, b) => b.pop - a.pop).forEach(r => { const rr = Math.max(2, Math.sqrt(r.pop / 1e6) * 1.6); sc += `<circle cx="${X(Math.max(310, r.gdppc))}" cy="${Y(Math.max(20, r.le))}" r="${rr}" onclick="exHL('${r.k}')"><title>${esc(r.n)}: ${fmtPc(r.gdppc)}, ${r.le.toFixed(0)} yrs</title></circle>`; });
+  sc += '</svg>';
+  openPanel(`<div class="kicker">Explorer · ${t}${t > 2025 ? ' (projected)' : ''}</div><h2 class="title">Countries in present-day borders</h2>
+  ${sc}<div class="tbl"><table><thead><tr>${H('n', 'Country')}${H('pop', 'People')}${H('gdp', 'GDP')}${H('gdppc', '$/person')}${H('le', 'Life')}${H('lit', 'Lit.')}</tr></thead><tbody>
+  ${rows.map(r => `<tr onclick="exHL('${r.k}')"><td>${esc(r.n)}</td><td>${fmtN(r.pop)}</td><td>${fmt$(r.gdp)}</td><td>${fmtPc(r.gdppc)}</td><td>${r.le.toFixed(0)}</td><td>${r.lit.toFixed(0)}</td></tr>`).join('')}</tbody></table></div>
+  <div class="note">Sources: Maddison Project Database 2020 (GDP/person, 2011 int$; after 2018 a convergence projection), Gapminder & UN WPP (population, medium projection), Gapminder/UN/IHME (life expectancy; after 2016 projected), OWID literacy compilation. Values for whole countries; the map only shows the part inside the frame.</div>`, 'wide');
+}
+function exHL(k) { const ci = CTAB.indexOf(k); const hx = []; for (let i = 0; i < N; i++) if (CTY[i] === ci) hx.push(i); view.highlight = hx; if (hx.length) { let sx = 0, sy = 0; hx.forEach(i => { sx += HX[i]; sy += HY[i]; }); flyTo(sx / hx.length, sy / hx.length, Math.max(cam.s, 0.12)); } draw(); }
+
+// ===================== WONDERS =====================
+function wonderYear(w) { return state && state.wonders[w.id] ? state.wonders[w.id].y : w.y; }
+function wonderOwner(w, t) {
+  if (state && state.wonders[w.id]) return state.wonders[w.id].who === 'player' ? (t >= state.wonders[w.id].y ? 'player' : null) : (t >= w.y ? 'ai' : null);
+  if (state && state.nat && w.by.some(c => state.nat.codes.includes(c))) return null; // player's own historic wonder: only if they build it
+  return t >= w.y ? 'ai' : null;
+}
+function wonderXY(w) { const o = state && state.wonders[w.id]; return o && o.who === 'player' ? [o.wx, o.wy] : [w.x, w.yy]; }

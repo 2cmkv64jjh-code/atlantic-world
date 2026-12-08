@@ -1,0 +1,388 @@
+'use strict';
+// ===================== CAMPAIGN =====================
+let state = null;
+const FOCUS = {
+  balanced: { n: 'Balanced', d: 'No bonus or penalty' },
+  growth: { n: 'Growth', g: 0.6, s: 0.9, d: '+0.6% economy/turn, −10% science' },
+  science: { n: 'Science', s: 1.3, p: 0.9, d: '+30% science, −10% production' },
+  industry: { n: 'Industry', p: 1.3, g: 0.2, stab: -3, d: '+30% production, +0.2% economy, −3 stability' },
+  culture: { n: 'Culture', c: 1.5, stab: 4, s: 0.95, d: '+50% culture, +4 stability, −5% science' },
+};
+const SAVE_KEY = 'atlantic-civ-1700-2060';
+const sciFormula = (pop, gdppc, lit) => 5 * Math.pow(Math.max(pop, 1) / 1e6, 0.85) * (lit / 100) * Math.sqrt(Math.max(gdppc, 100) / 1000);
+let FRONTIER = null, TECH_COST = {};
+function buildFrontier() {
+  if (FRONTIER) return; FRONTIER = {};
+  for (const y of YRS) { let m = 0; for (const n of NATIONS) { if (y < n.start) continue; const r = nationReal(n, y); if (r.pop > 0) m = Math.max(m, sciFormula(r.pop, r.gdppc, r.lit) * 1.05); } FRONTIER[y] = m; }
+  const CF = y => { let s = 0; for (const yy of YRS) { if (yy >= y) break; s += FRONTIER[yy] * Math.min(1, (y - yy) / 5); } return s; };
+  const sorted = [...TECHS].sort((a, b) => a.y - b.y); let prev = 1700;
+  for (const t of sorted) { const fr = FRONTIER[Math.min(2060, Math.floor(t.y / 5) * 5)]; TECH_COST[t.id] = Math.max(fr * 0.5, CF(t.y) - CF(prev)); prev = t.y; }
+}
+function techCost(t) { let c = TECH_COST[t.id]; const late = state.year - t.y; if (late > 0) c *= Math.max(0.12, 1 - 0.045 * late); return c; }
+function techAvail(t) { return !state.techs[t.id] && t.req.every(r => state.techs[r]); }
+
+function newGame(id) {
+  const nat = NATIONS.find(n => n.id === id);
+  buildFrontier();
+  state = { nat, natId: id, year: nat.start, mE: 1, mP: 1, dLE: 0, dLit: 0, sAdd: 0, pAdd: 0, culBonus: 0, stab: 60, sci: 0, prod: 0, cul: 25,
+    techs: {}, research: null, civics: [], wonders: {}, projects: {}, focus: 'balanced', score: 0, base: 0, rivals: {}, hist: [], log: [], evDone: {}, ready: 0, queue: [],
+    gains: {}, lost: {}, rel: {}, trade: [], allies: [], army: 0, warCD: 0, sanction: 0, squeue: [], terrVer: 0, works: {}, eraSeen: null };
+  TECHS.forEach(t => { if (t.y < nat.start) state.techs[t.id] = { y: t.y, pre: 1 }; });
+  WONDERS.forEach(w => { if (w.y < nat.start) state.wonders[w.id] = { who: 'ai', y: w.y }; });
+  if (nat.start > 1700) { state.civics = ['central_bank']; state.cul = 40; }
+  state.queue = EVENTS.filter(e => e.y === nat.start && eventApplies(e)).map(e => EVENTS.indexOf(e));
+  logMsg(`${nat.n} begins its journey in ${nat.start}.`);
+  enterCampaign();
+}
+function restore(o) {
+  buildFrontier();
+  state = Object.assign({ gains: {}, lost: {}, rel: {}, trade: [], allies: [], army: 0, warCD: 0, sanction: 0, squeue: [], terrVer: 0, works: {}, eraSeen: null }, o); state.nat = NATIONS.find(n => n.id === o.natId); enterCampaign();
+}
+function saveGame() { try { const o = { ...state }; delete o.nat; localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (e) {} }
+function loadSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function logMsg(m) { state.log.unshift(`<b>${state.year}</b> ${m}`); state.log = state.log.slice(0, 80); }
+
+function sumEff(list, key) { return list.reduce((a, e) => a + (e && e[key] || 0), 0); }
+function activeCivicEff() { return state.civics.map(id => CIVICS.find(c => c.id === id).eff); }
+function ownWonders() { return WONDERS.filter(w => state.wonders[w.id] && state.wonders[w.id].who === 'player'); }
+function districtBonus(t) {
+  const cs = playerCities(t); const b = { cul: 0, sci: 0, prod: 0, g: 0, n: 0 };
+  for (const c of cs) for (const [d, y] of c.d) { if (y > t) continue; b.n++;
+    if (d === 'CULTURE' || d === 'FAITH') b.cul += 0.5; if (d === 'CAMPUS') { b.sci += 0.03; b.cul += 0.2; } if (d === 'TECH') b.sci += 0.04;
+    if (d === 'INDUSTRY' || d === 'MOTOR' || d === 'ENERGY' || d === 'MINING') b.prod += 0.03; if (d === 'FINANCE' || d === 'PORT') b.g += 0.04; if (d === 'AERO' || d === 'PHARMA') b.sci += 0.02; }
+  b.sci = Math.min(b.sci, 0.4); b.prod = Math.min(b.prod, 0.4); b.g = Math.min(b.g, 0.3); b.cul = Math.min(b.cul, 12);
+  return b;
+}
+function playerStats(t = state.year) {
+  const b = playerReal(t);
+  if (!b.pop) return { pop: 0, gdp: 0, gdppc: 0, le: 0, lit: 0, base: b };
+  const pop = b.pop * state.mP, gdppc = b.gdppc * state.mE;
+  return { pop, gdppc, gdp: pop * gdppc, le: Math.min(95, b.le + state.dLE), lit: Math.min(100, b.lit + state.dLit), base: b };
+}
+function yields(t = state.year) {
+  const st = playerStats(t), civ = activeCivicEff(), won = ownWonders().map(w => w.b), F = FOCUS[state.focus], d = districtBonus(t);
+  const stabF = 0.75 + state.stab / 200;
+  const sci = sciFormula(st.pop, st.gdppc, st.lit) * (1 + state.sAdd + sumEff(civ, 'sci') + sumEff(won, 'sci') + d.sci) * (F.s || 1) * stabF;
+  const prod = st.gdp / 1e9 * 0.05 * Math.max(0.2, 1 + state.pAdd + sumEff(civ, 'prod') + sumEff(won, 'prod') + d.prod) * (F.p || 1) * stabF;
+  const cul = Math.max(0, (1 + st.lit / 100 * Math.sqrt(st.pop / 1e6) * 1.5 + sumEff(civ, 'cul') + sumEff(won, 'cul') + d.cul + state.culBonus) * (F.c || 1));
+  return { st, sci, prod, cul, d };
+}
+function techLead(t) {
+  let ahead = 0, lag = 0;
+  for (const x of TECHS) { if (state.techs[x.id] && x.y > t) ahead++; if (!state.techs[x.id] && t - x.y > 25) lag++; }
+  return { ahead, lag, g: Math.min(1.5, ahead * 0.3) - Math.min(3, lag * 0.3) };
+}
+function turnScore(st, cul, wn, stab) { if (!st.pop) return 0; return Math.sqrt(st.gdp / 1e9) * (st.le / 50) * (0.6 + st.lit / 250) * (0.8 + stab / 250) + cul * 0.3 + wn * 1.5; }
+function rivalWonders(nat, t) { return WONDERS.filter(w => (!state.wonders[w.id] || state.wonders[w.id].who === 'ai') && w.y <= t && w.by.some(c => nat.codes.includes(c))).length; }
+function rivalTurn(nat, t) { const r = rivalReal(nat, t); if (!r.pop) return 0; return turnScore(r, 1 + r.lit / 100 * Math.sqrt(r.pop / 1e6) * 1.5, rivalWonders(nat, t), 60); }
+function slots(t) { return 2 + Math.floor((t - 1700) / 90); }
+function civicCost(t) { return Math.round(15 * (1 + (t - 1700) / 50)); }
+function wonderCost(w) {
+  const bn = NATIONS.find(n => n.codes.includes(w.by[0])) || NATIONS[1];
+  const r = nationReal(bn, Math.max(bn.start, w.y)); let c = r.gdp / 1e9 * 0.05 * 6;
+  if (state.year > w.y) c *= 0.8; return Math.max(1, c);
+}
+function wonderAvail(w) {
+  if (state.wonders[w.id]) return false;
+  if (w.tech && !state.techs[w.tech]) return false;
+  const mine = w.by.some(c => state.nat.codes.includes(c));
+  return mine || state.year < w.y;
+}
+function projectCost(p) { const y = yields(); return p.base * Math.max(1, y.prod) * (1 + 0.3 * (state.projects[p.id] || 0)); }
+function eventApplies(e) { return e.who === 'all' || e.who.includes(state.nat.id) || e.who.some(c => state.nat.codes.includes(c)); }
+
+function capital() { const cs = playerCities(state.year); return cs[0] || null; }
+function applyEff(eff, isWar) {
+  const f = isWar && state.ready ? 0.5 : 1; const y = yields();
+  if (eff.e) state.mE *= 1 + (eff.e < 0 ? eff.e * f : eff.e) / 100;
+  if (eff.pop) state.mP *= 1 + (eff.pop < 0 ? eff.pop * f : eff.pop) / 100;
+  if (eff.le) state.dLE += eff.le; if (eff.cul) state.cul += eff.cul; if (eff.stab) state.stab = clamp(state.stab + eff.stab, 0, 100);
+  if (eff.prod) state.prod += eff.prod * Math.max(1, y.prod); if (eff.sci) state.sci += eff.sci * y.sci; if (eff.sm) state.sAdd += eff.sm;
+  if (isWar && state.ready && (eff.e < 0 || eff.pop < 0)) { state.ready = 0; logMsg('Military readiness absorbed half the losses.'); }
+  state.mE = clamp(state.mE, 0.35, 3); state.mP = clamp(state.mP, 0.5, 1.8);
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function effText(e) { const o = [], sg = v => (v > 0 ? '+' : '') + v;
+  if (e.e) o.push(`${sg(e.e)}% economy`); if (e.pop) o.push(`${sg(e.pop)}% population`); if (e.le) o.push(`${sg(e.le)} yrs life exp.`); if (e.cul) o.push(`${sg(e.cul)} culture`);
+  if (e.stab) o.push(`${sg(e.stab)} stability`); if (e.prod) o.push(e.prod < 0 ? `costs ${-e.prod}× turn production` : `+${e.prod}× turn production`); if (e.sm) o.push(`${sg(Math.round(e.sm * 100))}% science`);
+  return o.join(' · ') || 'no effect'; }
+
+function endTurn() {
+  if (!state || state.queue.length || state.over) return;
+  const t = state.year, y = yields(t), lead = techLead(t), civ = activeCivicEff(), won = ownWonders().map(w => w.b), F = FOCUS[state.focus];
+  // accumulate
+  state.sci += y.sci; state.prod += y.prod; state.cul += y.cul;
+  // research
+  let guard = 0;
+  // a player who never opens Research still progresses: auto-research picks the earliest open tech (unless turned off)
+  if (!state.research && state.autoResearch !== false) { const first = TECHS.filter(techAvail).sort((a, b) => a.y - b.y)[0]; if (first) state.research = first.id; }
+  while (state.research && guard++ < 10) { const tk = TECHS.find(x => x.id === state.research), c = techCost(tk); if (state.sci < c) break;
+    state.sci -= c; completeTech(tk, t + 5); state.research = null;
+    const nxt = TECHS.filter(techAvail).sort((a, b) => a.y - b.y)[0]; if (nxt && state.autoResearch !== false) state.research = nxt.id; }
+  // rival wonders
+  for (const w of WONDERS) if (!state.wonders[w.id] && w.y > t && w.y <= t + 5 && !w.by.some(c => state.nat.codes.includes(c))) { state.wonders[w.id] = { who: 'ai', y: w.y }; toast(`★ ${w.n} completed by ${eraName(w.by[0], w.y)}`); logMsg(`Rivals completed ${w.n}.`); }
+  // growth dynamics
+  const dip = diplomacyTurnEffects();
+  const g = sumEff(civ, 'g') + sumEff(won, 'g') + lead.g + (state.stab - 50) / 50 * 0.8 + (F.g || 0) + y.d.g + dip.g;
+  state.mE *= 1 + g / 100; state.mE = 1 + (state.mE - 1) * 0.92;
+  state.mP *= 1 + (sumEff(civ, 'pop') + sumEff(won, 'pop')) / 100; state.mP = 1 + (state.mP - 1) * 0.97;
+  state.dLE += sumEff(civ, 'le') + sumEff(won, 'le'); state.dLit = Math.min(60, state.dLit + sumEff(civ, 'lit'));
+  const target = 60 + sumEff(civ, 'stab') + sumEff(won, 'stab') + (F.stab || 0) - Math.max(0, state.civics.length - slots(t)) * 5 + dip.stab;
+  state.stab = clamp(state.stab + (target - state.stab) * 0.3, 0, 100);
+  if (state.stab < 25 && Math.random() < 0.5) { state.mE *= 0.97; toast('⚠ Unrest! Low stability cost 3% of the economy.'); logMsg('Unrest swept the nation (−3% economy).'); }
+  state.mE = clamp(state.mE, 0.35, 3); state.mP = clamp(state.mP, 0.5, 1.8);
+  // score
+  const ts = turnScore(y.st, y.cul, ownWonders().length, state.stab) + lead.ahead * 0.5; state.score += ts; state.base += rivalTurn(state.nat, t);
+  for (const n of NATIONS) if (n.id !== state.nat.id) state.rivals[n.id] = (state.rivals[n.id] || 0) + rivalTurn(n, t);
+  state.hist.push({ y: t, gdp: y.st.gdp, rgdp: nationReal(state.nat, t).gdp, pop: y.st.pop, rpop: nationReal(state.nat, t).pop, le: y.st.le, rle: y.st.base.le, score: state.score, base: state.base });
+  // advance
+  state.year = Math.min(2060, t + 5); // nations starting off the 5-year grid (1776, 1821, 1867) end exactly on 2060
+  diplomacyAdvance(t, state.year);
+  state.queue = EVENTS.map((e, k) => [e, k]).filter(([e, k]) => e.y > t && e.y <= state.year && !state.evDone[k] && eventApplies(e)).map(x => x[1]);
+  saveGame(); refreshHUD(); nextEvent();
+}
+function completeTech(tk, t) {
+  const pioneer = t <= tk.y;
+  state.techs[tk.id] = { y: t, pioneer };
+  if (pioneer) { if (tk.t === 'econ') state.mE *= 1.03; if (tk.t === 'health') { state.dLE += 0.8; state.mP *= 1.01; } if (tk.t === 'science') state.sAdd += 0.05; if (tk.t === 'industry') state.pAdd += 0.05; if (tk.t === 'culture') { state.cul += 5; state.culBonus += 1; } }
+  toast(`⚗ ${tk.n} discovered${pioneer ? ' — Pioneer bonus! (' + (tk.y - t) + ' yrs early)' : ''}`);
+  logMsg(`Discovered ${tk.n}${pioneer ? ` ${tk.y - t} years before history` : ''}.`);
+}
+const ERA_INTRO = [
+  ['The Age of Enlightenment', 'Timber, brick and stone towns inside old walls; sailing ships, horse carts and oil lanterns. Most people still farm.'],
+  ['The Industrial Revolution', 'Mills and smokestacks rise, terraces spread, steamships appear and gas lamps light the streets. Railways change what a city can be.'],
+  ['The Age of Steel & Electricity', 'Steel bridges, electric trams and the first skyscrapers. Coal smoke hangs over the cities; the motor car arrives.'],
+  ['The Modern Era', 'Motorways, glass towers, suburbs and jet airports. Container ports replace the old docks.'],
+  ['The Projected Future', 'Beyond today the data turns into projection: clean energy, autonomous transport, green towers — and whatever your choices make of it.'],
+];
+function eraIdx(y) { return y < 1780 ? 0 : y < 1870 ? 1 : y < 1940 ? 2 : y <= 2025 ? 3 : 4; }
+function showEraIntro() {
+  const e = eraIdx(state.year), [t, x] = ERA_INTRO[e], cap = capital(); state.eraSeen = e; saveGame();
+  $('#modal').className = 'modal open';
+  $('#modal').innerHTML = `<div class="card ev era"><div class="kicker">${state.year} · a new age</div><h2>${esc(t)}</h2><p>${esc(x)}</p>${cap ? `<p class="note">Your capital, ${esc(cap.n)}, now has ${fmtPop(cityPop(cap, state.year))} people. Go and see how it has changed — your own research and city works shape what you'll find.</p>` : ''}
+  <div class="choices">${cap ? `<button onclick="$('#modal').className='modal';CityView.open(capital(),state.year)"><b>🏙 Visit ${esc(cap.n)}</b><em>walk the streets of ${state.year}</em></button>` : ''}<button onclick="nextEvent()"><b>Continue</b></button></div></div>`;
+}
+function nextEvent() {
+  if (!state.queue.length && state.eraSeen != null && eraIdx(state.year) > state.eraSeen) return showEraIntro();
+  if (state.eraSeen == null) state.eraSeen = eraIdx(state.year);
+  if (!state.queue.length) { if (state.squeue && state.squeue.length) return showSpecial(); $('#modal').className = 'modal'; if (state.year >= 2060) return endGame(); return; }
+  const k = state.queue[0], e = EVENTS[k];
+  $('#modal').className = 'modal open';
+  $('#modal').innerHTML = `<div class="card ev"><div class="kicker">${e.y}${e.proj ? ' · projected scenario' : ''}</div><h2>${esc(e.t)}</h2><p>${esc(e.x)}</p>
+  <div class="choices">${e.c.map((c, j) => `<button onclick="chooseEvent(${k},${j})"><b>${esc(c.t)}</b>${c.h ? '<span class="hist">★ What really happened</span>' : ''}<em>${effText(relEff(e, c))}</em></button>`).join('')}</div>${e.c.some(c => c.h) ? '<p class="note">Economy, population and life-expectancy effects are shown relative to what really happened, which the data already includes.</p>' : ''}</div>`;
+}
+// Real data already contains what happened, so economy/population/life-expectancy effects are applied relative to the historical choice.
+const REL = ['e', 'pop', 'le'];
+function relEff(e, c) { const h = e.c.find(x => x.h); if (!h) return c.eff; const o = { ...c.eff }; for (const k of REL) { const v = (c.eff[k] || 0) - (h.eff[k] || 0); if (v) o[k] = +v.toFixed(2); else delete o[k]; } return o; }
+function chooseEvent(k, j) {
+  const e = EVENTS[k], c = e.c[j]; state.evDone[k] = 1; state.queue.shift();
+  applyEff(relEff(e, c), /War|Invade|Revolution|Revolt/.test(e.t)); logMsg(`${e.t}: ${c.t}${c.h ? '' : ' (history diverges)'}.`);
+  saveGame(); refreshHUD(); nextEvent();
+}
+
+// ---------- campaign panels ----------
+function showResearch() {
+  const y = yields(), byEra = {}; const eras = [[1700, 'Age of Enlightenment'], [1760, 'Industrial Revolution'], [1840, 'Age of Steam & Steel'], [1900, 'Electric Age'], [1945, 'Atomic & Space Age'], [1990, 'Information Age'], [2025, 'Projected Future']];
+  TECHS.forEach(t => { let e = eras[0][1]; eras.forEach(([yy, n]) => { if (t.y >= yy) e = n; }); (byEra[e] = byEra[e] || []).push(t); });
+  const cur = state.research && TECHS.find(t => t.id === state.research);
+  let html = `<div class="kicker">Research · ${state.year}</div><h2 class="title">Technology</h2>
+  <div class="sub">⚗ ${y.sci.toFixed(1)} science per turn · ${state.sci.toFixed(1)} stored${cur ? ` · researching <b>${esc(cur.n)}</b> (${Math.max(1, Math.ceil((techCost(cur) - state.sci) / Math.max(0.01, y.sci)))} turns)` : ' · <b class="warn">choose a technology</b>'}</div>
+  <p class="note">Research a technology before its real date for a Pioneer bonus and +0.5% economic growth per turn while you stay ahead. Falling more than 25 years behind costs growth. Techs the world already has get cheaper over time.</p>`;
+  for (const [, en] of eras) { const ts = byEra[en]; if (!ts) continue; html += `<div class="sec">${en}</div><div class="techs">`;
+    for (const t of ts) { const done = state.techs[t.id], av = techAvail(t), c = techCost(t), turns = Math.ceil(Math.max(0, c - (state.research === t.id ? state.sci : 0)) / Math.max(0.01, y.sci));
+      const cls = done ? (done.pioneer ? 'done pio' : 'done') : av ? (state.research === t.id ? 'av cur' : 'av') : 'lock';
+      html += `<button class="tech ${cls} t-${t.t}" ${av ? `onclick="state.research='${t.id}';showResearch();refreshHUD()"` : ''}><b>${esc(t.n)}</b><span>${t.proj ? 'projected ' : ''}${t.y}${done ? (done.pre ? ' · known' : ` · yours ${done.y}`) : av ? ` · ${turns} turn${turns === 1 ? '' : 's'}` : ' · needs ' + t.req.filter(r => !state.techs[r]).map(r => TECHS.find(x => x.id === r).n).join(', ')}</span><em>${esc(t.d)}</em></button>`; }
+    html += '</div>'; }
+  openPanel(html, 'wide');
+}
+function showCivics() {
+  const t = state.year, cost = civicCost(t), sl = slots(t);
+  let html = `<div class="kicker">Civics · ${t}</div><h2 class="title">Government & Policy</h2><div class="sub">♪ ${state.cul.toFixed(0)} culture · ${state.civics.length}/${sl} policy slots · adopting costs ${cost} culture</div>`;
+  html += `<div class="sec">Active</div><div class="civics">${state.civics.map(id => { const c = CIVICS.find(x => x.id === id); return `<div class="civic on"><b>${esc(c.n)}</b><em>${civEffText(c.eff)}</em><span>${esc(c.d)}</span><button onclick="dropCivic('${id}')">Repeal</button></div>`; }).join('') || '<i>No policies yet.</i>'}</div>`;
+  html += `<div class="sec">Available</div><div class="civics">`;
+  for (const c of CIVICS) { if (state.civics.includes(c.id)) continue; const unl = t >= c.y, grpTaken = c.grp && state.civics.some(id => CIVICS.find(x => x.id === id).grp === c.grp);
+    const can = unl && !grpTaken && state.civics.length < sl && state.cul >= cost;
+    html += `<div class="civic ${unl ? '' : 'lock'}"><b>${esc(c.n)}${c.proj ? ' <small>(projected)</small>' : ''}</b><em>${civEffText(c.eff)}</em><span>${esc(c.d)}${unl ? '' : ` Unlocks ${c.y}.`}${grpTaken ? ' Conflicts with your current ' + c.grp + ' policy.' : ''}</span>${unl ? `<button ${can ? '' : 'disabled'} onclick="adoptCivic('${c.id}')">Adopt</button>` : ''}</div>`; }
+  openPanel(html + '</div>', 'wide');
+}
+function civEffText(e) { const o = [], sg = v => (v > 0 ? '+' : '') + v; if (e.g) o.push(`${sg(e.g)}% econ/turn`); if (e.sci) o.push(`${sg(Math.round(e.sci * 100))}% science`); if (e.prod) o.push(`${sg(Math.round(e.prod * 100))}% production`);
+  if (e.cul) o.push(`${sg(e.cul)} culture`); if (e.stab) o.push(`${sg(e.stab)} stability`); if (e.le) o.push(`${sg(e.le)} life exp./turn`); if (e.pop) o.push(`${sg(e.pop)}% pop/turn`); if (e.lit) o.push(`${sg(e.lit)} literacy/turn`); return o.join(' · '); }
+function adoptCivic(id) { const cost = civicCost(state.year); if (state.cul < cost) return; state.cul -= cost; state.civics.push(id); logMsg(`Adopted ${CIVICS.find(c => c.id === id).n}.`); saveGame(); showCivics(); refreshHUD(); }
+function dropCivic(id) { state.civics = state.civics.filter(x => x !== id); logMsg(`Repealed ${CIVICS.find(c => c.id === id).n}.`); saveGame(); showCivics(); refreshHUD(); }
+function showBuild() {
+  const y = yields();
+  let html = `<div class="kicker">Production · ${state.year}</div><h2 class="title">Wonders & Projects</h2><div class="sub">⚒ ${state.prod.toFixed(1)} stored · +${y.prod.toFixed(1)} per turn</div>
+  <p class="note">Rivals finish wonders on their real completion dates. Build one first and it's yours, standing in your capital. Wonders from your own nation's history wait for you.</p><div class="sec">World Wonders</div><div class="civics">`;
+  const list = WONDERS.filter(w => !state.wonders[w.id]).sort((a, b) => a.y - b.y);
+  for (const w of list) { const av = wonderAvail(w), c = wonderCost(w), mine = w.by.some(x => state.nat.codes.includes(x));
+    html += `<div class="civic ${av ? '' : 'lock'}"><b>★ ${esc(w.n)}</b><em>${bonusText(w.b)}</em><span>${esc(w.d)} ${mine ? 'Part of your history.' : `Rivals finish it in ${w.y}${w.proj ? ' (projected)' : ''}.`}${w.tech && !state.techs[w.tech] ? ` Needs ${TECHS.find(t => t.id === w.tech).n}.` : ''}</span>
+    ${av ? `<button ${state.prod >= c ? '' : 'disabled'} onclick="buildWonder('${w.id}')">Build · ${c.toFixed(0)} ⚒</button>` : ''}</div>`; }
+  html += `</div><div class="sec">National Projects</div><div class="civics">`;
+  for (const p of PROJECTS) { const c = projectCost(p); html += `<div class="civic"><b>${esc(p.n)}</b><em>${esc(p.d)}</em><span>Completed ${state.projects[p.id] || 0}×${p.id === 'army' ? ` · army strength ${Math.round(state.army || 0)}` : ''}</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildProject('${p.id}')">Build · ${c.toFixed(0)} ⚒</button></div>`; }
+  html += `</div><div class="sec">City Works</div><p class="note">Build parks, universities, stations, stadiums and skylines in individual cities — open a city to build there.</p><div class="list"><button onclick="showCities()">🏙 Choose a city<span>${worksBuilt()} works built</span></button>`;
+  const owned = WONDERS.filter(w => state.wonders[w.id]);
+  html += `</div><div class="sec">Completed wonders</div><div class="list">${owned.map(w => `<button onclick="showWonder(WONDERS[${WONDERS.indexOf(w)}])">★ ${esc(w.n)}<span>${state.wonders[w.id].who === 'player' ? 'yours' : 'rival'} · ${state.wonders[w.id].y}</span></button>`).join('') || '<i>None yet</i>'}</div>`;
+  openPanel(html, 'wide');
+}
+function buildWonder(id) { const w = WONDERS.find(x => x.id === id), c = wonderCost(w); if (state.prod < c) return; state.prod -= c; const cap = capital();
+  state.wonders[id] = { who: 'player', y: state.year, wx: cap ? cap.x + R * 0.9 : w.x, wy: cap ? cap.y - R * 0.6 : w.yy };
+  toast(`★ You completed ${w.n}!`); logMsg(`Completed the ${w.n}${state.year < w.y ? `, ${w.y - state.year} years ahead of history` : ''}.`); saveGame(); showBuild(); refreshHUD(); draw(); }
+function buildProject(id) { const p = PROJECTS.find(x => x.id === id), c = projectCost(p); if (state.prod < c) return; state.prod -= c; state.projects[id] = (state.projects[id] || 0) + 1;
+  if (p.eff.ready) { state.ready = 1; state.army = (state.army || 0) + 0.3 * basePow(yields().st.gdp); } else applyEff(p.eff); toast(`⚒ ${p.n} complete`); logMsg(`Completed ${p.n}.`); saveGame(); showBuild(); refreshHUD(); }
+// ---------- city works (built from a city's 3D view) ----------
+const fmtPop = k => fmtN(k * 1000);
+function worksBuilt() { let n = 0; for (const k in state.works) n += Object.keys(state.works[k]).length; return n; }
+function workCost(w) { const y = yields(); return w.cost * Math.max(1, y.prod) * (1 + 0.12 * worksBuilt()); }
+function workStatus(c, w) {
+  const built = state.works[c.n] && state.works[c.n][w.id]; if (built) return { built };
+  if (w.tech && !state.techs[w.tech]) return { lock: 'Needs ' + TECHS.find(t => t.id === w.tech).n };
+  if (w.minY && state.year < w.minY) return { lock: 'From ' + w.minY };
+  if (w.maxY && state.year > w.maxY) return { lock: 'Out of its time' };
+  if (w.minPop && cityPop(c, state.year) < w.minPop) return { lock: 'City too small' };
+  if (w.coastal && !(c.d || []).some(d => d[0] === 'PORT')) return { lock: 'Needs a harbour city' };
+  return { ok: true, cost: workCost(w) };
+}
+function buildWork(name, id) { const c = CITIES.find(x => x.n === name), w = WORKS.find(x => x.id === id); if (!c || !w || !state) return false;
+  const s = workStatus(c, w); if (!s.ok || state.prod < s.cost) return false;
+  state.prod -= s.cost; (state.works[c.n] = state.works[c.n] || {})[w.id] = state.year; applyEff(w.eff);
+  toast(`🏗 ${w.n} built in ${c.n}`); logMsg(`Built ${w.n} in ${c.n}.`); saveGame(); refreshHUD(); return true; }
+function showCities() {
+  const cs = playerCities(state.year);
+  let html = `<div class="kicker">Your cities · ${state.year}</div><h2 class="title">City Works</h2><div class="sub">⚒ ${state.prod.toFixed(1)} stored</div><p class="note">Open one of your cities to see it in 3D and build there. Works pay off in yields <i>and</i> change how the city looks.</p><div class="list">`;
+  for (const c of cs.slice(0, 40)) { const n = state.works[c.n] ? Object.keys(state.works[c.n]).length : 0;
+    html += `<button onclick="closePanel&&closePanel();CityView.open(CITIES.find(x=>x.n===${JSON.stringify(c.n).replace(/"/g, '&quot;')}),state.year)">🏙 ${esc(c.n)}<span>${fmtPop(cityPop(c, state.year))}${n ? ' · ' + n + ' works' : ''}</span></button>`; }
+  openPanel(html + '</div>');
+}
+function showNation() {
+  const y = yields(), lead = techLead(state.year), st = y.st, H = state.hist;
+  const ranks = rankings();
+  let html = `<div class="kicker">${state.year} · ${esc(state.nat.n)}</div><h2 class="title" style="color:${POLITY_COLORS[state.nat.codes[0]]}">${esc(eraName(state.nat.codes[state.nat.codes.length > 1 && state.year >= 1871 ? 1 : 0], state.year))}</h2>
+  ${statBlock([[fmtN(st.pop), 'People'], [fmt$(st.gdp), 'GDP'], [fmtPc(st.gdppc), 'Per person'], [st.le.toFixed(1), 'Life exp.'], [st.lit.toFixed(0) + '%', 'Literacy'], [state.stab.toFixed(0), 'Stability']])}
+  <div class="sub">Compared with real history: economy <b class="${state.mE >= 1 ? 'up' : 'down'}">${((state.mE - 1) * 100).toFixed(1)}%</b> · population <b class="${state.mP >= 1 ? 'up' : 'down'}">${((state.mP - 1) * 100).toFixed(1)}%</b> · life expectancy <b class="${state.dLE >= 0 ? 'up' : 'down'}">${state.dLE >= 0 ? '+' : ''}${state.dLE.toFixed(1)} yrs</b></div>
+  <div class="sub">Technologies ahead of history: <b>${lead.ahead}</b> · more than 25 years behind: <b>${lead.lag}</b> · active districts in your cities: <b>${y.d.n}</b></div>`;
+  if (H.length > 1) { const yrs = H.map(h => h.y); html += `<div class="sec">GDP: your timeline <span class="k1">━</span> vs real history <span class="k2">┅</span></div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}`; }
+  html += `<div class="sec">Legacy ranking</div><div class="list">${ranks.slice(0, 13).map((r, k) => `<div class="rk ${r.me ? 'me' : ''}"><span>${k + 1}. ${esc(r.n)}</span><span>${r.s.toFixed(0)}</span></div>`).join('')}</div>
+  <div class="sec">Chronicle</div><div class="log">${state.log.slice(0, 25).join('<br>')}</div>`;
+  openPanel(html);
+}
+function rankings() { const r = NATIONS.filter(n => n.id !== state.nat.id).map(n => ({ n: n.n, s: state.rivals[n.id] || 0 })); r.push({ n: state.nat.n + ' (you)', s: state.score, me: 1 }); return r.sort((a, b) => b.s - a.s); }
+function campaignAdvice() {
+  const o = [], y = yields(), lead = techLead(state.year);
+  if (!state.research) o.push('Choose something to research — science is piling up unused.');
+  if (state.stab < 35) o.push('Stability is dangerously low. Festivals, suffrage or social insurance would calm the streets.');
+  if (state.civics.length < slots(state.year) && state.cul >= civicCost(state.year)) o.push('A policy slot is free and we can afford a new civic.');
+  if (lead.lag > 2) o.push(`We are badly behind on ${lead.lag} technologies the world has had for 25+ years.`);
+  const w = WONDERS.filter(wonderAvail).find(w => state.prod >= wonderCost(w)); if (w) o.push(`We could complete the ${w.n} right now.`);
+  const soon = WONDERS.filter(w => wonderAvail(w) && !w.by.some(c => state.nat.codes.includes(c)) && w.y - state.year <= 15)[0]; if (soon) o.push(`Rivals will finish the ${soon.n} by ${soon.y}.`);
+  const threat = neighbourPids().find(n => polPower(n.pid) > myPower() * 1.5 && rel(n.pid) < 35); if (threat) o.push(`${pdisplay(threat.pid, state.year)} is far stronger than us and hostile. Raise an army or seek allies.`);
+  if (!o.length) o.push('The realm is in good order. Keep pushing research ahead of history.');
+  return o;
+}
+
+// ===================== END GAME =====================
+function endGame() {
+  state.over = true; saveGame();
+  const y = yields(), ranks = rankings(), myRank = ranks.findIndex(r => r.me) + 1;
+  const gdps = NATIONS.filter(n => n.id !== state.nat.id).map(n => [n.n, rivalReal(n, 2060).gdp]); const econWin = gdps.every(g => y.st.gdp > g[1]);
+  const sciWin = TECHS.every(t => state.techs[t.id]); const culWin = ownWonders().length >= 8; const legWin = myRank === 1;
+  const vs = ((state.score / Math.max(1, state.base) - 1) * 100);
+  const grade = vs >= 100 ? 'S' : vs >= 60 ? 'A' : vs >= 30 ? 'B' : vs >= 5 ? 'C' : vs >= -15 ? 'D' : 'F';
+  const H = state.hist, yrs = H.map(h => h.y);
+  $('#modal').className = 'modal open';
+  $('#modal').innerHTML = `<div class="card end"><div class="kicker">2060 · The End of the Timeline</div><h2>${esc(state.nat.n)}</h2>
+  <div class="grade">${grade}</div><p>Legacy <b>${state.score.toFixed(0)}</b> vs. historical baseline <b>${state.base.toFixed(0)}</b> (${vs >= 0 ? '+' : ''}${vs.toFixed(1)}%). Rank <b>#${myRank}</b> of ${ranks.length}.</p>
+  <div class="vics">${[['Economic', econWin, 'Largest GDP of all nations in 2060'], ['Science', sciWin, 'Every technology researched'], ['Culture', culWin, '8+ wonders built'], ['Legacy', legWin, 'Highest legacy score']].map(([n, ok, d]) => `<div class="vic ${ok ? 'ok' : ''}"><b>${ok ? '🏆' : '·'} ${n}</b><span>${d}</span></div>`).join('')}</div>
+  <div class="sec">GDP — your timeline vs real history</div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}
+  <div class="sec">Final standings</div><div class="list">${ranks.map((r, k) => `<div class="rk ${r.me ? 'me' : ''}"><span>${k + 1}. ${esc(r.n)}</span><span>${r.s.toFixed(0)}</span></div>`).join('')}</div>
+  <div class="row"><button class="btn gold" onclick="$('#modal').className='modal';enterExplore(2060)">Explore the 2060 map</button><button class="btn" onclick="showStart()">New game</button></div></div>`;
+}
+
+// ===================== MODES & HUD =====================
+let mode = 'start', playTimer = null;
+function toast(m) { const box = $('#toasts'); while (box.children.length > 2) box.firstChild.remove(); const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = m; $('#toasts').appendChild(el); setTimeout(() => el.classList.add('out'), 3600); setTimeout(() => el.remove(), 4200); }
+function setLens(l) { view.lens = l; baseKey = ''; document.querySelectorAll('.lens').forEach(b => b.classList.toggle('on', b.dataset.l === l)); $('#legend').dataset.k = ''; draw(); }
+function buildLensBar() { $('#lenses').innerHTML = Object.entries(LENSES).map(([k, v]) => `<button class="lens ${k === view.lens ? 'on' : ''}" data-l="${k}" onclick="setLens('${k}')">${v.n}</button>`).join(''); }
+function setYear(t) { view.year = t; baseKey = baseKey; $('#yearbig').textContent = Math.round(t); $('#yearsub').textContent = yearSub(t); draw(); }
+function yearSub(t) { if (t > 2025) return 'projected'; const e = EVENTS.filter(e => e.y <= t && !e.proj).slice(-1)[0]; return e && t - e.y < 8 ? e.t : ''; }
+function enterExplore(t) {
+  mode = 'explore'; state = null; rebuildOverride();
+  view.player = null; view.playerHexSet = null; view.playerHexes = null; view.highlight = null;
+  $('#start').className = 'overlay'; $('#hud-c').style.display = 'none'; $('#hud-e').style.display = 'flex'; $('#topstats').innerHTML = '';
+  $('#title-n').textContent = 'The Atlantic World'; $('#slider').value = t || 1700; setYear(t || 1700); closePanel(); baseKey = ''; draw();
+}
+function togglePlay() { if (playTimer) { clearInterval(playTimer); playTimer = null; $('#play').textContent = '▶'; return; }
+  $('#play').textContent = '❚❚'; playTimer = setInterval(() => { let t = +$('#slider').value + 1; if (t > 2060) { togglePlay(); return; } $('#slider').value = t; setYear(t); }, 140); }
+function enterCampaign() {
+  mode = 'campaign'; $('#start').className = 'overlay'; $('#hud-c').style.display = 'flex'; $('#hud-e').style.display = 'none';
+  $('#focus').innerHTML = Object.entries(FOCUS).map(([k, f]) => `<option value="${k}">${f.n} focus</option>`).join(''); $('#focus').value = state.focus;
+  refreshHUD(); const cap = capital();
+  if (cap) { cam.x = cap.x; cam.y = cap.y + (VW < 760 ? VH * 0.22 : 0) / Math.max(Math.min(VW, VH) / 2600, 0.12); setTimeout(() => window.V3 && V3.sync(), 0); cam.s = Math.max(Math.min(VW, VH) / 2600, 0.12); clampCam(); }
+  closePanel(); draw(); nextEvent();
+  if (!state.hist.length && !state.queue.length) setTimeout(() => showHelp(true), 300);
+}
+function refreshHUD() {
+  if (!state) return; view.year = state.year;
+  rebuildOverride(); const hx = effHexes(); view.playerHexes = hx; view.playerHexSet = new Set(hx); if (!$('#panel').classList.contains('open')) view.highlight = hx;
+  const y = yields(), cur = state.research && TECHS.find(t => t.id === state.research);
+  $('#yearbig').textContent = state.year; $('#yearsub').textContent = `Turn ${Math.ceil((state.year - state.nat.start) / 5) + 1} of ${Math.ceil((2060 - state.nat.start) / 5) + 1}${state.year > 2025 ? ' · projected' : ''}`;
+  const code = state.nat.codes.length > 1 && state.year >= 1871 ? state.nat.codes[1] : state.nat.codes[0];
+  $('#title-n').innerHTML = `<span class="dot" style="background:${POLITY_COLORS[state.nat.codes[0]]}"></span>${esc(eraName(code, state.year))}`;
+  const pct = cur ? Math.min(100, state.sci / techCost(cur) * 100) : 0;
+  $('#topstats').innerHTML = [
+    ['👥', fmtN(y.st.pop), 'Population', 'showNation()'], ['💰', fmt$(y.st.gdp), 'GDP', 'showNation()'],
+    ['⚗', '+' + y.sci.toFixed(1), cur ? `${cur.n} ${pct.toFixed(0)}%` : 'Choose research!', 'showResearch()', !cur],
+    ['⚒', state.prod.toFixed(0), `+${y.prod.toFixed(1)}/turn`, 'showBuild()'], ['♪', state.cul.toFixed(0), `+${y.cul.toFixed(1)}/turn`, 'showCivics()'],
+    ['☯', state.stab.toFixed(0), 'Stability', 'showNation()'], ['⚔', myPower().toFixed(0), 'Strength', 'showDiplomacy()'], ['🏆', state.score.toFixed(0), 'Legacy', 'showNation()']]
+    .map(([i, v, l, f, warn]) => `<button class="chip ${warn ? 'warn' : ''}" onclick="${f}"><i>${i}</i><b>${v}</b><span>${esc(l)}</span></button>`).join('');
+  baseKey = ''; draw();
+}
+function showStart() {
+  mode = 'start'; state = null; rebuildOverride(); view.highlight = null; view.playerHexSet = null; view.playerHexes = null; $('#modal').className = 'modal'; closePanel();
+  const sv = loadSave();
+  $('#start').className = 'overlay open';
+  $('#start').innerHTML = `<div class="hero"><div class="star">★</div><h1>The Atlantic World</h1><div class="tag">1700 – 2060 · a strategy game built from real public data</div>
+  <div class="row col"><button class="btn gold big" onclick="showNationPick()">New Campaign</button>${sv && !sv.over ? `<button class="btn big" onclick="restore(loadSave())">Continue · ${esc(NATIONS.find(n => n.id === sv.natId).n)} ${sv.year}</button>` : ''}
+  <button class="btn big" onclick="enterExplore(1700)">Explore the Atlas</button><button class="btn ghost" onclick="showHelp()">How it works & data sources</button></div></div>`;
+  view.year = 1700; baseKey = ''; fitView(); if (window.V3) V3.sync(); draw();
+}
+function showNationPick() {
+  $('#start').innerHTML = `<div class="pick"><h2>Choose your civilization</h2><div class="nations">${NATIONS.map(n => { const r = nationReal(n, n.start);
+    return `<button class="nat" style="--c:${POLITY_COLORS[n.codes[0]]}" onclick="newGame('${n.id}')"><b>${esc(n.n)}</b><span class="meta">Starts ${n.start} · ${fmtN(r.pop)} people · ${fmt$(r.gdp)} · ${n.diff}</span><em>${esc(n.blurb)}</em></button>`; }).join('')}</div>
+  <button class="btn ghost" onclick="showStart()">← Back</button></div>`;
+}
+function showHelp(brief) {
+  const ps = `<div class="kicker">How to play</div><h2 class="title">Guide your nation from ${state ? state.nat.start : 1700} to 2060</h2>
+  <p>Each turn is <b>5 years</b>. Your nation's borders, population and economy follow <b>real history</b>, from 1700 data to UN projections. Your choices bend that timeline.</p>
+  <ul class="help"><li><b>⚗ Research</b> real inventions. Beat their historical date for a <i>Pioneer</i> bonus.</li><li><b>⚒ Production</b> builds world wonders before rivals finish them on their real dates, plus national projects.</li>
+  <li><b>♪ Culture</b> adopts civics like Free Trade, Public Schooling or the Welfare State.</li><li><b>⚔ Diplomacy</b>: wage war, buy border land, sign trade deals and alliances, or fight to keep land that history took from you. Won and lost tiles redraw the map and carry their real population and GDP.</li><li><b>Events</b> pause history at real turning points. ★ marks what actually happened. Choose differently to diverge.</li>
+  <li><b>☯ Stability</b> boosts or drags everything. <b>🏆 Legacy</b> combines GDP, life expectancy, literacy, culture and wonders. Beat your nation's historical baseline and your rivals.</li>
+  <li><b>🏗 City works</b>: open one of <i>your</i> cities in 3D and build there — parks, universities, cathedrals, boulevards, stations, stadiums, skylines, metros, airports, solar cities and green arcologies. Each pays off in yields and changes how that city looks for the rest of the game. A new age? You'll be invited to visit your capital and see what changed.</li><li><b>🏙 City view</b>: tap any city to walk into a living 3D model of it in the current year — its real size, districts and wonders, era-appropriate buildings and traffic, day and night. Coastlines, rivers, lakes, built-up area and major roads come from real map data (Natural Earth), and 20 famous cities carry their real plans — Manhattan's grid and Central Park, Haussmann's Paris, Vienna's Ringstraße, Amsterdam's canal rings, the Berlin Wall (1961–89). In a campaign, <i>your</i> cities follow <i>your</i> research: discover electricity early and their streets light up decades ahead of history. Scrub the years to watch it grow.</li><li>Tap any tile, city or ★ wonder on the map. Pinch or scroll to zoom: hills, forests and rivers appear up close.</li></ul>`;
+  const data = `<div class="sec">Data sources</div><ul class="help small">
+  <li><b>Historical borders:</b> aourednik/historical-basemaps (snapshots 1700, 1715, 1783, 1800, 1815, 1878, 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1994, 2000, 2010). Between snapshots, borders hold until the next one.</li>
+  <li><b>Coastlines, lakes, rivers, mountain ranges, deserts:</b> Natural Earth. Terrain is classified from these and from latitude/climate rules, on a ~78 km hex grid.</li>
+  <li><b>GDP per person:</b> Maddison Project Database 2020 (2011 int$). Where a country's series starts late, it's backcast from a regional trend. After 2018: a convergence projection (frontier +1.2%/yr).</li>
+  <li><b>Population:</b> Gapminder (to 1949) & UN World Population Prospects (to 2100, medium variant), via Our World in Data. Before 1800: Clio-Infra/Maddison growth ratios.</li>
+  <li><b>Life expectancy:</b> Gapminder/UN/IHME (1800–2016), projected after. <b>Literacy:</b> OWID cross-country compilation, interpolated; modelled where missing.</li>
+  <li><b>Cities:</b> 145 urban areas compiled from Chandler (1987), Bairoch (1988) and UN World Urbanization Prospects 2018. 2060 is extrapolated. Districts reflect each city's real economic specialisations.</li>
+  <li>Polity totals are built by area: each country's population and GDP are split across its tiles. Russia's figures are scaled to the part inside the map. After 2025, everything is a projection, not a prediction.</li></ul>`;
+  if (brief) { openPanel(ps + `<button class="btn gold" onclick="closePanel()">Begin</button>`); return; }
+  if (mode === 'start') { $('#start').innerHTML = `<div class="pick help-s">${ps}${data}<button class="btn ghost" onclick="showStart()">← Back</button></div>`; return; }
+  openPanel(ps + data);
+}
+function menu() {
+  openPanel(`<div class="kicker">Menu</div><h2 class="title">The Atlantic World</h2><div class="list">
+  ${mode === 'campaign' ? '<button onclick="showNation()">Nation overview<span>stats, ranking, chronicle</span></button><button onclick="toggleAuto()">Auto-research next tech<span>' + (state.autoResearch === false ? 'off' : 'on') + '</span></button>' : ''}
+  <button onclick="showHelp()">How it works & sources<span></span></button><button onclick="showStart()">Main menu<span>${mode === 'campaign' ? 'game is saved' : ''}</span></button></div>`);
+}
+function toggleAuto() { state.autoResearch = state.autoResearch === false ? true : false; saveGame(); menu(); }
+
+// ===================== BOOT =====================
+window.addEventListener('resize', resize);
+window.addEventListener('keydown', e => { if (/input|select|textarea/i.test(e.target.tagName)) return; if (e.key === 't' || e.key === 'T') { window.toggle3D && toggle3D(); return; } if (e.key === 'Escape') closePanel(); if (e.key === 'Enter' && mode === 'campaign' && !$('#modal').classList.contains('open')) endTurn(); });
+(async function boot() {
+  try { await loadData(); } catch (e) { $('#loading').innerHTML = 'Could not load map data.'; return; }
+  $('#loading').remove(); resize(); fitView(); buildLensBar(); showStart();
+  const want3d = (() => { try { return localStorage.getItem('atlantic-3d') !== '0'; } catch (e) { return true; } })();
+  const go = () => { if (want3d && window.innerWidth >= 760 && window.toggle3D && !view.is3D) toggle3D(); };
+  if (window.V3) go(); else document.addEventListener('v3ready', go, { once: true });
+})();

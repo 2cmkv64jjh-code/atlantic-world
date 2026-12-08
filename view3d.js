@@ -1,0 +1,256 @@
+// ===================== 3D VIEW (three.js) =====================
+// Hex prisms raised by real elevation, towers sized by city population, mountains, forests,
+// translucent water over shallow shelves, sun shadows. Shares all data & panels with the 2D map.
+import * as THREE from 'three';
+import { MapControls } from './vendor/jsm/controls/MapControls.js';
+import { LineSegments2 } from './vendor/jsm/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from './vendor/jsm/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from './vendor/jsm/lines/LineMaterial.js';
+
+const EXAG = 9;           // vertical exaggeration of elevation
+const BASE = -14;         // sea floor / bottom of prisms
+const FOV = 38;
+let renderer, scene, camera, controls, glCanvas, labelBox;
+let hexMesh, instHex = [], hexInst = new Int32Array(0), TOP;
+let mtnMesh, snowMesh, treeMesh, pineMesh, cityMesh, plateMesh, wonderMesh, waterMat, sun;
+let borderLine, hlLine, selLine;
+let keys = {}, active = false, raf = 0, t0 = performance.now();
+const tmpM = new THREE.Matrix4(), tmpC = new THREE.Color(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3();
+
+function topOf(i) {
+  const t = TER[i];
+  if (t === 0) return -9; if (t === 1) return -5; if (t === 2) return 0.5;
+  return 2.5 + (G.elev[i] * 10 / 1000) * EXAG;
+}
+
+function init() {
+  glCanvas = document.createElement('canvas'); glCanvas.id = 'gl';
+  document.body.insertBefore(glCanvas, document.getElementById('map').nextSibling);
+  labelBox = document.createElement('div'); labelBox.id = 'labels3d'; document.body.insertBefore(labelBox, glCanvas.nextSibling);
+  renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color('#0d1b2c');
+  scene.fog = new THREE.Fog('#0d1b2c', 3000, 20000);
+  camera = new THREE.PerspectiveCamera(FOV, 1, 5, 60000);
+  controls = new MapControls(camera, glCanvas);
+  controls.enableDamping = true; controls.dampingFactor = 0.12; controls.screenSpacePanning = false;
+  controls.minDistance = 120; controls.maxDistance = 16000; controls.maxPolarAngle = 1.2; controls.minPolarAngle = 0.12;
+  controls.zoomSpeed = 1.2; controls.addEventListener('change', () => { requestRender(); });
+
+  scene.add(new THREE.HemisphereLight('#d8e8ff', '#3b2e1e', 1.1));
+  sun = new THREE.DirectionalLight('#fff0d6', 2.2); sun.castShadow = true;
+  sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0012; sun.shadow.normalBias = 2.5;
+  scene.add(sun); scene.add(sun.target);
+
+  // sea floor + water
+  const W = MAPW * 1.8, Hh = MAPH * 1.8;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, Hh), new THREE.MeshStandardMaterial({ color: '#0b2440', roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(MAPW / 2, BASE, MAPH / 2); floor.receiveShadow = true; scene.add(floor);
+  waterMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]),
+    vertexShader: 'varying vec2 vW;\n#include <fog_pars_vertex>\nvoid main(){ vec4 wp = modelMatrix*vec4(position,1.); vW = wp.xz; vec4 mvPosition = viewMatrix*wp; gl_Position = projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+    fragmentShader: 'uniform float uTime; varying vec2 vW;\n#include <fog_pars_fragment>\nfloat h(vec2 p){ return .5*sin(p.x*.0047+uTime*.5)*sin(p.y*.0061-uTime*.37)+.3*sin((p.x*.8+p.y)*.0113+uTime*.8)+.2*sin((p.x-p.y*1.3)*.0171-uTime*.6); }\nvoid main(){ float w = h(vW); vec3 c = mix(vec3(.05,.18,.32), vec3(.12,.34,.52), .5+.25*w); c += vec3(.8,.9,1.)*smoothstep(.55,.95,w)*.05; gl_FragColor = vec4(c,.74);\n#include <fog_fragment>\n}' });
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(W, Hh, 1, 1), waterMat);
+  water.rotation.x = -Math.PI / 2; water.position.set(MAPW / 2, -1.5, MAPH / 2); water.renderOrder = 2; scene.add(water);
+
+  buildHexes(); buildTerrainProps();
+  const lm = (w, c) => { const m = new LineMaterial({ linewidth: w, vertexColors: !c, color: c || 0xffffff, worldUnits: false, transparent: true, depthTest: true }); return m; };
+  borderLine = new LineSegments2(new LineSegmentsGeometry(), lm(2.6)); borderLine.renderOrder = 3; scene.add(borderLine);
+  hlLine = new LineSegments2(new LineSegmentsGeometry(), lm(3.2, 0xffe08a)); hlLine.renderOrder = 4; scene.add(hlLine);
+  selLine = new LineSegments2(new LineSegmentsGeometry(), lm(3.5, 0xffffff)); selLine.renderOrder = 5; scene.add(selLine);
+  // cities & wonders
+  const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
+  cityMesh = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.15 }), 1600); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.count = 0; scene.add(cityMesh);
+  const plate = new THREE.CylinderGeometry(R * 0.8, R * 0.8, 1.2, 6); plate.translate(0, 0.6, 0);
+  plateMesh = new THREE.InstancedMesh(plate, new THREE.MeshStandardMaterial({ roughness: 0.9 }), 200); plateMesh.receiveShadow = true; plateMesh.count = 0; scene.add(plateMesh);
+  const ob = new THREE.ConeGeometry(4.5, 1, 4); ob.translate(0, 0.5, 0);
+  wonderMesh = new THREE.InstancedMesh(ob, new THREE.MeshStandardMaterial({ color: '#ffcf4d', emissive: '#7a5200', emissiveIntensity: 0.6, metalness: 0.6, roughness: 0.3 }), 60); wonderMesh.castShadow = true; wonderMesh.count = 0; scene.add(wonderMesh);
+
+  // picking
+  let down = null;
+  glCanvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  glCanvas.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; pick(e); });
+  window.addEventListener('resize', () => { if (active) resize3d(); });
+  window.addEventListener('keydown', e => { if (!active) return; if (['w', 'a', 's', 'd', 'q', 'e', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && !/input|select|textarea/i.test(e.target.tagName)) { keys[e.key] = 1; requestRender(); } });
+  window.addEventListener('keyup', e => { delete keys[e.key]; });
+}
+
+function buildHexes() {
+  TOP = new Float32Array(N); for (let i = 0; i < N; i++) TOP[i] = topOf(i);
+  instHex = []; hexInst = new Int32Array(N).fill(-1);
+  for (let i = 0; i < N; i++) if (TER[i] !== 0) { hexInst[i] = instHex.length; instHex.push(i); }
+  const g = new THREE.CylinderGeometry(R * 0.985, R * 0.985, 1, 6, 1); g.translate(0, 0.5, 0);
+  hexMesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, flatShading: true }), instHex.length);
+  hexMesh.castShadow = true; hexMesh.receiveShadow = true;
+  instHex.forEach((i, k) => { const h = TOP[i] - BASE; tmpM.compose(tmpP.set(HX[i], BASE, HY[i]), tmpQ.identity(), tmpS.set(1, h, 1)); hexMesh.setMatrixAt(k, tmpM); hexMesh.setColorAt(k, tmpC.set('#777')); });
+  scene.add(hexMesh);
+}
+function buildTerrainProps() {
+  const rnd = (i, s) => { const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); };
+  const mt = [], tr = [], pn = [];
+  for (let i = 0; i < N; i++) {
+    const t = TER[i]; if (t < 3) continue; const top = TOP[i];
+    if (t === 12) { mt.push([HX[i] - R * .18, top, HY[i] + R * .08, 1.0 + rnd(i, 1) * .4]); mt.push([HX[i] + R * .32, top, HY[i] - R * .2, .6 + rnd(i, 2) * .3]); }
+    else if (t === 11) mt.push([HX[i] + (rnd(i, 3) - .5) * R * .5, top, HY[i] + (rnd(i, 4) - .5) * R * .5, .38]);
+    else if (t === 5 || t === 7) for (let k = 0; k < 5; k++) tr.push([HX[i] + (rnd(i, k * 2) - .5) * R * 1.1, top, HY[i] + (rnd(i, k * 2 + 1) - .5) * R * 1.1, .8 + rnd(i, k + 9) * .5, t]);
+    else if (t === 6) for (let k = 0; k < 6; k++) pn.push([HX[i] + (rnd(i, k * 2) - .5) * R * 1.1, top, HY[i] + (rnd(i, k * 2 + 1) - .5) * R * 1.1, .8 + rnd(i, k + 9) * .5]);
+  }
+  const cone = new THREE.ConeGeometry(R * .55, R * 1.0, 5); cone.translate(0, R * .5, 0);
+  mtnMesh = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ color: '#97887a', roughness: 1, flatShading: true }), mt.length);
+  const cap = new THREE.ConeGeometry(R * .55 * .36, R * .36, 5); cap.translate(0, R * (1 - .36) + R * .18, 0);
+  snowMesh = new THREE.InstancedMesh(cap, new THREE.MeshStandardMaterial({ color: '#f4f7fb', roughness: .8, flatShading: true }), mt.length);
+  mt.forEach(([x, y, z, s], k) => { tmpM.compose(tmpP.set(x, y - 1, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), k), tmpS.set(s, s, s)); mtnMesh.setMatrixAt(k, tmpM); snowMesh.setMatrixAt(k, s > .5 ? tmpM : tmpM.makeScale(0, 0, 0)); });
+  mtnMesh.castShadow = snowMesh.castShadow = true; mtnMesh.receiveShadow = true; scene.add(mtnMesh, snowMesh);
+  const tree = new THREE.IcosahedronGeometry(R * .13, 0); tree.translate(0, R * .17, 0);
+  treeMesh = new THREE.InstancedMesh(tree, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), tr.length);
+  tr.forEach(([x, y, z, s, t], k) => { tmpM.compose(tmpP.set(x, y, z), tmpQ.identity(), tmpS.set(s, s * (t === 7 ? 1.1 : 1.3), s)); treeMesh.setMatrixAt(k, tmpM); treeMesh.setColorAt(k, tmpC.set(t === 7 ? '#1f5a2a' : '#2f5f2c').offsetHSL(0, 0, (s - 1) * .05)); });
+  const pine = new THREE.ConeGeometry(R * .09, R * .42, 5); pine.translate(0, R * .21, 0);
+  pineMesh = new THREE.InstancedMesh(pine, new THREE.MeshStandardMaterial({ color: '#1f4430', roughness: 1, flatShading: true }), pn.length);
+  pn.forEach(([x, y, z, s], k) => { tmpM.compose(tmpP.set(x, y, z), tmpQ.identity(), tmpS.set(s, s, s)); pineMesh.setMatrixAt(k, tmpM); });
+  treeMesh.castShadow = pineMesh.castShadow = true; scene.add(treeMesh, pineMesh);
+}
+
+// ---------- dynamic layers ----------
+let kColors = '', kBorders = '', kCities = '', kHL = null, kSel = -2;
+function updateColors() {
+  const t = view.year, si = snapIndex(t), key = view.lens + ':' + (view.lens === 'political' || view.lens === 'terrain' ? si : Math.round(t)) + ':' + view.ovVer;
+  if (key === kColors) return; kColors = key;
+  for (let k = 0; k < instHex.length; k++) { const i = instHex[k]; let c;
+    if (TER[i] === 1) c = '#3f8fa8'; else if (TER[i] === 2) c = '#4a90c0'; else c = hexFill(i, si, t);
+    hexMesh.setColorAt(k, tmpC.setStyle(c)); }
+  hexMesh.instanceColor.needsUpdate = true;
+  const showVeg = view.lens === 'political' || view.lens === 'terrain'; treeMesh.visible = pineMesh.visible = showVeg;
+}
+function edgeSeg(i, j, inset, lift) {
+  const a = Math.atan2(HY[j] - HY[i], HX[j] - HX[i]), r = R * 0.985, cx = HX[i] - Math.cos(a) * inset, cz = HY[i] - Math.sin(a) * inset, y = TOP[i] + lift;
+  return [cx + Math.cos(a - Math.PI / 6) * r, y, cz + Math.sin(a - Math.PI / 6) * r, cx + Math.cos(a + Math.PI / 6) * r, y, cz + Math.sin(a + Math.PI / 6) * r];
+}
+function updateBorders() {
+  const si = snapIndex(view.year), key = view.lens + ':' + si + ':' + view.ovVer; if (key === kBorders) return; kBorders = key;
+  const pos = [], col = [], pol = view.lens === 'political';
+  if (view.lens !== 'terrain') for (let i = 0; i < N; i++) { if (!isLand(i)) continue; const p = polAt(si, i); if (p < 0) continue;
+    for (const j of neighbors(i)) { const q = isLand(j) ? polAt(si, j) : -2; if (q === p) continue;
+      pos.push(...edgeSeg(i, j, pol ? 2.5 : 0, 0.8));
+      tmpC.setStyle(pol ? (NATIVE.has(p) ? '#5c4630' : pcolor(p)) : '#1a140d'); if (pol && !NATIVE.has(p)) tmpC.offsetHSL(0, 0.1, 0.06);
+      col.push(tmpC.r, tmpC.g, tmpC.b, tmpC.r, tmpC.g, tmpC.b); } }
+  const g = new LineSegmentsGeometry(); if (pos.length) { g.setPositions(pos); g.setColors(col); }
+  borderLine.geometry.dispose(); borderLine.geometry = g; borderLine.material.linewidth = pol ? 2.6 : 1.1; borderLine.visible = pos.length > 0;
+}
+function outline(set, lift) {
+  const pos = []; const S = set instanceof Set ? set : new Set(set);
+  for (const i of S) for (const j of neighbors(i)) if (!S.has(j)) pos.push(...edgeSeg(i, j, 0, lift));
+  const g = new LineSegmentsGeometry(); if (pos.length) g.setPositions(pos); return g;
+}
+function updateHL() {
+  if (view.highlight !== kHL) { kHL = view.highlight; hlLine.geometry.dispose(); hlLine.geometry = outline(kHL || [], 1.6); hlLine.visible = !!(kHL && kHL.length); }
+  if (view.sel !== kSel) { kSel = view.sel; selLine.geometry.dispose(); selLine.geometry = outline(kSel != null ? [kSel] : [], 2.2); selLine.visible = kSel != null; }
+}
+function updateCities() {
+  const t = view.year, key = Math.round(t) + ':' + (view.playerHexes ? view.playerHexes.length : 0) + ':' + (state ? Object.keys(state.wonders).length : 0) + ':' + snapIndex(t) + ':' + view.ovVer;
+  if (key === kCities) return; kCities = key;
+  const si = snapIndex(t), era = Math.max(0, Math.min(1, (t - 1800) / 200));
+  const stone = new THREE.Color('#d9c29a').lerp(new THREE.Color('#c9d6e6'), era), glass = new THREE.Color('#8fb3d9');
+  let n = 0, np = 0;
+  for (const c of CITIES) { const popK = cityPop(c, t); if (popK < 1) continue;
+    const h = c.h, top = TOP[h], lg = Math.log10(popK + 1);
+    const pp = polAt(si, h); tmpC.setStyle(pp >= 0 ? pcolor(pp) : '#888'); if (view.playerHexSet && view.playerHexSet.has(h)) tmpC.set('#ffd166');
+    tmpM.compose(tmpP.set(c.x, top, c.y), tmpQ.identity(), tmpS.set(Math.min(1, .45 + lg * .14), 1, Math.min(1, .45 + lg * .14))); plateMesh.setMatrixAt(np, tmpM); plateMesh.setColorAt(np, tmpC); np++;
+    const towers = Math.max(1, Math.min(9, Math.round(lg * 2.4 - 2))), Hmax = 4 + lg * lg * (t > 1880 ? 3.4 : 1.6);
+    for (let k = 0; k < towers && n < 1600; k++) { const a = k * 2.399, rr = k === 0 ? 0 : R * (.16 + .09 * Math.sqrt(k));
+      const hh = Hmax * (k === 0 ? 1 : .35 + .55 * ((Math.sin(c.k * 7 + k * 3.1) + 1) / 2)), w = R * (.13 + .03 * (k === 0));
+      tmpM.compose(tmpP.set(c.x + Math.cos(a) * rr, top + 1.2, c.y + Math.sin(a) * rr), tmpQ.identity(), tmpS.set(w, hh, w)); cityMesh.setMatrixAt(n, tmpM);
+      cityMesh.setColorAt(n, (t > 1930 && k < 3 ? tmpC.copy(glass) : tmpC.copy(stone)).offsetHSL(0, 0, ((k * 37) % 10 - 5) * .01)); n++; }
+  }
+  cityMesh.count = n; plateMesh.count = np; [cityMesh, plateMesh].forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+  let w = 0; for (const wd of WONDERS) { if (!wonderOwner(wd, t)) continue; const [x, y] = wonderXY(wd), h = pickHex(x, y);
+    tmpM.compose(tmpP.set(x, TOP[h] + 1, y), tmpQ.identity(), tmpS.set(1, 26, 1)); wonderMesh.setMatrixAt(w++, tmpM); }
+  wonderMesh.count = w; wonderMesh.instanceMatrix.needsUpdate = true;
+}
+
+// ---------- labels ----------
+const pool = [];
+function updateLabels() {
+  const t = view.year, si = snapIndex(t), list = [];
+  for (const c of CITIES) { const p = cityPop(c, t); if (p >= 1) list.push([c, p]); }
+  list.sort((a, b) => b[1] - a[1]);
+  const dist = camera.position.distanceTo(controls.target), maxN = dist > 9000 ? 18 : dist > 5000 ? 35 : dist > 2500 ? 70 : 145;
+  const W = glCanvas.clientWidth, H = glCanvas.clientHeight, placed = []; let k = 0;
+  for (const [c, p] of list) { if (k >= maxN) break;
+    const lg = Math.log10(p + 1), hh = 4 + lg * lg * (t > 1880 ? 3.4 : 1.6);
+    tmpP.set(c.x, TOP[c.h] + hh + 8, c.y).project(camera);
+    if (tmpP.z > 1 || tmpP.x < -1.1 || tmpP.x > 1.1 || tmpP.y < -1.1 || tmpP.y > 1.1) continue;
+    const sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, bw = (c.n.length * 7.6 + 50), bx = sx - bw / 2, by = sy - 18;
+    if (placed.some(b => bx < b[0] + b[2] && bx + bw > b[0] && by < b[1] + 17 && by + 17 > b[1])) continue; placed.push([bx, by, bw]);
+    let el = pool[k]; if (!el) { el = document.createElement('div'); el.className = 'l3'; el.innerHTML = '<i></i><b></b><span></span>'; labelBox.appendChild(el); pool[k] = el; }
+    const pp = polAt(si, c.h); el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`;
+    el.children[0].style.background = pp >= 0 ? pcolor(pp) : '#888'; el.children[1].textContent = c.n.toUpperCase(); el.children[2].textContent = fmtN(p * 1000);
+    el.onclick = () => { view.sel = c.h; showCity(c); requestRender(); }; k++; }
+  for (let j = k; j < pool.length; j++) pool[j].style.display = 'none';
+}
+
+// ---------- frame ----------
+let needs = true;
+function requestRender() { needs = true; }
+function frame(now) {
+  if (!active) return; raf = requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
+  // keyboard pan / rotate
+  if (Object.keys(keys).length) { const d = camera.position.distanceTo(controls.target) * dt * 0.9, fw = new THREE.Vector3(), rt = new THREE.Vector3();
+    camera.getWorldDirection(fw); fw.y = 0; fw.normalize(); rt.crossVectors(fw, camera.up).normalize(); const mv = new THREE.Vector3();
+    if (keys.w || keys.ArrowUp) mv.add(fw); if (keys.s || keys.ArrowDown) mv.sub(fw); if (keys.d || keys.ArrowRight) mv.add(rt); if (keys.a || keys.ArrowLeft) mv.sub(rt);
+    mv.multiplyScalar(d); camera.position.add(mv); controls.target.add(mv);
+    if (keys.q || keys.e) { const ang = (keys.q ? 1 : -1) * dt * 1.2, off = camera.position.clone().sub(controls.target); off.applyAxisAngle(camera.up, ang); camera.position.copy(controls.target).add(off); }
+    needs = true; }
+  controls.update();
+  waterMat.uniforms.uTime.value = now / 1000;
+  // sun & shadow box follow the view
+  const tg = controls.target, dist = camera.position.distanceTo(tg), box = Math.min(9000, Math.max(500, dist * 1.25));
+  sun.position.set(tg.x - box * .6, box * 1.1, tg.z - box * .9); sun.target.position.copy(tg);
+  const sc = sun.shadow.camera; if (sc.right !== box) { sc.left = -box; sc.right = box; sc.top = box; sc.bottom = -box; sc.near = 1; sc.far = box * 4; sc.updateProjectionMatrix(); }
+  scene.fog.near = dist * 1.4; scene.fog.far = dist * 4.5;
+  renderer.render(scene, camera);
+  if (needs) { updateLabels(); needs = false; }
+}
+function resize3d() {
+  const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  [borderLine, hlLine, selLine].forEach(l => l.material.resolution.set(w, h)); requestRender();
+}
+function pick(e) {
+  const r = glCanvas.getBoundingClientRect(), m = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  const rc = new THREE.Raycaster(); rc.setFromCamera(m, camera);
+  const hit = rc.intersectObjects([hexMesh, cityMesh, plateMesh, wonderMesh], false)[0]; if (!hit) return;
+  let hx = -1;
+  if (hit.object === hexMesh) hx = instHex[hit.instanceId]; else hx = pickHex(hit.point.x, hit.point.z);
+  if (hx < 0) return;
+  const w = WONDERS.find(wd => wonderOwner(wd, view.year) && pickHex(...wonderXY(wd)) === hx);
+  view.sel = hx;
+  if (hit.object === wonderMesh && w) showWonder(w); else if (CHEX[hx] && cityPop(CHEX[hx], view.year) > 0) showCity(CHEX[hx]); else showHex(hx);
+  update();
+}
+
+// ---------- public ----------
+function update() { if (!active) return; updateColors(); updateBorders(); updateCities(); updateHL(); requestRender(); drawMiniLegend(); }
+function enter() {
+  if (!renderer) init();
+  active = true; view.is3D = true; document.body.classList.add('is3d'); resize3d();
+  const dist = Math.min(controls.maxDistance, VH / cam.s / (2 * Math.tan(FOV / 2 * Math.PI / 180)));
+  controls.target.set(cam.x, 0, cam.y); const pol = 0.85;
+  camera.position.set(cam.x, Math.cos(pol) * dist, cam.y + Math.sin(pol) * dist); controls.update();
+  kColors = kBorders = kCities = ''; kHL = null; kSel = -2; update();
+  t0 = performance.now(); raf = requestAnimationFrame(frame);
+}
+function exit() {
+  active = false; view.is3D = false; cancelAnimationFrame(raf); document.body.classList.remove('is3d');
+  const dist = camera.position.distanceTo(controls.target); cam.x = controls.target.x; cam.y = controls.target.z;
+  cam.s = VH / (2 * Math.tan(FOV / 2 * Math.PI / 180) * dist); clampCam(); baseKey = ''; resize(); drawNow();
+}
+function sync() { if (!active) return; const dist = Math.min(controls.maxDistance, VH / cam.s / (2 * Math.tan(FOV / 2 * Math.PI / 180))), off = camera.position.clone().sub(controls.target).setLength(dist);
+  controls.target.set(cam.x, 0, cam.y); camera.position.copy(controls.target).add(off); controls.update(); requestRender(); }
+function flyTo(x, z) { if (!active) return; const from = controls.target.clone(), to = new THREE.Vector3(x, 0, z), off = camera.position.clone().sub(controls.target), s = performance.now();
+  (function st(now) { const u = Math.min(1, (now - s) / 600), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; controls.target.lerpVectors(from, to, e); camera.position.copy(controls.target).add(off); requestRender(); if (u < 1) requestAnimationFrame(st); })(s); }
+window.V3 = { enter, exit, update, sync, flyTo, get active() { return active; } };
+window.toggle3D = () => { active ? exit() : enter(); const b = document.getElementById('btn3d'); if (b) b.textContent = active ? '2D' : '3D'; try { localStorage.setItem('atlantic-3d', active ? '1' : '0'); } catch (e) {} };
+document.dispatchEvent(new Event('v3ready'));

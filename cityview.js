@@ -1,0 +1,1375 @@
+// ===================== CITY VIEW =====================
+// A procedurally generated, animated 3D city for any city in any year, built from the game's real data:
+// population sets size & density, the year sets the architecture and technology, the city's real districts
+// become landmarks, the map supplies coastline, rivers, mountains and climate, and nearby wonders appear.
+import * as THREE from 'three';
+import { OrbitControls } from './vendor/jsm/controls/OrbitControls.js';
+import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
+import { Sky } from './vendor/jsm/objects/Sky.js';
+import { EffectComposer } from './vendor/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from './vendor/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from './vendor/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from './vendor/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from './vendor/jsm/postprocessing/ShaderPass.js';
+
+// ---------- shared state ----------
+let R3, scene, camera, controls, root, sky, skyScene, pmrem, envRT, sunL, moonL, hemi, stars;
+let overlay, canvas, raf = 0, active = false, last = 0, envTimer = 0;
+let city = null, year = 1900, tod = 0.36, autoTime = true, autoRot = true, lastInteract = 0;
+let systems = [], pick = [], built = null;
+const U = { uNight: { value: 0 }, uTime: { value: 0 }, uShop: { value: 1 }, uLight: { value: 1 } };
+const v3 = (x, y, z) => new THREE.Vector3(x, y, z), C = h => new THREE.Color(h);
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S3 = new THREE.Vector3(), P3 = new THREE.Vector3(), E = new THREE.Euler(), CC = new THREE.Color();
+
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function seedOf(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const lerp = (a, b, u) => a + (b - a) * u, clamp01 = u => Math.max(0, Math.min(1, u)), smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+// ---------- geometry kit (vertex-coloured, merged) ----------
+function paint(g, col) { g = g.index ? g.toNonIndexed() : g; const c = C(col), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (g.attributes.uv) g.deleteAttribute('uv'); return g; }
+function at(g, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) { M4.compose(P3.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S3.set(sx, sy, sz)); g.applyMatrix4(M4); return g; }
+const box = (w, h, d, col, x = 0, y = 0, z = 0, ry = 0) => at(paint(new THREE.BoxGeometry(w, h, d), col), x, y + h / 2, z, 0, ry);
+const cyl = (rt, rb, h, col, x = 0, y = 0, z = 0, seg = 12) => at(paint(new THREE.CylinderGeometry(rt, rb, h, seg), col), x, y + h / 2, z);
+const cone = (r, h, col, x = 0, y = 0, z = 0, seg = 12) => at(paint(new THREE.ConeGeometry(r, h, seg), col), x, y + h / 2, z);
+const sph = (r, col, x = 0, y = 0, z = 0, sy = 1, ws = 16) => at(paint(new THREE.SphereGeometry(r, ws, Math.max(6, ws / 2)), col), x, y, z, 0, 0, 0, 1, sy, 1);
+const hemiG = (r, col, x = 0, y = 0, z = 0) => at(paint(new THREE.SphereGeometry(r, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), col), x, y, z);
+function prism(w, h, d, col) { // gable roof, ridge along x, base at y=0
+  const g = new THREE.BufferGeometry(), x = w / 2, z = d / 2;
+  const p = [-x, 0, z, x, 0, z, x, h, 0, -x, 0, z, x, h, 0, -x, h, 0, x, 0, -z, -x, 0, -z, -x, h, 0, x, 0, -z, -x, h, 0, x, h, 0, -x, 0, -z, -x, 0, z, -x, h, 0, x, 0, z, x, 0, -z, x, h, 0];
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return paint(g, col);
+}
+const merge = list => mergeGeometries(list.filter(Boolean), false);
+const vmat = (o = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05, ...o });
+
+// ---------- facade shader: windows drawn in world space, lit at night ----------
+function facadeMat(o) {
+  const m = new THREE.MeshStandardMaterial({ roughness: o.rough ?? 0.85, metalness: o.metal ?? 0.05, envMapIntensity: o.env ?? 0.6 });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { uShop: U.uShop, uLight: U.uLight, uMull: { value: o.mull ?? 0 }, uNight: U.uNight, uFloorH: { value: o.floorH }, uColW: { value: o.colW }, uWinW: { value: o.winW }, uWinH: { value: o.winH }, uGlass: { value: C(o.glass) }, uLitP: { value: o.lit }, uWarm: { value: C(o.warm || '#ffcf7a') }, uGlassy: { value: o.glassy ?? 0 } });
+    sh.vertexShader = 'varying vec3 vCvW; varying vec3 vCvN; varying vec2 vCvSeed;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      mat4 cvM = modelMatrix;
+      #ifdef USE_INSTANCING
+        cvM = modelMatrix * instanceMatrix;
+      #endif
+      vCvW = (cvM * vec4(transformed, 1.0)).xyz; vCvN = normalize(mat3(cvM) * objectNormal); vCvSeed = (cvM * vec4(0., 0., 0., 1.)).xz;`);
+    sh.fragmentShader = `uniform float uShop, uLight, uMull, uNight, uFloorH, uColW, uWinW, uWinH, uLitP, uGlassy; uniform vec3 uGlass, uWarm; varying vec3 vCvW; varying vec3 vCvN; varying vec2 vCvSeed;
+      float cvHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n` + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 cvn = normalize(vCvN); float cvWall = 1.0 - step(0.6, abs(cvn.y));
+        float cvAlong = abs(cvn.x) > abs(cvn.z) ? vCvW.z : vCvW.x;
+        vec2 cvF = vec2(cvAlong / uColW, vCvW.y / uFloorH); vec2 cvCell = floor(cvF); vec2 cvFr = fract(cvF);
+        float cvWin = step(0.5 - uWinW * 0.5, cvFr.x) * step(cvFr.x, 0.5 + uWinW * 0.5) * step(0.28, cvFr.y) * step(cvFr.y, 0.28 + uWinH) * cvWall * step(0.6, vCvW.y);
+        // ground floor: shopfronts with big panes (from the 1800s on)
+        float cvG = cvWall * step(0.6, vCvW.y) * step(vCvW.y, uFloorH) * uShop;
+        float cvShop = step(0.07, cvFr.x) * step(cvFr.x, 0.93) * step(0.1, cvFr.y) * step(cvFr.y, 0.8) * cvG;
+        cvWin = mix(cvWin, cvShop, cvG);
+        // window frames and glazing bars on older buildings
+        vec2 cvWl = vec2((cvFr.x - 0.5) / max(uWinW, 0.01) + 0.5, (cvFr.y - 0.28) / max(uWinH, 0.01));
+        float cvBar = cvWin * (1.0 - cvG) * uMull * max(step(abs(cvWl.x - 0.5), 0.05), step(abs(cvWl.y - 0.55), 0.04));
+        float cvFrame = cvWin * (1.0 - cvG) * max(max(step(cvWl.x, 0.07), step(0.93, cvWl.x)), max(step(cvWl.y, 0.06), step(0.94, cvWl.y))) * (0.4 + 0.6 * uMull);
+        float cvSlab = cvWall * step(cvFr.y, 0.045) * step(1.0, cvCell.y) * (1.0 - cvWin);
+        float cvFade = clamp(2.2 - max(fwidth(cvF.x), fwidth(cvF.y)) * 5.0, 0.0, 1.0);
+        float cvH = cvHash(cvCell + floor(vCvSeed * 0.37));
+        vec3 cvWallC = diffuseColor.rgb, cvAvg = mix(cvWallC, uGlass, uWinW * uWinH * cvWall * 0.9);
+        vec3 cvPane = mix(uGlass * (0.85 + 0.3 * cvH), cvWallC * 1.25 + 0.08, cvFrame);
+        cvPane = mix(cvPane, cvWallC * 0.55, cvBar);
+        diffuseColor.rgb = mix(cvAvg, mix(cvWallC * (1.0 - 0.16 * cvSlab), cvPane, cvWin), cvFade);
+        float cvL = cvHash(vec2(floor(cvCell.x / 3.0), cvCell.y) + floor(vCvSeed * 0.37) * 1.3);
+        float cvLitP = mix(uLitP, 0.75, cvG);
+        vec3 cvEmit = cvWin * (1.0 - cvFrame) * (1.0 - cvBar * 0.8) * step(1.0 - cvLitP, cvL) * uNight * uWarm * uLight * (0.55 + 0.45 * cvHash(cvCell * 1.7)) * (1.0 + 0.5 * cvG);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 0.12, mix(uWinW * uWinH, cvWin, cvFade) * uGlassy);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += cvEmit * 1.05 + cvWin * uNight * uGlassy * vec3(0.02, 0.035, 0.06);`);
+  };
+  return m;
+}
+let MATS = null;
+function materials() {
+  if (MATS) return MATS;
+  MATS = {
+    old: facadeMat({ mull: 1, floorH: 3.2, colW: 3.0, winW: 0.38, winH: 0.46, glass: '#2a2c33', lit: 0.45, warm: '#ffb860' }),
+    brick: facadeMat({ mull: 1, floorH: 3.6, colW: 3.2, winW: 0.38, winH: 0.48, glass: '#262a31', lit: 0.5, warm: '#ffc070' }),
+    stone: facadeMat({ mull: 0.7, floorH: 3.8, colW: 3.4, winW: 0.46, winH: 0.52, glass: '#2b3440', lit: 0.55, warm: '#ffd590', env: 0.8 }),
+    glass: facadeMat({ floorH: 3.9, colW: 2.6, winW: 0.82, winH: 0.66, glass: '#3b5a78', lit: 0.32, warm: '#fff0cc', rough: 0.4, metal: 0.4, env: 1.4, glassy: 1 }),
+    adobe: facadeMat({ mull: 0.6, floorH: 3.6, colW: 5.5, winW: 0.22, winH: 0.42, glass: '#3a2e26', lit: 0.4, warm: '#ffb860' }),
+    roof: new THREE.MeshStandardMaterial({ roughness: 0.9 }),
+    plate: new THREE.MeshStandardMaterial({ roughness: 0.95 }),
+    v: vmat(), vShiny: vmat({ roughness: 0.4, metalness: 0.3 }),
+  };
+  return MATS;
+}
+
+// ---------- site from the real map ----------
+const ISLAM = new Set(['TUR', 'EGY', 'DZA', 'TUN', 'MAR', 'IRN', 'IRQ', 'SYR', 'AZE', 'LBY', 'JOR', 'SAU']);
+const ORTHO = new Set(['RUS', 'UKR', 'BLR', 'GRC', 'BGR', 'SRB', 'ROU', 'GEO', 'ARM', 'MDA']);
+function siteOf(c) {
+  const h = c.h, [lon, lat] = llOf(h), ring = new Set([h]);
+  let fr = [h]; for (let k = 0; k < 2; k++) { const nx = []; for (const i of fr) for (const j of neighbors(i)) if (!ring.has(j)) { ring.add(j); nx.push(j); } fr = nx; }
+  let wx = 0, wz = 0, nw = 0, n1 = 0, emax = 0, ex = 0, ez = 0, desert = 0; const ring1 = new Set(neighbors(h));
+  for (const j of ring) { const dx = HX[j] - HX[h], dz = HY[j] - HY[h], d = Math.hypot(dx, dz) || 1;
+    if (TER[j] <= 2) { wx += dx / d; wz += dz / d; nw++; if (ring1.has(j)) n1++; }
+    const e = (G.elev[j] || 0) * 10; if (e > emax) { emax = e; ex = dx / d; ez = dz / d; } if (TER[j] === 8) desert++; }
+  // nearest river
+  let river = null, best = 30;
+  for (const rv of G.rivers) for (let k = 1; k + 3 < rv.length; k += 2) { const ax = rv[k], ay = rv[k + 1] + R, bx = rv[k + 2], by = rv[k + 3] + R;
+    const vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy || 1, u = clamp01(((c.x - ax) * vx + (c.y - ay) * vy) / L2), px = ax + u * vx - c.x, py = ay + u * vy - c.y, d = Math.hypot(px, py);
+    if (d < best) { best = d; river = { ang: Math.atan2(vy, vx), rank: rv[0] }; } }
+  const ds = new Set(c.d.map(d => d[0]));
+  let water = (n1 >= 2 || nw >= 7 || (n1 >= 1 && ds.has('PORT'))) ? { x: wx / nw, z: wz / nw } : null;
+  if (water) { const L = Math.hypot(water.x, water.z) || 1; water = { x: water.x / L, z: water.z / L }; }
+  if (!water && ds.has('PORT') && !river) river = { ang: 0.6, rank: 3 };
+  const reg = ISLAM.has(c.c) ? 'islam' : ORTHO.has(c.c) ? 'ortho' : lon < -50 ? (lat < 26 ? 'latam' : 'na') : (lat < 44.5 ? 'med' : 'north');
+  return { lat, lon, water, river, mtn: emax > 900 ? { e: emax, x: ex, z: ez } : null, desert: desert > ring.size * 0.3 || reg === 'islam' && lat < 36, reg, ds, elev: (G.elev[h] || 0) * 10 };
+}
+function eraOf(y) { return y < 1780 ? 0 : y < 1870 ? 1 : y < 1940 ? 2 : y <= 2025 ? 3 : 4; }
+const ERA_NAME = ['Age of Enlightenment', 'Industrial Revolution', 'Age of Steel & Electricity', 'Modern Era', 'Projected Future'];
+
+// ---------- palettes ----------
+const PAL = {
+  wall: {
+    north: [['#e8dcc4', '#d9c7a5', '#c9b48f', '#efe6d3', '#b89c74'], ['#8e4b36', '#9b5a3f', '#7c3f2e', '#a86a4c', '#c9b89a'], ['#b9ab94', '#a89c88', '#c7bba4', '#8f857a', '#d2c6b0'], ['#a8a29a', '#c4bfb6', '#8c8780', '#d8d2c8', '#b5aea2'], ['#e8ece6', '#d0d8d4', '#c0c9c4']],
+    med: [['#e9d2a6', '#e5c08a', '#f0e0c0', '#d9a87a', '#e7c9a0'], ['#e2b98a', '#d7a173', '#efd8b4', '#c98d64'], ['#e4cfa9', '#d8b88e', '#efe2c8', '#c4a27c'], ['#e6dfd2', '#d9cbb3', '#c7b9a3', '#efe9de'], ['#f0ede4', '#dfe6dc']],
+    na: [['#b88a6a', '#c9a27e', '#e6dccb', '#a5694f'], ['#9a4f3a', '#8a4632', '#b06a4e', '#d8cdb8'], ['#a8634a', '#c9b79a', '#b4a58e', '#8e5644', '#d6cbb5'], ['#9aa1a8', '#b8bcc0', '#7e868e', '#c9c2b4'], ['#e8ece6', '#d0d8d4']],
+    latam: [['#f0d9b0', '#e7b98d', '#d98e6b', '#f3e7cf', '#8fb7b3', '#e0a5a0'], ['#efd2a3', '#e3a07a', '#9cc2bd', '#f2e4c9'], ['#efd8b0', '#e0a882', '#a9cbc6', '#f0e6d2'], ['#e8e0d0', '#d2c6b2', '#bfc8c6'], ['#f0ede4', '#dfe6dc']],
+    islam: [['#e6d3ae', '#dcc59c', '#efe2c4', '#cdb58c'], ['#e2cca2', '#d8bf92', '#efe2c4'], ['#e1cfac', '#d4c19c', '#ece0c6'], ['#e3dccd', '#d3c8b2', '#c4b8a1'], ['#f0ede4', '#e0e6dc']],
+    ortho: [['#e8d9b8', '#d9c29a', '#c9ad84', '#efe6cf', '#b7c7a8'], ['#d9b98c', '#c9a37a', '#e2d0ae', '#b5c3b4'], ['#c9b596', '#d6c6a8', '#a99880', '#e0d4bb'], ['#a9a59d', '#c3beb4', '#8e8a83'], ['#e8ece6', '#d0d8d4']],
+  },
+  roof: { north: ['#6b3a2e', '#4f4a4a', '#5b5f66', '#7a4535'], med: ['#b5583a', '#c2653f', '#a94d33', '#cf7a50'], na: ['#5b4a42', '#4a4f55', '#6a5242', '#3f4247'], latam: ['#b5583a', '#c46e47', '#a04a33'], islam: ['#d8c49e', '#cdb68e'], ortho: ['#3f6b5a', '#6b3a2e', '#556b4a', '#7a4535'] },
+};
+const pickP = (arr, r) => arr[Math.floor(r() * arr.length) % arr.length];
+
+
+// ===================== REAL GEOGRAPHY =====================
+const GEO = {}; let GEOIDX = null;
+window.__cvGEO = GEO;
+async function loadGeo(c) {
+  if (GEO[c.n] !== undefined) return GEO[c.n];
+  try { if (!GEOIDX) GEOIDX = await fetch('geo/index.json').then(r => r.json()); const slug = GEOIDX[c.n]; GEO[c.n] = slug ? await fetch('geo/' + slug + '.json').then(r => r.json()) : null; }
+  catch (e) { GEO[c.n] = null; }
+  return GEO[c.n];
+}
+// Builds land/water meshes and masks for the city from real coastlines, lakes and rivers, plus the real built-up footprint
+// shrunk to the city's size in the chosen year. The real world is compressed by k so the city fits the simulation.
+// ---------- REAL CITY PLANS: hand-encoded from the real street plans (lat/lon), each with the year it appeared ----------
+// k: blvd (boulevard, optional trees), road, green (linear park), park (ellipse r or rx/ry), canal, lake, ring (circle/arc by bearings), star (radial avenues), wall
+const PLANS = {
+  'New York': { grid: [40.7316, -73.9970, 40.7967, -73.9497], gridSince: 1811, items: [
+    { k: 'park', c: [40.7826, -73.9656], rx: 420, ry: 2050, rot: 29, since: 1858, name: 'Central Park' },
+    { k: 'blvd', pts: [[40.7047, -74.0133], [40.7128, -74.0080], [40.7359, -73.9911], [40.7411, -73.9897], [40.7580, -73.9855], [40.7681, -73.9819], [40.7870, -73.9770], [40.8000, -73.9680]], w: 30, since: 1700, name: 'Broadway' },
+    { k: 'park', c: [40.6602, -73.9690], r: 900, since: 1867, name: 'Prospect Park' }] },
+  'Philadelphia': { grid: [39.9400, -75.1636, 39.9650, -75.1636], items: [
+    { k: 'blvd', pts: [[39.9524, -75.1450], [39.9524, -75.1636], [39.9524, -75.1800]], w: 40, since: 1700, name: 'Market Street' },
+    { k: 'blvd', pts: [[39.9524, -75.1636], [39.9600, -75.1720], [39.9656, -75.1810]], w: 45, tree: 1, since: 1917, name: 'Benjamin Franklin Parkway' },
+    { k: 'park', c: [39.9870, -75.2000], rx: 1100, ry: 1600, since: 1855, name: 'Fairmount Park' }] },
+  'Washington': { grid: [38.8800, -77.0300, 38.9200, -77.0300], gridSince: 1791, items: [
+    { k: 'green', pts: [[38.8899, -77.0091], [38.8895, -77.0353], [38.8893, -77.0502]], w: 320, since: 1791, name: 'National Mall' },
+    { k: 'blvd', pts: [[38.8977, -77.0365], [38.8935, -77.0240], [38.8899, -77.0091]], w: 48, tree: 1, since: 1791, name: 'Pennsylvania Avenue' },
+    { k: 'blvd', pts: [[38.9000, -77.0040], [38.9058, -77.0250], [38.9097, -77.0434], [38.9180, -77.0560]], w: 40, tree: 1, since: 1791, name: 'Massachusetts Avenue' },
+    { k: 'blvd', pts: [[38.8990, -77.0330], [38.9070, -77.0170], [38.9150, -77.0000]], w: 36, tree: 1, since: 1791, name: 'New York Avenue' },
+    { k: 'park', c: [38.9296, -77.0498], rx: 500, ry: 1800, since: 1890, name: 'Rock Creek Park' }] },
+  'Chicago': { grid: [41.8500, -87.6500, 41.9500, -87.6500], gridSince: 1830, items: [
+    { k: 'green', pts: [[41.8890, -87.6205], [41.8760, -87.6200], [41.8660, -87.6190]], w: 380, since: 1844, name: 'Grant Park' },
+    { k: 'blvd', pts: [[41.8660, -87.6240], [41.8780, -87.6243], [41.8900, -87.6245], [41.9000, -87.6240]], w: 40, since: 1870, name: 'Michigan Avenue' },
+    { k: 'park', c: [41.9214, -87.6339], rx: 450, ry: 1500, since: 1860, name: 'Lincoln Park' },
+    { k: 'park', c: [41.7900, -87.5830], r: 800, since: 1871, name: 'Jackson Park' }] },
+  'San Francisco': { grid: [37.7750, -122.4200, 37.8000, -122.4200], items: [
+    { k: 'green', pts: [[37.7700, -122.5100], [37.7705, -122.4800], [37.7710, -122.4540]], w: 800, since: 1870, name: 'Golden Gate Park' },
+    { k: 'blvd', pts: [[37.7946, -122.3950], [37.7850, -122.4070], [37.7750, -122.4190], [37.7620, -122.4350]], w: 36, since: 1850, name: 'Market Street' }] },
+  'Boston': { items: [{ k: 'park', c: [42.3550, -71.0656], r: 300, since: 1700, name: 'Boston Common' }, { k: 'green', pts: [[42.3540, -71.0730], [42.3490, -71.0880]], w: 70, since: 1880, name: 'Commonwealth Avenue Mall' }] },
+  'Toronto': { grid: [43.6450, -79.3900, 43.6900, -79.3970], items: [{ k: 'blvd', pts: [[43.6420, -79.3770], [43.6700, -79.3870], [43.7050, -79.3980]], w: 30, since: 1796, name: 'Yonge Street' }, { k: 'park', c: [43.6640, -79.3920], r: 300, since: 1860, name: "Queen's Park" }] },
+  'Montreal': { grid: [45.4950, -73.5800, 45.5150, -73.5600], items: [{ k: 'park', c: [45.5048, -73.5874], r: 900, since: 1876, name: 'Mount Royal Park' }, { k: 'blvd', pts: [[45.4890, -73.5850], [45.5030, -73.5700], [45.5160, -73.5530]], w: 28, since: 1760, name: 'Rue Sainte-Catherine' }] },
+  'Mexico City': { grid: [19.4250, -99.1340, 19.4400, -99.1325], items: [
+    { k: 'lake', c: [19.4700, -99.0300], r: 7000, until: 1850, name: 'Lake Texcoco' }, { k: 'lake', c: [19.4900, -99.0100], r: 4500, since: 1850, until: 1910, name: 'Lake Texcoco' },
+    { k: 'park', c: [19.4204, -99.1819], r: 900, since: 1700, name: 'Chapultepec' },
+    { k: 'blvd', pts: [[19.4360, -99.1450], [19.4320, -99.1550], [19.4270, -99.1676], [19.4220, -99.1780]], w: 60, tree: 1, since: 1864, name: 'Paseo de la Reforma' },
+    { k: 'park', c: [19.4326, -99.1332], r: 110, plaza: 1, since: 1700, name: 'Zócalo' }] },
+  'Paris': { items: [
+    { k: 'blvd', pts: [[48.8656, 2.3212], [48.8698, 2.3080], [48.8738, 2.2950], [48.8780, 2.2830]], w: 70, tree: 1, since: 1700, name: 'Champs-Élysées' },
+    { k: 'star', c: [48.8738, 2.2950], n: 12, len: 1300, w: 40, tree: 1, since: 1854, name: 'Étoile' },
+    { k: 'blvd', pts: [[48.8700, 2.3245], [48.8708, 2.3320], [48.8715, 2.3430], [48.8700, 2.3540], [48.8675, 2.3636], [48.8600, 2.3680], [48.8532, 2.3692]], w: 36, tree: 1, since: 1705, name: 'Grands Boulevards' },
+    { k: 'blvd', pts: [[48.8768, 2.3590], [48.8680, 2.3530], [48.8584, 2.3474], [48.8530, 2.3440], [48.8400, 2.3370]], w: 34, tree: 1, since: 1858, name: 'Boulevard de Sébastopol' },
+    { k: 'blvd', pts: [[48.8530, 2.3640], [48.8580, 2.3480], [48.8620, 2.3350], [48.8656, 2.3212]], w: 26, since: 1855, name: 'Rue de Rivoli' },
+    { k: 'blvd', pts: [[48.8735, 2.3110], [48.8740, 2.3250], [48.8730, 2.3390]], w: 30, tree: 1, since: 1857, name: 'Boulevard Haussmann' },
+    { k: 'blvd', pts: [[48.8708, 2.3320], [48.8650, 2.3355]], w: 30, since: 1876, name: "Avenue de l'Opéra" },
+    { k: 'ring', c: [48.8566, 2.3480], r: 4600, w: 60, since: 1973, name: 'Boulevard Périphérique' },
+    { k: 'park', c: [48.8635, 2.3275], rx: 450, ry: 150, rot: -60, since: 1700, name: 'Tuileries' },
+    { k: 'park', c: [48.8462, 2.3372], r: 330, since: 1700, name: 'Luxembourg' },
+    { k: 'park', c: [48.8556, 2.2986], rx: 170, ry: 520, rot: -45, since: 1780, name: 'Champ de Mars' },
+    { k: 'park', c: [48.8620, 2.2490], rx: 1200, ry: 1900, since: 1852, name: 'Bois de Boulogne' },
+    { k: 'park', c: [48.8380, 2.4350], r: 1400, since: 1860, name: 'Bois de Vincennes' }] },
+  'London': { items: [
+    { k: 'park', c: [51.5073, -0.1657], rx: 650, ry: 420, since: 1700, name: 'Hyde Park' }, { k: 'park', c: [51.5065, -0.1790], rx: 420, ry: 500, since: 1700, name: 'Kensington Gardens' },
+    { k: 'park', c: [51.5313, -0.1570], r: 620, since: 1811, name: "Regent's Park" }, { k: 'park', c: [51.5030, -0.1340], rx: 380, ry: 130, since: 1700, name: "St James's Park" },
+    { k: 'park', c: [51.5045, -0.1430], r: 260, since: 1700, name: 'Green Park' }, { k: 'park', c: [51.5362, -0.0400], r: 450, since: 1845, name: 'Victoria Park' },
+    { k: 'park', c: [51.4769, -0.0005], r: 430, since: 1700, name: 'Greenwich Park' },
+    { k: 'blvd', pts: [[51.5025, -0.1270], [51.5020, -0.1340], [51.5014, -0.1406]], w: 34, tree: 1, since: 1700, name: 'The Mall' },
+    { k: 'blvd', pts: [[51.5098, -0.1340], [51.5125, -0.1395], [51.5150, -0.1420], [51.5200, -0.1450]], w: 26, since: 1825, name: 'Regent Street' },
+    { k: 'road', pts: [[51.5136, -0.1590], [51.5150, -0.1450], [51.5165, -0.1310], [51.5150, -0.1100], [51.5140, -0.0900]], w: 24, since: 1700, name: 'Oxford Street – Holborn' },
+    { k: 'blvd', pts: [[51.5014, -0.1240], [51.5080, -0.1190], [51.5110, -0.1060], [51.5100, -0.0980]], w: 34, tree: 1, since: 1870, name: 'Victoria Embankment' }] },
+  'Amsterdam': { items: [
+    { k: 'ring', c: [52.3770, 4.8990], r: 650, a0: 250, a1: 470, w: 25, canal: 1, since: 1700, name: 'Herengracht' },
+    { k: 'ring', c: [52.3770, 4.8990], r: 800, a0: 250, a1: 470, w: 28, canal: 1, since: 1700, name: 'Keizersgracht' },
+    { k: 'ring', c: [52.3770, 4.8990], r: 960, a0: 248, a1: 472, w: 25, canal: 1, since: 1700, name: 'Prinsengracht' },
+    { k: 'ring', c: [52.3770, 4.8990], r: 1250, a0: 245, a1: 475, w: 40, canal: 1, since: 1700, name: 'Singelgracht' },
+    { k: 'canal', pts: [[52.3450, 4.9100], [52.3560, 4.9050], [52.3620, 4.9020], [52.3680, 4.8980]], w: 90, since: 1700, name: 'Amstel' },
+    { k: 'park', c: [52.3580, 4.8686], rx: 900, ry: 180, rot: 70, since: 1865, name: 'Vondelpark' }] },
+  'Venice': { items: [
+    { k: 'canal', pts: [[45.4410, 12.3210], [45.4395, 12.3250], [45.4400, 12.3300], [45.4400, 12.3340], [45.4380, 12.3359], [45.4355, 12.3340], [45.4330, 12.3300], [45.4312, 12.3285], [45.4310, 12.3320], [45.4316, 12.3370], [45.4320, 12.3405]], w: 55, since: 1700, name: 'Grand Canal' },
+    { k: 'park', c: [45.4340, 12.3380], rx: 170, ry: 60, plaza: 1, since: 1700, name: 'Piazza San Marco' }] },
+  'Barcelona': { grid: [41.3750, 2.1490, 41.4036, 2.1870], gridSince: 1860, items: [
+    { k: 'blvd', pts: [[41.3750, 2.1490], [41.3830, 2.1590], [41.3940, 2.1740], [41.4036, 2.1870]], w: 50, tree: 1, since: 1860, name: 'Gran Via' },
+    { k: 'blvd', pts: [[41.3870, 2.1300], [41.3925, 2.1430], [41.3958, 2.1530], [41.4000, 2.1700], [41.4036, 2.1870], [41.4100, 2.2150]], w: 50, tree: 1, since: 1890, name: 'Avinguda Diagonal' },
+    { k: 'blvd', pts: [[41.3870, 2.1700], [41.3920, 2.1650], [41.4010, 2.1560]], w: 60, tree: 1, since: 1827, name: 'Passeig de Gràcia' },
+    { k: 'blvd', pts: [[41.3870, 2.1700], [41.3810, 2.1735], [41.3760, 2.1780]], w: 32, tree: 1, since: 1700, name: 'La Rambla' },
+    { k: 'park', c: [41.3880, 2.1870], r: 350, since: 1877, name: 'Ciutadella' }, { k: 'park', c: [41.3640, 2.1590], r: 750, since: 1700, name: 'Montjuïc' }] },
+  'Madrid': { items: [
+    { k: 'park', c: [40.4153, -3.6844], r: 600, since: 1868, name: 'Retiro' }, { k: 'park', c: [40.4230, -3.7300], rx: 1500, ry: 2200, since: 1700, name: 'Casa de Campo' },
+    { k: 'blvd', pts: [[40.4060, -3.6930], [40.4150, -3.6930], [40.4240, -3.6910], [40.4450, -3.6905], [40.4700, -3.6880]], w: 60, tree: 1, since: 1860, name: 'Paseo del Prado – Castellana' },
+    { k: 'blvd', pts: [[40.4235, -3.7120], [40.4203, -3.7060], [40.4195, -3.7000], [40.4189, -3.6960]], w: 30, since: 1910, name: 'Gran Vía' },
+    { k: 'ring', c: [40.4200, -3.6950], r: 5200, w: 60, since: 1974, name: 'M-30' }] },
+  'Rome': { items: [
+    { k: 'blvd', pts: [[41.9109, 12.4766], [41.9030, 12.4795], [41.8960, 12.4820]], w: 22, since: 1700, name: 'Via del Corso' },
+    { k: 'road', pts: [[41.9109, 12.4766], [41.9060, 12.4740], [41.9010, 12.4750]], w: 18, since: 1700, name: 'Via di Ripetta' },
+    { k: 'road', pts: [[41.9109, 12.4766], [41.9060, 12.4820]], w: 18, since: 1700, name: 'Via del Babuino' },
+    { k: 'blvd', pts: [[41.8958, 12.4820], [41.8930, 12.4870], [41.8902, 12.4922]], w: 40, since: 1932, name: 'Via dei Fori Imperiali' },
+    { k: 'park', c: [41.9140, 12.4920], r: 550, since: 1700, name: 'Villa Borghese' }, { k: 'park', c: [41.8925, 12.4880], rx: 350, ry: 200, plaza: 1, since: 1700, name: 'Forum' }] },
+  'Berlin': { items: [
+    { k: 'blvd', pts: [[52.5163, 13.3777], [52.5170, 13.3880], [52.5175, 13.3990]], w: 60, tree: 1, since: 1700, name: 'Unter den Linden' },
+    { k: 'park', c: [52.5145, 13.3500], rx: 1400, ry: 500, since: 1700, name: 'Tiergarten' },
+    { k: 'blvd', pts: [[52.5040, 13.3360], [52.5020, 13.3150], [52.5010, 13.2900]], w: 50, tree: 1, since: 1886, name: 'Kurfürstendamm' },
+    { k: 'blvd', pts: [[52.5210, 13.4130], [52.5180, 13.4330], [52.5150, 13.4510]], w: 80, tree: 1, since: 1952, name: 'Karl-Marx-Allee' },
+    { k: 'wall', pts: [[52.5600, 13.3700], [52.5450, 13.3880], [52.5350, 13.3900], [52.5270, 13.3790], [52.5163, 13.3770], [52.5100, 13.3770], [52.5075, 13.3904], [52.5030, 13.4200], [52.4990, 13.4500], [52.4800, 13.4700]], w: 90, since: 1961, until: 1990, name: 'Berlin Wall' }] },
+  'Vienna': { items: [
+    { k: 'ring', c: [48.2085, 16.3700], r: 900, a0: 75, a1: 375, w: 400, glacis: 1, until: 1858, name: 'Glacis' },
+    { k: 'ring', c: [48.2085, 16.3700], r: 900, a0: 75, a1: 375, w: 57, tree: 1, since: 1858, name: 'Ringstraße' },
+    { k: 'ring', c: [48.2050, 16.3600], r: 2500, a0: 30, a1: 330, w: 70, since: 1873, name: 'Gürtel' },
+    { k: 'park', c: [48.2160, 16.3990], rx: 700, ry: 1600, rot: 40, since: 1766, name: 'Prater' },
+    { k: 'park', c: [48.1845, 16.3122], r: 500, since: 1700, name: 'Schönbrunn' }] },
+  'Moscow': { items: [
+    { k: 'ring', c: [55.7540, 37.6150], r: 1300, a0: 300, a1: 600, w: 50, tree: 1, since: 1820, name: 'Boulevard Ring' },
+    { k: 'ring', c: [55.7500, 37.6200], r: 2700, w: 60, since: 1820, name: 'Garden Ring' },
+    { k: 'ring', c: [55.7500, 37.6150], r: 5500, w: 70, since: 2003, name: 'Third Ring' },
+    { k: 'blvd', pts: [[55.7560, 37.6140], [55.7650, 37.6050], [55.7760, 37.5900]], w: 50, since: 1937, name: 'Tverskaya' },
+    { k: 'park', c: [55.7298, 37.6010], r: 450, since: 1928, name: 'Gorky Park' }, { k: 'park', c: [55.7520, 37.6175], r: 250, plaza: 1, since: 1700, name: 'Kremlin & Red Square' }] },
+  'St. Petersburg': { items: [
+    { k: 'blvd', pts: [[59.9375, 30.3086], [59.9350, 30.3300], [59.9330, 30.3450], [59.9310, 30.3610], [59.9230, 30.3830]], w: 36, since: 1712, name: 'Nevsky Prospekt' },
+    { k: 'road', pts: [[59.9375, 30.3086], [59.9280, 30.3200], [59.9180, 30.3330]], w: 24, since: 1737, name: 'Gorokhovaya' },
+    { k: 'road', pts: [[59.9375, 30.3086], [59.9260, 30.3080], [59.9140, 30.3070]], w: 24, since: 1737, name: 'Voznesensky' },
+    { k: 'canal', pts: [[59.9410, 30.3330], [59.9370, 30.3200], [59.9330, 30.3060], [59.9300, 30.2900], [59.9280, 30.2780]], w: 30, since: 1711, name: 'Moyka' },
+    { k: 'canal', pts: [[59.9400, 30.3280], [59.9350, 30.3240], [59.9270, 30.3110], [59.9230, 30.2930], [59.9190, 30.2800]], w: 28, since: 1764, name: 'Griboyedov Canal' },
+    { k: 'canal', pts: [[59.9420, 30.3390], [59.9330, 30.3440], [59.9230, 30.3370], [59.9180, 30.3050], [59.9150, 30.2800]], w: 60, since: 1712, name: 'Fontanka' },
+    { k: 'park', c: [59.9450, 30.3360], r: 240, since: 1704, name: 'Summer Garden' }, { k: 'park', c: [59.9390, 30.3150], r: 160, plaza: 1, since: 1764, name: 'Palace Square' }] },
+  // ---- batch 2: capitals of the playable nations that had none (Lisbon, Stockholm, Istanbul), then the plans that define their cities ----
+  'Lisbon': { grid: [38.7080, -9.1365, 38.7139, -9.1394], gridSince: 1758, items: [ // Pombaline Baixa, rebuilt on a grid after the 1755 earthquake
+    { k: 'park', c: [38.7077, -9.1366], rx: 180, ry: 110, plaza: 1, since: 1700, name: 'Praça do Comércio' },
+    { k: 'park', c: [38.7139, -9.1394], r: 70, plaza: 1, since: 1700, name: 'Rossio' },
+    { k: 'blvd', pts: [[38.7077, -9.1366], [38.7105, -9.1380], [38.7139, -9.1394]], w: 22, since: 1758, name: 'Rua Augusta' },
+    { k: 'blvd', pts: [[38.7155, -9.1410], [38.7200, -9.1450], [38.7250, -9.1490]], w: 90, tree: 1, since: 1886, name: 'Avenida da Liberdade' },
+    { k: 'park', c: [38.7290, -9.1540], rx: 200, ry: 450, rot: 20, since: 1903, name: 'Parque Eduardo VII' },
+    { k: 'park', c: [38.7135, -9.1335], r: 160, since: 1700, name: 'São Jorge Castle' }] },
+  'Stockholm': { items: [
+    { k: 'park', c: [59.3251, 18.0707], r: 40, plaza: 1, since: 1700, name: 'Stortorget (Gamla Stan)' },
+    { k: 'park', c: [59.3310, 18.0710], rx: 80, ry: 230, since: 1700, name: 'Kungsträdgården' },
+    { k: 'park', c: [59.3260, 18.1150], rx: 1500, ry: 800, since: 1700, name: 'Djurgården' },
+    { k: 'park', c: [59.3600, 18.0400], r: 600, since: 1785, name: 'Hagaparken' },
+    { k: 'blvd', pts: [[59.3330, 18.0790], [59.3340, 18.0900], [59.3330, 18.1000]], w: 40, tree: 1, since: 1897, name: 'Strandvägen' },
+    { k: 'blvd', pts: [[59.3350, 18.0630], [59.3440, 18.0560], [59.3500, 18.0500]], w: 34, since: 1885, name: 'Sveavägen' },
+    { k: 'road', pts: [[59.3360, 18.0560], [59.3370, 18.0700]], w: 24, since: 1911, name: 'Kungsgatan' }] },
+  'Istanbul': { items: [
+    { k: 'wall', pts: [[41.0050, 28.9230], [41.0150, 28.9220], [41.0300, 28.9200], [41.0420, 28.9260], [41.0440, 28.9340]], w: 70, since: 1700, name: 'Theodosian Walls' },
+    { k: 'park', c: [41.0060, 28.9755], rx: 220, ry: 60, rot: 60, plaza: 1, since: 1700, name: 'Hippodrome (Sultanahmet)' },
+    { k: 'park', c: [41.0115, 28.9833], r: 300, since: 1700, name: 'Topkapı Palace' },
+    { k: 'road', pts: [[41.0080, 28.9780], [41.0090, 28.9700], [41.0100, 28.9600], [41.0130, 28.9500]], w: 20, since: 1700, name: 'Divan Yolu' },
+    { k: 'road', pts: [[41.0370, 28.9850], [41.0330, 28.9780], [41.0290, 28.9740]], w: 20, since: 1700, name: 'Grande Rue de Péra (İstiklal)' },
+    { k: 'park', c: [41.0370, 28.9860], r: 70, plaza: 1, since: 1940, name: 'Taksim Square' }] },
+  'Edinburgh': { grid: [55.9525, -3.2050, 55.9545, -3.1920], gridSince: 1767, items: [ // James Craig's New Town, 1767
+    { k: 'lake', c: [55.9508, -3.1990], rx: 450, ry: 70, rot: 15, until: 1765, name: 'Nor Loch' },
+    { k: 'green', pts: [[55.9497, -3.2060], [55.9510, -3.1990], [55.9520, -3.1920]], w: 120, since: 1820, name: 'Princes Street Gardens' },
+    { k: 'blvd', pts: [[55.9505, -3.2075], [55.9522, -3.1990], [55.9537, -3.1900]], w: 30, since: 1770, name: 'Princes Street' },
+    { k: 'road', pts: [[55.9486, -3.2000], [55.9500, -3.1900], [55.9520, -3.1740]], w: 18, since: 1700, name: 'Royal Mile' },
+    { k: 'park', c: [55.9486, -3.2008], r: 120, plaza: 1, since: 1700, name: 'Edinburgh Castle' },
+    { k: 'park', c: [55.9440, -3.1620], r: 1000, since: 1700, name: "Holyrood Park (Arthur's Seat)" },
+    { k: 'park', c: [55.9410, -3.1920], rx: 600, ry: 200, since: 1700, name: 'The Meadows' }] },
+  'Budapest': { items: [
+    { k: 'blvd', pts: [[47.5130, 19.0490], [47.5100, 19.0600], [47.5040, 19.0690], [47.4960, 19.0720], [47.4880, 19.0700], [47.4810, 19.0660]], w: 45, since: 1896, name: 'Nagykörút (Grand Boulevard)' },
+    { k: 'road', pts: [[47.4990, 19.0540], [47.4935, 19.0600], [47.4870, 19.0590]], w: 28, since: 1700, name: 'Kiskörút (old city wall line)' },
+    { k: 'blvd', pts: [[47.5020, 19.0560], [47.5070, 19.0650], [47.5150, 19.0778]], w: 45, tree: 1, since: 1876, name: 'Andrássy út' },
+    { k: 'park', c: [47.5150, 19.0778], r: 80, plaza: 1, since: 1896, name: "Heroes' Square" },
+    { k: 'park', c: [47.5165, 19.0850], r: 550, since: 1751, name: 'Városliget (City Park)' },
+    { k: 'park', c: [47.5270, 19.0480], rx: 200, ry: 1250, rot: 20, since: 1869, name: 'Margaret Island' },
+    { k: 'park', c: [47.4960, 19.0397], r: 200, since: 1700, name: 'Buda Castle' }] },
+  'Brussels': { items: [
+    { k: 'wall', pts: [[50.8590, 4.3550], [50.8550, 4.3700], [50.8460, 4.3730], [50.8390, 4.3640], [50.8360, 4.3530], [50.8400, 4.3410], [50.8470, 4.3360], [50.8560, 4.3430], [50.8590, 4.3550]], w: 70, until: 1818, name: 'City walls' },
+    { k: 'blvd', pts: [[50.8590, 4.3550], [50.8550, 4.3700], [50.8460, 4.3730], [50.8390, 4.3640], [50.8360, 4.3530], [50.8400, 4.3410], [50.8470, 4.3360], [50.8560, 4.3430], [50.8590, 4.3550]], w: 60, tree: 1, since: 1840, name: 'Small Ring' },
+    { k: 'park', c: [50.8467, 4.3524], r: 60, plaza: 1, since: 1700, name: 'Grand-Place' },
+    { k: 'park', c: [50.8448, 4.3640], rx: 220, ry: 160, since: 1780, name: 'Parc de Bruxelles' },
+    { k: 'blvd', pts: [[50.8360, 4.3530], [50.8280, 4.3610], [50.8200, 4.3700], [50.8120, 4.3750]], w: 45, tree: 1, since: 1864, name: 'Avenue Louise' },
+    { k: 'park', c: [50.8100, 4.3780], r: 600, since: 1862, name: 'Bois de la Cambre' },
+    { k: 'park', c: [50.8410, 4.3930], rx: 450, ry: 250, since: 1880, name: 'Cinquantenaire' }] },
+  'Milan': { items: [
+    { k: 'ring', c: [45.4642, 9.1900], r: 1650, w: 80, wall: 1, until: 1880, name: 'Spanish Walls (Bastioni)' },
+    { k: 'ring', c: [45.4642, 9.1900], r: 1650, w: 50, tree: 1, since: 1880, name: 'Viali (ring on the old bastions)' },
+    { k: 'ring', c: [45.4650, 9.1900], r: 800, w: 22, canal: 1, until: 1930, name: 'Cerchia dei Navigli' },
+    { k: 'canal', pts: [[45.4520, 9.1780], [45.4500, 9.1650], [45.4470, 9.1400], [45.4400, 9.1000]], w: 30, since: 1700, name: 'Naviglio Grande' },
+    { k: 'park', c: [45.4705, 9.1793], r: 120, plaza: 1, since: 1700, name: 'Castello Sforzesco' },
+    { k: 'park', c: [45.4730, 9.1740], r: 400, since: 1888, name: 'Parco Sempione' },
+    { k: 'park', c: [45.4642, 9.1900], r: 70, plaza: 1, since: 1700, name: 'Piazza del Duomo' }] },
+  'Dublin': { items: [
+    { k: 'blvd', pts: [[53.3470, -6.2590], [53.3500, -6.2605], [53.3530, -6.2620]], w: 46, since: 1749, name: "Sackville (O'Connell) Street" },
+    { k: 'park', c: [53.3381, -6.2592], r: 180, since: 1700, name: "St Stephen's Green" },
+    { k: 'park', c: [53.3395, -6.2490], rx: 200, ry: 120, since: 1762, name: 'Merrion Square' },
+    { k: 'park', c: [53.3559, -6.3298], rx: 2000, ry: 1200, since: 1747, name: 'Phoenix Park' },
+    { k: 'canal', pts: [[53.3330, -6.2950], [53.3310, -6.2700], [53.3330, -6.2440], [53.3410, -6.2290]], w: 28, since: 1796, name: 'Grand Canal' },
+    { k: 'canal', pts: [[53.3610, -6.2950], [53.3620, -6.2700], [53.3560, -6.2420], [53.3500, -6.2340]], w: 24, since: 1796, name: 'Royal Canal' }] },
+  'Copenhagen': { items: [
+    { k: 'wall', pts: [[55.6740, 12.5640], [55.6800, 12.5660], [55.6860, 12.5730], [55.6890, 12.5820], [55.6910, 12.5900]], w: 80, until: 1856, name: 'City ramparts' },
+    { k: 'green', pts: [[55.6800, 12.5660], [55.6860, 12.5730], [55.6890, 12.5820], [55.6910, 12.5900]], w: 120, since: 1870, name: 'Green ring on the old ramparts' },
+    { k: 'road', pts: [[55.6760, 12.5690], [55.6785, 12.5770], [55.6800, 12.5850]], w: 16, since: 1700, name: 'Strøget' },
+    { k: 'canal', pts: [[55.6795, 12.5860], [55.6800, 12.5930]], w: 25, since: 1700, name: 'Nyhavn' },
+    { k: 'park', c: [55.6840, 12.5930], r: 70, plaza: 1, since: 1760, name: 'Amalienborg (Frederiksstaden)' },
+    { k: 'park', c: [55.6855, 12.5790], r: 180, since: 1700, name: "King's Garden" },
+    { k: 'park', c: [55.6737, 12.5681], r: 180, since: 1843, name: 'Tivoli Gardens' }] },
+  'New Orleans': { grid: [29.9510, -90.0680, 29.9630, -90.0570], gridSince: 1721, items: [ // Vieux Carré laid out by Adrien de Pauger, 1721
+    { k: 'park', c: [29.9575, -90.0630], r: 80, plaza: 1, since: 1721, name: "Place d'Armes (Jackson Square)" },
+    { k: 'blvd', pts: [[29.9490, -90.0640], [29.9560, -90.0750], [29.9670, -90.0900]], w: 52, since: 1810, name: 'Canal Street' },
+    { k: 'blvd', pts: [[29.9630, -90.0570], [29.9700, -90.0700], [29.9840, -90.0900]], w: 40, tree: 1, since: 1810, name: 'Esplanade Avenue' },
+    { k: 'blvd', pts: [[29.9490, -90.0700], [29.9380, -90.0780], [29.9290, -90.0950], [29.9330, -90.1150]], w: 40, tree: 1, since: 1835, name: 'St. Charles Avenue' },
+    { k: 'park', c: [29.9930, -90.0980], rx: 900, ry: 1800, since: 1854, name: 'City Park' },
+    { k: 'park', c: [29.9300, -90.1270], r: 500, since: 1886, name: 'Audubon Park' }] },
+  'Detroit': { items: [ // Augustus Woodward's radial plan after the 1805 fire
+    { k: 'park', c: [42.3316, -83.0466], r: 70, plaza: 1, since: 1807, name: 'Campus Martius' },
+    { k: 'blvd', pts: [[42.3290, -83.0450], [42.3500, -83.0600], [42.3800, -83.0800], [42.4200, -83.1100]], w: 36, since: 1807, name: 'Woodward Avenue' },
+    { k: 'blvd', pts: [[42.3316, -83.0466], [42.3310, -83.0600], [42.3300, -83.0800], [42.3290, -83.1100]], w: 32, since: 1807, name: 'Michigan Avenue' },
+    { k: 'blvd', pts: [[42.3316, -83.0466], [42.3400, -83.0350], [42.3550, -83.0150], [42.3800, -82.9900]], w: 32, since: 1807, name: 'Gratiot Avenue' },
+    { k: 'blvd', pts: [[42.3316, -83.0466], [42.3400, -83.0620], [42.3600, -83.0900], [42.3900, -83.1300]], w: 32, since: 1807, name: 'Grand River Avenue' },
+    { k: 'park', c: [42.3366, -83.0503], r: 120, since: 1850, name: 'Grand Circus Park' },
+    { k: 'park', c: [42.3420, -82.9770], rx: 600, ry: 2000, rot: 60, since: 1879, name: 'Belle Isle' }] },
+  'St. Louis': { items: [
+    { k: 'blvd', pts: [[38.6270, -90.1880], [38.6290, -90.2000], [38.6300, -90.2150], [38.6310, -90.2400]], w: 34, since: 1764, name: 'Market Street' },
+    { k: 'green', pts: [[38.6290, -90.1870], [38.6230, -90.1860]], w: 220, since: 1965, name: 'Gateway Arch grounds' },
+    { k: 'park', c: [38.6370, -90.2850], rx: 2100, ry: 900, since: 1876, name: 'Forest Park' },
+    { k: 'park', c: [38.6060, -90.2550], rx: 1000, ry: 250, since: 1868, name: 'Tower Grove Park' }] },
+  'Quebec City': { items: [
+    { k: 'wall', pts: [[46.8070, -71.2190], [46.8110, -71.2160], [46.8150, -71.2110], [46.8160, -71.2060]], w: 60, since: 1745, name: 'Fortifications of Québec' },
+    { k: 'park', c: [46.8070, -71.2070], r: 150, plaza: 1, since: 1832, name: 'Citadelle' },
+    { k: 'park', c: [46.8010, -71.2160], rx: 1200, ry: 400, rot: 30, since: 1908, name: 'Plains of Abraham' },
+    { k: 'blvd', pts: [[46.8100, -71.2140], [46.8050, -71.2250], [46.7990, -71.2380]], w: 34, tree: 1, since: 1800, name: 'Grande Allée' },
+    { k: 'park', c: [46.8122, -71.2047], r: 60, plaza: 1, since: 1700, name: "Place d'Armes" }] },
+  'Havana': { items: [
+    { k: 'wall', pts: [[23.1430, -82.3570], [23.1400, -82.3590], [23.1350, -82.3570], [23.1320, -82.3530], [23.1310, -82.3480]], w: 60, until: 1863, name: 'City walls' },
+    { k: 'blvd', pts: [[23.1460, -82.3570], [23.1400, -82.3590], [23.1350, -82.3600]], w: 40, tree: 1, since: 1772, name: 'Paseo del Prado' },
+    { k: 'blvd', pts: [[23.1460, -82.3570], [23.1420, -82.3700], [23.1380, -82.3830], [23.1420, -82.3950]], w: 40, since: 1901, name: 'Malecón' },
+    { k: 'park', c: [23.1410, -82.3500], r: 60, plaza: 1, since: 1700, name: 'Plaza de Armas' },
+    { k: 'park', c: [23.1352, -82.3594], r: 90, plaza: 1, since: 1929, name: 'Capitolio' }] },
+  'Los Angeles': { items: [
+    { k: 'park', c: [34.0574, -118.2381], r: 60, plaza: 1, since: 1781, name: 'El Pueblo plaza' },
+    { k: 'blvd', pts: [[34.0480, -118.2560], [34.0620, -118.3000], [34.0620, -118.3500], [34.0580, -118.4000], [34.0620, -118.4400]], w: 40, since: 1895, name: 'Wilshire Boulevard' },
+    { k: 'road', pts: [[34.0560, -118.2400], [34.0850, -118.3100], [34.1350, -118.3550]], w: 60, since: 1954, name: 'Hollywood Freeway' },
+    { k: 'road', pts: [[34.0550, -118.2500], [34.0000, -118.2800], [33.9000, -118.2800]], w: 60, since: 1952, name: 'Harbor Freeway' },
+    { k: 'road', pts: [[34.0650, -118.2300], [34.1100, -118.1900], [34.1400, -118.1500]], w: 40, since: 1940, name: 'Arroyo Seco Parkway' },
+    { k: 'park', c: [34.1365, -118.2940], rx: 2500, ry: 2000, since: 1896, name: 'Griffith Park' },
+    { k: 'park', c: [34.0160, -118.2870], r: 450, since: 1872, name: 'Exposition Park' }] },
+};
+// turn a plan into scene geometry through the city's fisheye mapping
+function planShapes(name, y, warp, fd, ll, Rc) {
+  const P = PLANS[name]; if (!P) return null;
+  const live = it => (it.since == null || y >= it.since) && (it.until == null || y < it.until);
+  const R2D = Math.PI / 180, dens = (real) => { const out = []; for (let i = 0; i < real.length; i++) { out.push(real[i]); if (i + 1 < real.length) { const [a, b] = real[i], [c2, d] = real[i + 1], n = Math.ceil(Math.hypot(c2 - a, d - b) / 120); for (let t = 1; t < n; t++) out.push([a + (c2 - a) * t / n, b + (d - b) * t / n]); } } return out; };
+  const toScene = real => dens(real).map(([x, yy]) => warp(x, yy));
+  const sw = (real, w, min) => { let rm = 1e12; for (const [x, yy] of real) rm = Math.min(rm, Math.hypot(x, yy)); return Math.max(min, w * fd(rm)); };
+  const res = { lines: [], polys: [], names: [] };
+  for (const it of P.items) { if (!live(it)) continue;
+    let reals = [];
+    if (it.pts) reals = [it.pts.map(([la, lo]) => ll(la, lo))];
+    else if (it.k === 'ring') { const [cx, cy] = ll(...it.c), a0 = it.a0 ?? 0, a1 = it.a1 ?? 360, n = Math.ceil((a1 - a0) / 4); const pr = []; for (let i = 0; i <= n; i++) { const b = (a0 + (a1 - a0) * i / n) * R2D; pr.push([cx + Math.sin(b) * it.r, cy + Math.cos(b) * it.r]); } reals = [pr]; }
+    else if (it.k === 'star') { const [cx, cy] = ll(...it.c); for (let i = 0; i < it.n; i++) { const b = (i / it.n * 360 + 15) * R2D; reals.push([[cx + Math.sin(b) * 40, cy + Math.cos(b) * 40], [cx + Math.sin(b) * it.len, cy + Math.cos(b) * it.len]]); } }
+    if (it.k === 'park' || it.k === 'lake') { const [cx, cy] = ll(...it.c), rx = it.rx ?? it.r, ry = it.ry ?? it.r, ro = (it.rot || 0) * R2D, pr = [];
+      // the metro is squeezed to fit, so landmark parks keep a readable size: at least ~a block across, at most a third of the city
+      const [sx, sz] = warp(cx, cy), sc = Math.min(Rc * 0.2 / Math.max(rx, ry), Math.max(fd(Math.hypot(cx, cy)), (it.plaza ? 24 : 34) / Math.min(rx, ry)));
+      for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, ex = Math.cos(a) * rx, ey = Math.sin(a) * ry; pr.push([sx + (ex * Math.cos(ro) + ey * Math.sin(ro)) * sc, sz - (-ex * Math.sin(ro) + ey * Math.cos(ro)) * sc]); }
+      res.polys.push({ k: it.k, plaza: !!it.plaza, pts: it.k === 'lake' ? toScene(pr.map(([x, z]) => [cx + (x - sx) / sc, cy - (z - sz) / sc])) : pr, name: it.name }); if (it.k === 'park') res.names.push(it.name); continue; }
+    const kind = it.canal ? 'canal' : it.glacis ? 'green' : it.wall ? 'wall' : it.k === 'ring' || it.k === 'star' ? 'blvd' : it.k;
+    for (const real of reals) res.lines.push({ k: kind, tree: !!it.tree, pts: toScene(real), w: sw(real, it.w, kind === 'canal' ? 14 : kind === 'green' ? 40 : kind === 'wall' ? 30 : kind === 'blvd' ? 18 : 12), name: it.name });
+    res.names.push(it.name); }
+  if (P.grid && (P.gridSince == null || y >= P.gridSince)) { const [ax, ay] = ll(P.grid[0], P.grid[1]), [bx, by] = ll(P.grid[2], P.grid[3]); res.theta = Math.atan2(-(by - ay), bx - ax); }
+  res.names = [...new Set(res.names)];
+  return res;
+}
+function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
+  const geo = GEO[c.n], popRef = Math.max(1, c.p[7]);
+  const out = { theta: null };
+  if (!geo) { // fallback: synthetic site
+    const wob = a => 1 + 0.16 * Math.sin(a * 3) + 0.1 * Math.sin(a * 5 + 1.3);
+    out.isWater = () => false; out.inUrban = (x, z) => Math.hypot(x, z) < Rc * wob(Math.atan2(z, x)); out.k = 1; out.S = 6000;
+    const g = new THREE.Mesh(new THREE.CircleGeometry(12000, 48), new THREE.MeshStandardMaterial({ color: grass, roughness: 1 })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; root.add(g); site.water = null; site.river = null; return out;
+  }
+  const Rreal = Math.max(700, geo.R * Math.min(1.6, Math.max(0.035, Math.sqrt(Math.max(popK, 1) / popRef))));
+  // fisheye mapping: near true scale at the centre, the outer metro compressed so the whole city fits
+  const r0 = Rreal * 0.1, LN = Math.log(1 + Rreal / r0), f = r => Rc * Math.log(1 + r / r0) / LN, fd = r => Rc / (LN * (r0 + r));
+  const warp = (xr, yr) => { const rr = Math.hypot(xr, yr); if (rr < 1e-6) return [0, 0]; const q = f(rr) / rr; return [xr * q, -yr * q]; };
+  const S = Math.min(9000, Math.max(Rc * 3, f(geo.W))), N = 2048;
+  out.k = fd(0); out.S = S; out.Rreal = Rreal; out.warp = warp; out.scaleAt = rr => fd(rr);
+  const P = (xr, yr) => { const [x, z] = warp(xr, yr); return [(x + S) / (2 * S) * N, (z + S) / (2 * S) * N]; };
+  const ll = (la, lo) => [(lo - (geo.lon ?? lo)) * Math.cos((geo.lat ?? la) * Math.PI / 180) * 111320, (la - (geo.lat ?? la)) * 110540]; out.ll = (la, lo) => warp(...ll(la, lo));
+  let plan = planShapes(c.n, y, warp, fd, ll, Rc);
+  if (extra.boulevards) { plan = plan || { lines: [], polys: [], names: [] }; const ring = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; ring.push([Math.cos(a) * Rc * 0.42, Math.sin(a) * Rc * 0.42]); }
+    plan.lines.push({ k: 'blvd', tree: true, pts: ring, w: 22, name: 'Your Grand Boulevards' }); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3; plan.lines.push({ k: 'blvd', tree: true, pts: [[Math.cos(a) * Rc * 0.1, Math.sin(a) * Rc * 0.1], [Math.cos(a) * Rc * 0.92, Math.sin(a) * Rc * 0.92]], w: 20 }); } }
+  out.plan = plan;
+  const sc = (Q, x, z) => [(x + S) / (2 * S) * Q, (z + S) / (2 * S) * Q];
+  const strokeScene = (ctx, Q, pts, w) => { ctx.lineWidth = Math.max(1, w / (2 * S) * Q); ctx.beginPath(); pts.forEach(([x, z], i) => { const [px, py] = sc(Q, x, z); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke(); };
+  const fillScene = (ctx, Q, pts) => { ctx.beginPath(); pts.forEach(([x, z], i) => { const [px, py] = sc(Q, x, z); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.closePath(); ctx.fill(); };
+  // long straight edges must be subdivided before warping, or they become chords that cut the land short
+  const path = (g, flat) => { const n = flat.length; for (let i = 0; i < n; i += 2) { const x0 = flat[i], y0 = flat[i + 1], [px, py] = P(x0, y0); i ? g.lineTo(px, py) : g.moveTo(px, py);
+      const x1 = flat[(i + 2) % n], y1 = flat[(i + 3) % n], L = Math.hypot(x1 - x0, y1 - y0); if (L > 1500) { const k2 = Math.ceil(L / 1500); for (let t = 1; t < k2; t++) { const [qx, qy] = P(x0 + (x1 - x0) * t / k2, y0 + (y1 - y0) * t / k2); g.lineTo(qx, qy); } } } g.closePath(); };
+  // --- water mask: white = land ---
+  const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d');
+  g.fillStyle = geo.coastal ? '#000' : '#fff'; g.fillRect(0, 0, N, N);
+  if (geo.coastal) { g.fillStyle = '#fff'; for (const poly of geo.land) { g.beginPath(); for (const ring of poly) path(g, ring); g.fill('evenodd'); } }
+  if (geo.coastal) { // beyond the data window: carry each direction's land/sea outwards so the horizon isn't a fake sea
+    const fW = f(geo.W) * 0.97, im = g.getImageData(0, 0, N, N).data, cxp = N / 2, rpx = fW / (2 * S) * N;
+    if (rpx < N * 0.7) for (let i = 0; i < 360; i++) { const a0 = i / 360 * 6.2832, a1 = (i + 1.3) / 360 * 6.2832, px = Math.round(cxp + Math.cos(a0) * rpx), py = Math.round(cxp + Math.sin(a0) * rpx);
+      const land = px >= 0 && py >= 0 && px < N && py < N ? im[(py * N + px) * 4] > 128 : false; g.fillStyle = land ? '#fff' : '#000';
+      g.beginPath(); g.moveTo(cxp + Math.cos(a0) * rpx, cxp + Math.sin(a0) * rpx); g.lineTo(cxp + Math.cos(a0) * N * 2, cxp + Math.sin(a0) * N * 2); g.lineTo(cxp + Math.cos(a1) * N * 2, cxp + Math.sin(a1) * N * 2); g.lineTo(cxp + Math.cos(a1) * rpx, cxp + Math.sin(a1) * rpx); g.closePath(); g.fill(); } }
+  g.fillStyle = '#000'; for (const poly of geo.lakes) { g.beginPath(); for (const ring of poly) path(g, ring); g.fill('evenodd'); }
+  const rivers = [];
+  g.strokeStyle = '#000'; g.lineCap = g.lineJoin = 'round';
+  for (const rv of geo.rivers) { const sw = rv[0], rank = rv[1], realW = 70 + sw * 320; let rmin = 1e12; for (let i = 2; i < rv.length; i += 2) rmin = Math.min(rmin, Math.hypot(rv[i], rv[i + 1]));
+    const sceneW = Math.max(realW * fd(rmin), 16 + Math.max(0, 9 - rank) * 3.2);
+    g.lineWidth = Math.max(1.6, sceneW / (2 * S) * N); g.beginPath(); for (let i = 2; i < rv.length; i += 2) { const [px, py] = P(rv[i], rv[i + 1]); i > 2 ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke();
+    const pts = []; for (let i = 2; i < rv.length; i += 2) { const a = rv[i], b = rv[i + 1], c2 = i + 2 < rv.length ? [rv[i + 2], rv[i + 3]] : null; pts.push(warp(a, b)); if (c2) for (let t = 1; t < 4; t++) pts.push(warp(a + (c2[0] - a) * t / 4, b + (c2[1] - b) * t / 4)); }
+    rivers.push({ pts, w: sceneW, rank }); }
+  if (plan) { g.fillStyle = g.strokeStyle = '#000'; for (const p of plan.polys) if (p.k === 'lake') fillScene(g, N, p.pts); for (const l of plan.lines) if (l.k === 'canal') { strokeScene(g, N, l.pts, l.w); rivers.push({ pts: l.pts, w: l.w, rank: 9, canal: true }); } }
+  const mask = g.getImageData(0, 0, N, N).data;
+  const at = (x, z) => { const px = Math.floor((x + S) / (2 * S) * N), py = Math.floor((z + S) / (2 * S) * N); if (px < 0 || py < 0 || px >= N || py >= N) return -1; return mask[(py * N + px) * 4]; };
+  out.isWater = (x, z) => { const v = at(x, z); return v < 0 ? !!geo.coastal && false : v < 128; };
+  // --- ground: a coloured map texture (grass, shores) with the water cut out ---
+  const cm = document.createElement('canvas'); cm.width = cm.height = N; const h = cm.getContext('2d');
+  h.fillStyle = grass; h.fillRect(0, 0, N, N);
+  for (let i = 0; i < 2400; i++) { h.fillStyle = `rgba(${i % 2 ? '255,255,230' : '20,40,10'},0.035)`; const rr = 8 + (i * 37 % 60); h.beginPath(); h.arc((i * 7919) % N, (i * 104729) % N, rr, 0, 7); h.fill(); }
+  h.strokeStyle = era >= 2 ? '#9a968c' : '#cdbb92'; h.lineWidth = Math.max(2, 6 / (2 * S) * N * 2);
+  if (geo.coastal) for (const poly of geo.land) { h.beginPath(); for (const ring of poly) path(h, ring); h.stroke(); }
+  for (const poly of geo.lakes) { h.beginPath(); for (const ring of poly) path(h, ring); h.stroke(); }
+  // real parks, squares, green belts and boulevards from the city plan
+  const pk = document.createElement('canvas'); pk.width = pk.height = 1024; const pg = pk.getContext('2d'); pg.fillStyle = '#000'; pg.fillRect(0, 0, 1024, 1024); pg.lineCap = pg.lineJoin = 'round';
+  out.parkTrees = []; const prng = rng(seedOf(c.n) + 77);
+  if (plan) {
+    for (const p of plan.polys) if (p.k === 'park') { h.fillStyle = p.plaza ? (era >= 2 ? '#cbc3b1' : '#bfae8a') : '#3d6e31'; fillScene(h, N, p.pts); pg.fillStyle = p.plaza ? '#808080' : '#fff'; fillScene(pg, 1024, p.pts);
+      if (!p.plaza) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of p.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+        const n = Math.min(1600, Math.round((x1 - x0) * (z1 - z0) / 260)); for (let i = 0; i < n; i++) { const x = x0 + prng() * (x1 - x0), z = z0 + prng() * (z1 - z0); out.parkTrees.push([x, z, 0.8 + prng() * 0.9, 1]); } } }
+    for (const l of plan.lines) if (l.k === 'green') { h.strokeStyle = '#3d6e31'; h.lineCap = 'round'; strokeScene(h, N, l.pts, l.w); pg.strokeStyle = '#fff'; strokeScene(pg, 1024, l.pts, l.w);
+      for (let i = 0; i + 1 < l.pts.length; i++) { const [ax, az] = l.pts[i], [bx, bz] = l.pts[i + 1], L = Math.hypot(bx - ax, bz - az); for (let t = 0; t < L; t += 14) { const nx = -(bz - az) / L, nz = (bx - ax) / L, o = (prng() - 0.5) * l.w * 0.9; out.parkTrees.push([ax + (bx - ax) * t / L + nx * o, az + (bz - az) * t / L + nz * o, 0.8 + prng() * 0.7, 1]); } } }
+  }
+  const pkd = pg.getImageData(0, 0, 1024, 1024).data;
+  out.inPark = (x, z) => { const px = Math.floor((x + S) / (2 * S) * 1024), py = Math.floor((z + S) / (2 * S) * 1024); if (px < 0 || py < 0 || px >= 1024 || py >= 1024) return 0; const v = pkd[(py * 1024 + px) * 4]; return v > 200 ? 1 : v > 60 ? 2 : 0; };
+  out.parkTrees = out.parkTrees.filter(([x, z]) => out.inPark(x, z) === 1);
+  const tex = new THREE.CanvasTexture(cm); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const alpha = new THREE.CanvasTexture(cv);
+  const landMesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * S, 2 * S), new THREE.MeshStandardMaterial({ map: tex, alphaMap: alpha, alphaTest: 0.5, roughness: 1 }));
+  landMesh.rotation.x = -Math.PI / 2; landMesh.position.y = 0.0; landMesh.receiveShadow = true; root.add(landMesh);
+  const wq = new THREE.Mesh(new THREE.PlaneGeometry(2 * S, 2 * S), waterMat); wq.rotation.x = -Math.PI / 2; wq.position.y = -0.25; wq.receiveShadow = true; root.add(wq);
+  const outer = new THREE.Mesh(new THREE.RingGeometry(S * 0.999, 30000, 64, 1), geo.coastal && (() => { let w = 0; for (let i = 0; i < N; i += 16) for (const [px, py] of [[i, 0], [i, N - 1], [0, i], [N - 1, i]]) if (mask[(py * N + px) * 4] < 128) w++; return w > N / 16 * 2; })() ? waterMat : new THREE.MeshStandardMaterial({ color: grass, roughness: 1 }));
+  outer.rotation.x = -Math.PI / 2; outer.rotation.z = Math.PI / 4; outer.position.y = -0.3; root.add(outer);
+  // --- the real built-up footprint, scaled to the city of this year ---
+  const s = Rreal / geo.R, U = 1024, cu = document.createElement('canvas'); cu.width = cu.height = U; const u = cu.getContext('2d');
+  const PU = (xr, yr) => { const [x, z] = warp(xr * s, yr * s); return [(x + S) / (2 * S) * U, (z + S) / (2 * S) * U]; };
+  u.fillStyle = '#000'; u.fillRect(0, 0, U, U); u.fillStyle = '#fff';
+  if (geo.urban.length) for (const poly of geo.urban) { u.beginPath(); for (const ring of poly) { for (let i = 0; i < ring.length; i += 2) { const [px, py] = PU(ring[i], ring[i + 1]); i ? u.lineTo(px, py) : u.moveTo(px, py); } u.closePath(); } u.fill('evenodd'); }
+  else { u.beginPath(); u.arc(U / 2, U / 2, Rc / (2 * S) * U, 0, 7); u.fill(); }
+  u.beginPath(); u.arc(U / 2, U / 2, Rc * 0.32 / (2 * S) * U, 0, 7); u.fill(); // the historic core is always there
+  const um = u.getImageData(0, 0, U, U).data;
+  out.inUrban = (x, z) => { const px = Math.floor((x + S) / (2 * S) * U), py = Math.floor((z + S) / (2 * S) * U); if (px < 0 || py < 0 || px >= U || py >= U) return false; return um[(py * U + px) * 4] > 128 && Math.hypot(x, z) < Rc * 1.9; };
+  // --- derived site facts used elsewhere: main water direction, nearest river ---
+  let wx = 0, wz = 0, nw = 0, tot = 0; for (let a = 0; a < 64; a++) for (let rr = 0.3; rr <= 1.8; rr += 0.25) { const x = Math.cos(a / 64 * 6.283) * Rc * rr, z = Math.sin(a / 64 * 6.283) * Rc * rr; tot++; if (out.isWater(x, z)) { wx += x; wz += z; nw++; } }
+  site.water = nw > tot * 0.04 ? (() => { const L = Math.hypot(wx, wz) || 1; return { x: wx / L, z: wz / L }; })() : null;
+  site.river = null; let best = Rc * 0.9;
+  for (const rv of rivers) for (let i = 0; i + 1 < rv.pts.length; i++) { const [ax, az] = rv.pts[i], [bx, bz] = rv.pts[i + 1], vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz || 1, t = clamp01((-ax * vx - az * vz) / L2), d = Math.hypot(ax + t * vx, az + t * vz);
+    if (d < best) { best = d; const L = Math.sqrt(L2); site.river = { ang: Math.atan2(vz, vx), rank: rv.rank }; built.riverInfo = { ca: vx / L, sa: vz / L, w: rv.w, px: ax + t * vx, pz: az + t * vz, line: rv }; } }
+  out.rivers = rivers.filter(rv => rv.pts.some(([x, z]) => Math.hypot(x, z) < Rc * 2.5));
+  if (site.river) out.theta = site.river.ang + (seedOf(c.n) % 2 ? 0 : Math.PI / 2); // streets tend to run along / across the river
+  if (plan && plan.theta != null) out.theta = plan.theta;
+  // --- major roads (real alignments): country roads in the past, motorways from the 1950s ---
+  out.roads = geo.roads.map(rd => { const pts = []; for (let i = 2; i < rd.length; i += 2) { pts.push(warp(rd[i], rd[i + 1])); if (i + 3 < rd.length) for (let t = 1; t < 3; t++) pts.push(warp(rd[i] + (rd[i + 2] - rd[i]) * t / 3, rd[i + 1] + (rd[i + 3] - rd[i + 1]) * t / 3)); } return { exp: rd[0], rank: rd[1], pts }; }).filter(r => r.pts.some(([x, z]) => Math.abs(x) < S && Math.abs(z) < S));
+  const hwMask = document.createElement('canvas'); hwMask.width = hwMask.height = 1024; const hm = hwMask.getContext('2d'); hm.strokeStyle = '#fff'; hm.lineCap = 'round';
+  const motor = era >= 3 && y >= 1955 ? out.roads.filter(r => r.exp) : [];
+  hm.lineWidth = 30 / (2 * S) * 1024; for (const rd of motor) { hm.beginPath(); rd.pts.forEach(([x, z], i) => { const px = (x + S) / (2 * S) * 1024, py = (z + S) / (2 * S) * 1024; i ? hm.lineTo(px, py) : hm.moveTo(px, py); }); hm.stroke(); }
+  if (plan) { hm.strokeStyle = '#fff'; for (const l of plan.lines) if (l.k === 'blvd' || l.k === 'road' || l.k === 'wall') strokeScene(hm, 1024, l.pts, l.w + 8); }
+  const hmd = hm.getImageData(0, 0, 1024, 1024).data;
+  out.onMotorway = (x, z) => { const px = Math.floor((x + S) / (2 * S) * 1024), py = Math.floor((z + S) / (2 * S) * 1024); return px >= 0 && py >= 0 && px < 1024 && py < 1024 && hmd[(py * 1024 + px) * 4] > 100; };
+  const ribbons = [], col = era >= 2 ? '#6d6a63' : '#b59f77';
+  for (const rd of (era >= 3 && y >= 1955 ? motor : out.roads.filter(r => !r.exp && r.rank <= 4 && r.pts.some(([x, z]) => Math.hypot(x, z) < Rc * 2.2)))) { const w = rd.exp && era >= 3 ? 22 : era >= 2 ? 8 : 6; ribbons.push(ribbon(rd.pts, w, rd.exp && era >= 3 ? 0.9 : 0.16, era >= 3 && rd.exp ? '#44464b' : col)); }
+  const extraG = [];
+  if (plan) for (const l of plan.lines) {
+    if (l.k === 'blvd' || l.k === 'road') { ribbons.push(ribbon(l.pts, l.w, 0.22, era >= 3 ? '#4a4b4f' : era === 2 ? '#77736a' : '#b8a67f'));
+      if (l.tree || l.k === 'blvd') for (let i = 0; i + 1 < l.pts.length; i++) { const [ax, az] = l.pts[i], [bx, bz] = l.pts[i + 1], L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L, nz = (bx - ax) / L;
+        if (l.tree) for (let t = 0; t < L; t += 11) for (const sd of [-1, 1]) out.parkTrees.push([ax + (bx - ax) * t / L + nx * sd * (l.w / 2 - 2), az + (bz - az) * t / L + nz * sd * (l.w / 2 - 2), 0.75, 1]);
+        if (l.w > 30) extraG.push(ribbon([[ax, az], [bx, bz]], 3, 0.32, era >= 2 ? '#d8d3c6' : '#a89870')); } }
+    if (l.k === 'wall' && /Berlin Wall/.test(l.name || '')) { ribbons.push(ribbon(l.pts, l.w, 0.24, '#c9c6bd')); for (let i = 0; i + 1 < l.pts.length; i++) { const [ax, az] = l.pts[i], [bx, bz] = l.pts[i + 1], L = Math.hypot(bx - ax, bz - az) || 1, a = Math.atan2(bz - az, bx - ax), nx = -(bz - az) / L, nz = (bx - ax) / L;
+        for (const o of [-l.w * 0.35, l.w * 0.35]) extraG.push(box(L + 1, 3.6, 0.6, '#e4e1d8', 0, 0, 0).rotateY(-a).translate((ax + bx) / 2 + nx * o, 0, (az + bz) / 2 + nz * o));
+        for (let t = 0; t < L; t += 160) extraG.push(box(4, 11, 4, '#d6d2c6', ax + (bx - ax) * t / L, 0, az + (bz - az) * t / L)); }
+      built.notes.push('The Berlin Wall and its death strip (1961–1989)'); }
+    else if (l.k === 'wall') { // older masonry walls and ramparts: an earth glacis, a stone curtain wall and towers
+      const stone = '#b9a888', ww = Math.min(14, Math.max(6, l.w * 0.22));
+      ribbons.push(ribbon(l.pts, l.w, 0.2, '#8f9a6a'));
+      for (let i = 0; i + 1 < l.pts.length; i++) { const [ax, az] = l.pts[i], [bx, bz] = l.pts[i + 1], L = Math.hypot(bx - ax, bz - az) || 1, a = Math.atan2(bz - az, bx - ax);
+        extraG.push(box(L + ww * 0.6, 9, ww, stone, 0, 0, 0).rotateY(-a).translate((ax + bx) / 2, 0, (az + bz) / 2));
+        for (let t = 0; t < L; t += 110) extraG.push(box(ww * 1.8, 14, ww * 1.8, '#a8977a', ax + (bx - ax) * t / L, 0, az + (bz - az) * t / L)); }
+      built.notes.push(`${l.name}: the old fortifications, on their real line`); } }
+  ribbons.push(...extraG);
+  if (ribbons.length) { const rm = new THREE.Mesh(merge(ribbons), vmat({ roughness: 0.95 })); rm.receiveShadow = true; root.add(rm); }
+  out.motorways = motor;
+  if (motor.length) built.notes.push('Motorways on their real routes');
+  else if (out.roads.length) built.notes.push(era <= 1 ? 'Country roads on their real routes' : 'Main roads on their real routes');
+  if (geo.coastal || geo.lakes.length || rivers.length) built.notes.push('Coastline, rivers and lakes from real map data');
+  if (plan && plan.names.length) built.notes.push('Real plan: ' + plan.names.slice(0, 6).join(', ') + (plan.names.length > 6 ? '…' : ''));
+  if (geo.urban.length) built.notes.push(`City outline: today's real built-up area, shrunk to its ${y} size`);
+  return out;
+}
+function ribbon(pts, w, yy, colr) { // flat strip along a polyline
+  const pos = [], c0 = C(colr), cols = [];
+  for (let i = 0; i + 1 < pts.length; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1, nx = -dz / L * w / 2, nz = dx / L * w / 2;
+    pos.push(ax + nx, yy, az + nz, bx + nx, yy, bz + nz, bx - nx, yy, bz - nz, ax + nx, yy, az + nz, bx - nx, yy, bz - nz, ax - nx, yy, az - nz); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  const n = pos.length / 3, ca = new Float32Array(n * 3); for (let i = 0; i < n; i++) { ca[i * 3] = c0.r; ca[i * 3 + 1] = c0.g; ca[i * 3 + 2] = c0.b; } g.setAttribute('color', new THREE.BufferAttribute(ca, 3));
+  // make the normals face up regardless of winding
+  const nr = g.attributes.normal.array; for (let i = 0; i < nr.length; i += 3) { nr[i] = 0; nr[i + 1] = 1; nr[i + 2] = 0; }
+  return g;
+}
+
+// ===================== BUILD =====================
+function clearScene() {
+  systems = []; pick = []; emitters = [];
+  if (root) { root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); scene.remove(root); }
+  root = new THREE.Group(); scene.add(root);
+}
+function build(c, y) {
+  clearScene();
+  const r = rng(seedOf(c.n) + 1), rs = rng(seedOf(c.n)); // stable across years so the city grows in place
+  const popK = cityPop(c, y), era = eraOf(y), site = siteOf(c), M = materials();
+  const fp = c.d.filter(d => d[1] <= y).map(d => d[0]); const ds = new Set(fp);
+  const firstY = (() => { for (let yy = 1700; yy <= 2060; yy += 5) if (cityPop(c, yy) >= 1) return yy; return null; })();
+  built = { c, y, popK, era, site, ds, notes: [], firstY, landmarks: [] };
+  // ----- your city: in a campaign, the player's own research and civics shape their cities (ahead of or behind history) -----
+  const PZ = (() => { try { if (typeof mode === 'undefined' || mode !== 'campaign' || !state || Math.abs(y - state.year) > 4) return null; if (!playerCities(state.year).includes(c)) return null; return { techs: state.techs, civics: state.civics, nat: state.nat }; } catch (e) { return null; } })();
+  const T = (id, hist) => PZ ? !!PZ.techs[id] : y >= hist, CIV = id => !!(PZ && PZ.civics.includes(id));
+  built.PZ = PZ; built.T = T;
+  // the player's own city works (stay visible when scrubbing to later years)
+  const WK = (() => { try { if (typeof mode === 'undefined' || mode !== 'campaign' || !state || !state.works || !state.works[c.n]) return {}; const o = {}; for (const [k, yy] of Object.entries(state.works[c.n])) if (y >= yy) o[k] = yy; return o; } catch (e) { return {}; } })();
+  built.WK = WK;
+  if (WK.harbor) ds.add('PORT'); if (WK.univ) ds.add('CAMPUS'); if (WK.terminus) ds.add('RAIL'); if (WK.airport) ds.add('AERO'); if (WK.stadium) ds.add('ENT');
+  for (const [k, yy] of Object.entries(WK)) { const w = (typeof WORKS !== 'undefined' ? WORKS : []).find(x => x.id === k); if (w) built.notes.push(`Your ${w.n} (built ${yy}): ${w.look.toLowerCase()}`); }
+  if (PZ) { const ahead = [], behind = [], chk = (id, hy, yes, no) => { const has = !!PZ.techs[id]; if (has && y < hy) ahead.push(yes); else if (!has && y >= hy) behind.push(no); };
+    chk('electricity', 1882, 'electric light', 'no electric light yet'); chk('railway', 1830, 'railways', 'no railway yet'); chk('automobile', 1900, 'motor cars', 'no motor cars yet');
+    chk('flight', 1915, 'an airfield', 'no airfield yet'); chk('solar', 2012, 'solar roofs', 'no solar power yet');
+    if (ahead.length || behind.length || CIV('planned') || CIV('green_deal')) built.notes.push(`Your city — built by your own research${ahead.length ? ': ahead of history with ' + ahead.join(', ') : ''}${behind.length ? (ahead.length ? '; ' : ': ') + behind.join(', ') : ''}${CIV('planned') ? '; planned-economy housing estates' : ''}${CIV('green_deal') ? '; Green Deal wind farms' : ''}`); }
+  const solarOn = (T('solar', 2012) && y >= 1960) || !!WK.solar;
+  U.uLight.value = T('electricity', 1882) ? 1.15 : y >= 1810 ? 0.8 : 0.55; U.uShop.value = era === 0 ? 0.45 : era === 1 ? 0.8 : 1;
+  // ----- real geography (Natural Earth 10m around this city), scaled to the simulated city -----
+  let Rc = popK > 0 ? 70 + 60 * Math.pow(popK, 0.28) : 60;
+  built.Rc = Rc;
+  const grass = site.desert ? '#c9b48a' : site.lat > 58 ? '#5a7350' : site.lat < 24 ? '#5d8a4a' : site.reg === 'med' || site.reg === 'islam' ? '#9a9a63' : '#6f8f4f';
+  const waterMat = new THREE.MeshStandardMaterial({ color: site.lat < 30 ? '#2c6f86' : '#2a5674', roughness: 0.08, metalness: 0.1, envMapIntensity: 1.2, normalMap: waterNormals(), normalScale: new THREE.Vector2(0.16, 0.16) });
+  systems.push({ update: (dt, t) => { waterMat.normalMap.offset.set(t * 0.002, t * 0.0015); } });
+  const nRoot = root.children.length;
+  let G0 = geoSetup(c, y, Rc, popK, site, era, grass, waterMat, WK);
+  { // harbour and island cities lose much of their disc to water: give them more room so the land part is as big as it should be
+    let land = 0, tot = 0; for (let a = 0; a < 48; a++) for (let rr = 0.15; rr < 1; rr += 0.12) { tot++; if (!G0.isWater(Math.cos(a / 48 * 6.283) * Rc * rr, Math.sin(a / 48 * 6.283) * Rc * rr)) land++; }
+    const lf = land / tot; if (lf < 0.8 && popK > 30) { while (root.children.length > nRoot) root.remove(root.children[root.children.length - 1]); built.notes.length = 0; Rc = Rc / Math.sqrt(Math.max(0.42, lf)); built.Rc = Rc; G0 = geoSetup(c, y, Rc, popK, site, era, grass, waterMat, WK); } }
+  built.G0 = G0;
+  const isWater = G0.isWater; built.isWater = isWater; built.geo = G0;
+  const thetaGrid = G0.theta != null ? G0.theta : (rs() - 0.5) * 0.6 + (site.water ? Math.atan2(site.water.z, site.water.x) : 0);
+  // mountains on the horizon
+  if (site.mtn) { const g = [], rm = rng(seedOf(c.n) + 3), base = Math.atan2(site.mtn.z, site.mtn.x), hgt = Math.min(1, site.mtn.e / 3500);
+    for (let k = 0; k < 26; k++) { const a = base + (rm() - 0.5) * 2.4, d = 2600 + rm() * 2600, hh = (380 + rm() * 700) * (0.5 + hgt), rr = hh * (1.3 + rm()), x = Math.cos(a) * d, z = Math.sin(a) * d;
+      g.push(cone(rr, hh, '#6f6a63', x, -2, z, 7)); if (hh > 500) g.push(cone(rr * 0.36, hh * 0.36, '#eef2f6', x, hh * 0.64 - 2, z, 7)); }
+    const mm = new THREE.Mesh(merge(g), vmat({ flatShading: true })); root.add(mm); built.notes.push(`Mountains on the horizon (about ${Math.round(site.mtn.e / 100) * 100} m nearby)`); }
+  if (popK < 1) { built.notes.push(firstY ? `Not founded yet — the city appears in the data from about ${firstY}.` : 'No settlement here.'); scatterNature(r, 0, site, isWater); return; }
+
+  // ----- street grid -----
+  const B = [34, 42, 52, 64, 64][era], road = [6, 8, 11, 15, 15][era], ct = Math.cos(thetaGrid), st = Math.sin(thetaGrid);
+  const toW = (u, v) => [u * ct - v * st, u * st + v * ct];
+  built.toW = toW; built.B = B; built.theta = thetaGrid;
+  const inside = (x, z) => G0.inUrban(x, z) && !isWater(x, z);
+  const reserved = [];
+  const reserve = (x, z, rad) => reserved.push([x, z, rad]);
+  const isRes = (x, z, pad = 0) => reserved.some(([a, b, rr]) => Math.hypot(x - a, z - b) < rr + pad);
+  // district slots
+  const landSpot = (rmin, rmax, avoidWater = true, nearWater = false, tries = 80) => {
+    for (let k = 0; k < tries; k++) { const a = r() * Math.PI * 2, d = Rc * lerp(rmin, rmax, r()), x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (isWater(x, z)) continue; if (nearWater && !isWater(x + (site.water ? site.water.x : -st) * 70, z + (site.water ? site.water.z : ct) * 70) && !isWater(x - (site.water ? 0 : -st) * 70, z - (site.water ? 0 : ct) * 70)) continue;
+      if (isRes(x, z, 30)) continue; return [x, z]; }
+    return null;
+  };
+  // ----- landmarks for districts -----
+  const L = landmarkKit(era, site, c, y, r), lmScale = Math.max(0.85, Math.min(1.4, 0.85 + 0.14 * Math.log10(popK / 50 + 1)));
+  const DIST = [
+    ['GOV', 0.05, 0.22, 60], ['FAITH', 0.08, 0.3, 45], ['CULTURE', 0.1, 0.35, 45], ['CAMPUS', 0.25, 0.55, 75], ['FINANCE', 0, 0, 0],
+    ['PORT', 0.3, 0.9, 0], ['INDUSTRY', 0.55, 0.95, 85], ['MOTOR', 0.6, 1.0, 110], ['RAIL', 0.3, 0.6, 70], ['ENERGY', 0.85, 1.2, 100],
+    ['AERO', 1.45, 1.7, 0], ['MIL', 0.7, 1.0, 70], ['ENT', 0.45, 0.8, 80], ['MEDIA', 0.35, 0.7, 30], ['PHARMA', 0.55, 0.9, 60], ['TECH', 0.65, 1.0, 90], ['MINING', 1.1, 1.4, 70]];
+  for (const [k, a, b, rad] of DIST) {
+    if (!ds.has(k) || k === 'FINANCE') continue;
+    if (k === 'PORT') { if (site.water || site.river || built.geo.rivers.length) L.port(root, Rc, built, systems, reserve, isWater, r); continue; }
+    if (k === 'AERO') { if (T('flight', 1915) || WK.airport) L.airport(root, Rc, built, systems, reserve, isWater, r); continue; }
+    const spot = landSpot(a, b) || landSpot(a, b * 1.6);
+    if (!spot) continue; reserve(spot[0], spot[1], rad * lmScale);
+    const g = L[k] ? L[k](spot[0], spot[1]) : null; if (g) { if (!['ENERGY', 'MINING', 'MOTOR', 'INDUSTRY'].includes(k)) g.scale.setScalar(lmScale); root.add(g); built.landmarks.push({ k, x: spot[0], z: spot[1], obj: g }); }
+  }
+  // generic landmarks every city has: a church / mosque near the centre, a market square
+  if (!ds.has('FAITH') && popK > 5) { const s = landSpot(0.05, 0.25); if (s) { reserve(s[0], s[1], 35); const g = L.FAITH(s[0], s[1], 0.7); root.add(g); built.landmarks.push({ k: 'FAITH_LOCAL', x: s[0], z: s[1], obj: g }); } }
+  if (!ds.has('GOV') && popK > 40) { const s = landSpot(0.02, 0.2); if (s) { reserve(s[0], s[1], 45); const g = L.hall(s[0], s[1]); root.add(g); built.landmarks.push({ k: 'HALL', x: s[0], z: s[1], obj: g }); } }
+  for (const [qx, qz, qr] of reserved) if (Math.hypot(qx, qz) < Rc * 0.6 && qr < 90) { const sq = new THREE.Mesh(new THREE.BoxGeometry(qr * 1.9, 0.5, qr * 1.9), new THREE.MeshStandardMaterial({ color: era >= 2 ? '#bdb7ab' : '#b3a487', roughness: 1 })); sq.position.set(qx, 0.2, qz); sq.rotation.y = -thetaGrid; sq.receiveShadow = true; root.add(sq); }
+  // parish churches / mosques punctuate the skyline, most of all before the age of towers
+  const nLocal = Math.min(era <= 2 ? 16 : 8, Math.floor(popK / (era <= 2 ? 90 : 350)));
+  for (let k = 0; k < nLocal; k++) { const s = landSpot(0.12, 0.85); if (!s) break; reserve(s[0], s[1], 20); root.add(L.FAITH(s[0], s[1], 0.42 + r() * 0.2)); }
+  if (nLocal > 2) built.notes.push(site.reg === 'islam' ? 'Neighbourhood mosques and minarets' : site.reg === 'ortho' ? 'Onion-domed parish churches' : 'Parish church spires');
+  built.haze = (era === 1 || era === 2) && (ds.has('INDUSTRY') || ds.has('ENERGY')) && site.reg !== 'med';
+  if ((era === 0 || y < 1815) && popK > 30 && !site.water && site.reg !== 'na' && site.reg !== 'latam') { L.walls(root, Rc * 0.9, inside, isWater); built.notes.push('City walls and gates (pre-industrial fortifications)'); }
+  // wonders in this city
+  for (const w of WONDERS) { const own = wonderOwner(w, y); if (!own) continue; const [wx, wy] = wonderXY(w); const dkm = Math.hypot(wx - c.x, wy - c.y); if (dkm > R * 1.9) continue;
+    let s = null, ry = 0, island = false;
+    { const [dx, dz] = G0.ll ? G0.ll(w.lat, w.lon) : [Rc * 0.3, 0]; // real offset from the centre
+      if (Math.hypot(dx, dz) < Rc * 2.2) { s = [dx, dz]; if (isWater(dx, dz)) { if (w.id === 'liberty') island = true; else if (!['brooklyn', 'golden_gate', 'chunnel'].includes(w.id)) { let ok = null; for (let rr = 10; rr < 300 && !ok; rr += 10) for (let a2 = 0; a2 < 12 && !ok; a2++) { const qx = dx + Math.cos(a2 * 0.52) * rr, qz = dz + Math.sin(a2 * 0.52) * rr; if (!isWater(qx, qz)) ok = [qx, qz]; } s = ok || s; } } } }
+    if ((w.id === 'brooklyn' || w.id === 'golden_gate') && s) { const ri = built.riverInfo; ry = ri ? Math.atan2(-ri.ca, -ri.sa) : site.water ? Math.atan2(-site.water.z, site.water.x) : 0; }
+    if (!s) s = landSpot(0.1, 0.55) || [Rc * 0.3, 0];
+    reserve(s[0], s[1], ['eiffel', 'empire_state', 'stpauls', 'schonbrunn', 'peterhof', 'crystal_palace', 'un_hq', 'cern', 'lhc', 'hoover', 'apollo', 'british_museum', 'brandenburg', 'capitol'].includes(w.id) ? 60 : 24); const g = L.wonder(w, s[0], s[1]); g.rotation.y = ry;
+    if (island) g.add(new THREE.Mesh(new THREE.CylinderGeometry(34, 38, 3, 24), new THREE.MeshStandardMaterial({ color: '#7a8a5a' })));
+    root.add(g); built.landmarks.push({ k: 'WONDER', w, x: s[0], z: s[1], obj: g }); }
+  // rail line
+  const hasRail = WK.terminus || WK.metro ? true : PZ ? T('railway') && popK > 40 : y >= 1830 && (ds.has('RAIL') || ds.has('INDUSTRY') && y >= 1840 || popK > 150 && y >= 1855);
+  if (hasRail) L.railway(root, Rc, built, systems, isWater, reserve);
+
+  // ----- blocks & buildings -----
+  const isNA = site.reg === 'na', growth = cityPop(c, y) / Math.max(0.1, cityPop(c, y - 10));
+  const finance = ds.has('FINANCE');
+  // how tall can it get? (real-world pattern: North American downtowns early; Europe kept historic cores low, towers in business districts)
+  const towerCap = (() => {
+    if (era <= 1) return 4;
+    if (era === 2) return isNA && popK > 600 && y > 1890 ? Math.min(102, 16 + (y - 1890) * 2.2 * Math.min(1, popK / 5000)) : 9;
+    const base = isNA ? 32 + 30 * Math.log10(popK / 500 + 1) : finance && y >= 1965 ? 22 + 24 * Math.log10(popK / 800 + 1) : (y >= 1990 && popK > 3000 ? 24 : 14);
+    return Math.min(era === 4 ? 150 : 115, base * (era === 4 ? 1.3 : 1));
+  })();
+  let towerN = era >= 2 ? Math.round(Math.pow(Math.max(0, popK - 200) / 1000, 0.75) * (isNA ? (finance ? 14 : 6) : finance ? 8 : 3) * (era === 2 ? (isNA ? 0.6 : 0) : 1)) : 0;
+  if (WK.skyline || WK.arcology) towerN = Math.max(Math.round(towerN * 2.2), era >= 2 ? 10 : 0);
+  arcoOn = !!WK.arcology;
+  const lists = { neon: [], old: [], adobe: [], brick: [], stone: [], glass: [], roof: [], mansard: [], plate: [], street: [], park: [], tank: [], deco: [] };
+  const ottoman = site.reg === 'islam' && site.lat >= 36.5;
+  const walls = ottoman && era <= 2 ? ['#b98a5e', '#a8794f', '#d9b98c', '#8e5a3a', '#e2cfa8', '#c9a27e'] : PAL.wall[site.reg][era], roofs = ottoman ? PAL.roof.med : PAL.roof[site.reg], flatRoofs = (site.reg === 'islam' && site.lat < 36.5) || (site.reg === 'latam' && era <= 2);
+  const mansardCity = ['FRA', 'BEL'].includes(c.c) && era >= 1;
+  const rail = built.rail;
+  const onRail = (x, z) => rail && Math.abs((x - rail.px) * -rail.sa + (z - rail.pz) * rail.ca) < B * 0.55;
+  const N = Math.ceil(Rc * 1.25 / B), blocks = [];
+  for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
+    const [x, z] = toW(i * B, j * B); if (!inside(x, z)) continue; if (isRes(x, z, B * 0.4) || onRail(x, z) || (G0.onMotorway && G0.onMotorway(x, z))) continue;
+    const corner = [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, b]) => !isWater(...toW(i * B + a * B * 0.45, j * B + b * B * 0.45)));
+    if (!corner) continue;
+    const d = Math.hypot(x, z) / Rc; blocks.push({ i, j, x, z, d, core: Math.exp(-d * d / 0.16) });
+  }
+  blocks.sort((a, b) => a.d - b.d); built.blocks = blocks;
+  // where do the towers go? NA: downtown core. Elsewhere: an off-centre business district (La Défense / Canary Wharf pattern)
+  let towerBlocks;
+  if (isNA || site.reg === 'latam') towerBlocks = blocks.filter(b => b.d < 0.55).slice(0, towerN);
+  else { const a0 = rs() * Math.PI * 2, cx = Math.cos(a0) * Rc * 0.55, cz = Math.sin(a0) * Rc * 0.55; towerBlocks = blocks.filter(b => b.d > 0.3).sort((p, q) => Math.hypot(p.x - cx, p.z - cz) - Math.hypot(q.x - cx, q.z - cz)).slice(0, towerN); }
+  const towerRank = new Map(towerBlocks.map((b, k) => [b.i + ',' + b.j, k]));
+  const parkBig = popK > 1500 && era >= 2 ? blocks.filter(b => b.d > 0.25 && b.d < 0.55).slice(0, Math.round(blocks.length * 0.03)) : [];
+  const parkSet = new Set(parkBig.map(b => b.i + ',' + b.j));
+  if (WK.park) { const cen = blocks.find(b => b.d > 0.25 && b.d < 0.5 && !towerRank.has(b.i + ',' + b.j)) || blocks[Math.floor(blocks.length / 3)];
+    if (cen) for (const b of blocks) if (Math.hypot(b.x - cen.x, b.z - cen.z) < B * 1.75) parkSet.add(b.i + ',' + b.j); }
+  if (WK.cathedral) { const cb = blocks.find(b => b.d > 0.1 && b.d < 0.3 && !towerRank.has(b.i + ',' + b.j)); if (cb) { blocks.splice(blocks.indexOf(cb), 1); reserve(cb.x, cb.z, B * 0.9); const g = L.FAITH(cb.x, cb.z, 1.25); root.add(g); built.landmarks.push({ k: 'FAITH', x: cb.x, z: cb.z, obj: g }); } }
+  let cranes = 0; const craneSpots = [], chimneys = [];
+  const bw = B - road, streetCol = era >= 3 ? '#45474b' : era === 2 ? '#66635d' : '#86785f', walkCol = era >= 3 ? '#b9b5ad' : era === 2 ? '#a9a398' : '#9e9078';
+  const deco = lists.deco;
+  for (const b of blocks) {
+    const r = rng(seedOf(c.n) ^ Math.imul(b.i + 999, 73856093) ^ Math.imul(b.j + 999, 19349663)); r(); r();
+    const key = b.i + ',' + b.j;
+    // historic cores are irregular: nudge and twist blocks a little
+    const organic = era <= 1 || (!isNA && b.d < 0.42), rj = organic ? (r() - 0.5) * 0.22 : 0, rot = thetaGrid + rj;
+    const px = b.x + (organic ? (r() - 0.5) * road * 0.8 : 0), pz = b.z + (organic ? (r() - 0.5) * road * 0.8 : 0);
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+    lists.street.push([b.x, 0.06, b.z, B + 0.6, 0.12, B + 0.6, thetaGrid, streetCol]);
+    const pkv = G0.inPark ? G0.inPark(b.x, b.z) : 0; if (pkv === 2) continue; // a real square stays open
+    const isPark = pkv === 1 || parkSet.has(key) || (!G0.plan && r() < (era >= 2 ? 0.05 : 0.025) && b.d > 0.15) || (G0.plan && r() < 0.015 && b.d > 0.2);
+    lists.plate.push([px, 0.12, pz, bw + 3, 0.4, bw + 3, rot, isPark ? '#5f8a4c' : b.d > 0.72 && era >= 2 ? '#7d9a5a' : walkCol]);
+    if (isPark) { const nt = Math.round(bw * bw / 220); for (let k = 0; k < nt; k++) lists.park.push([px + (r() - 0.5) * bw * 0.9, pz + (r() - 0.5) * bw * 0.9, 0.7 + r() * 0.8]); continue; }
+    // street trees on boulevards
+    if (era >= 2 && b.d < 0.8 && (b.i % 3 === 0)) for (let k = -1; k <= 1; k++) { const lu = -bw / 2 - road / 2, lv = k * bw / 3; lists.park.push([px + lu * cr - lv * sr, pz + lu * sr + lv * cr, 0.55]); }
+    const suburb = b.d > 0.72 && era >= 2, lowRise = b.d > 0.5 || era === 0;
+    if (towerRank.has(key)) { buildTower(lists, px, pz, bw, rot, towerRank.get(key), towerBlocks.length, towerCap, era, isNA, r, y); continue; }
+    const historicCore = !isNA && era >= 2 && b.d < 0.45;
+    if (suburb && ((site.reg === 'ortho' && y >= 1958 && !PZ) || (CIV('planned') && era >= 3))) { // Soviet-era microdistrict: prefab panel slabs among trees
+      const fl = y < 1970 ? 5 : 9 + Math.floor(r() * 8), slabCol = pickP(['#d8d4c8', '#c9c4b8', '#e0dcd2', '#bcc4c8'], r);
+      for (const o of [-0.25, 0.25]) { const lu = 0, lv = o * bw; lists.stone.push([px + lu * cr - lv * sr, 0, pz + lu * sr + lv * cr, bw * 0.85, fl * 2.9, bw * 0.16, rot, slabCol]); lists.plate.push([px + lu * cr - lv * sr, fl * 2.9, pz + lu * sr + lv * cr, bw * 0.86, 0.6, bw * 0.17, rot, '#7a7a76']); }
+      for (let k = 0; k < 4; k++) lists.park.push([px + (r() - 0.5) * bw * 0.8, pz + (r() - 0.5) * bw * 0.2, 0.7]);
+      continue;
+    }
+    const terraces = suburb && era === 2 && (site.reg === 'north' || c.c === 'GBR');
+    const n = terraces ? 3 : suburb ? 2 : era <= 1 && !flatRoofs ? 3 : 2, cell = bw / n;
+    for (let a = 0; a < n; a++) for (let bb = 0; bb < n; bb++) {
+      if (suburb && !terraces && r() < 0.15) continue;
+      const lu = (a - (n - 1) / 2) * cell, lv = (bb - (n - 1) / 2) * cell, x = px + lu * cr - lv * sr, z = pz + lu * sr + lv * cr;
+      let floors, kind;
+      if (terraces) { floors = 2; kind = 'row'; }
+      else if (suburb) { floors = 1 + (r() < 0.4 ? 1 : 0); kind = 'house'; }
+      else if (era === 0) { floors = 2 + Math.round(r() * 2 * b.core + r()); kind = 'house'; }
+      else if (era === 1) { floors = 2 + Math.round((2 + r() * 2) * b.core + r() * 1.5); kind = b.d < 0.6 ? 'row' : 'house'; }
+      else if (historicCore) { floors = 4 + Math.round(r() * 3 * b.core + 1); kind = 'mid'; }
+      else if (era === 2) { floors = 3 + Math.round((5 + r() * 4) * b.core + r() * 2); kind = lowRise ? 'row' : 'mid'; }
+      else { floors = 3 + Math.round((8 + r() * 10) * b.core * b.core + r() * 3); kind = lowRise ? (b.d > 0.65 ? 'house' : 'mid') : (r() < 0.45 ? 'glass' : 'mid'); }
+      if (popK < 60) floors = Math.min(floors, 3);
+      // terraces fill the plot; detached houses leave gardens
+      const fill = terraces ? 0.94 : suburb ? 0.5 : kind === 'house' && era >= 2 ? 0.7 : 0.94;
+      const fh = kind === 'glass' ? 3.9 : 3.4, h = floors * fh * (0.92 + r() * 0.16), w = cell * fill * (0.9 + r() * 0.1), dd = cell * fill * (0.9 + r() * 0.1);
+      const col = pickP(walls, r);
+      if (kind === 'house') {
+        if (flatRoofs && !suburb) { // courtyard house: four wings around a patio
+          const t = Math.min(w, dd) * 0.3, cr2 = Math.cos(rot), sr2 = Math.sin(rot), off = (u, v) => [x + u * cr2 - v * sr2, z + u * sr2 + v * cr2];
+          for (const [u, v, ww, wd] of [[0, -(dd - t) / 2, w, t], [0, (dd - t) / 2, w, t], [-(w - t) / 2, 0, t, dd - 2 * t], [(w - t) / 2, 0, t, dd - 2 * t]]) { const [qx, qz] = off(u, v); lists.adobe.push([qx, 0, qz, ww, h, wd, rot, col]); lists.plate.push([qx, h, qz, ww + 0.4, 0.7, wd + 0.4, rot, col]); }
+          if (r() < 0.5) lists.park.push([x, z, 0.45]);
+        } else {
+        lists[era <= 1 ? 'old' : 'brick'].push([x, 0, z, w, h, dd, rot, col]);
+        if (flatRoofs) lists.plate.push([x, h, z, w, 0.8, dd, rot, col]);
+        else { lists.roof.push([x, h, z, w * 1.06, Math.max(2.5, Math.min(w, dd) * 0.42), dd * 1.06, rot + (r() < 0.5 ? 0 : Math.PI / 2), pickP(roofs, r)]); if (era <= 2 && y >= 1780 && (site.reg === 'north' || site.reg === 'na' || site.reg === 'ortho') && r() < 0.5) chimneys.push([x + w * 0.25 * cr, h + Math.min(w, dd) * 0.42, z + w * 0.25 * sr]); }
+        }
+        if (suburb && era >= 3) for (let k = 0; k < 2; k++) lists.park.push([x + (r() - 0.5) * cell * 0.9, z + (r() - 0.5) * cell * 0.9, 0.5 + r() * 0.4]);
+      } else if (kind === 'row') {
+        lists.brick.push([x, 0, z, w, h, dd, rot, era === 1 && site.reg !== 'med' && !flatRoofs ? pickP(PAL.wall[site.reg][1], r) : col]);
+        if (site.reg === 'na' && era >= 2) { lists.plate.push([x, h, z, w * 1.04, 0.9, dd * 1.04, rot, '#6a5a4e']); if (solarOn && r() < 0.5) lists.plate.push([x, h + 0.9, z, w * 0.7, 0.35, dd * 0.6, rot, '#1d3352']); }
+        else if (!flatRoofs) { lists.roof.push([x, h, z, w * 1.03, Math.max(2, dd * 0.3), dd * 1.03, rot, pickP(roofs, r)]); if ((site.reg === 'north' || site.reg === 'na' || site.reg === 'ortho') && y >= 1780 && r() < 0.6) chimneys.push([x, h + 2, z]); }
+        else lists.plate.push([x, h, z, w, 0.8, dd, rot, col]);
+      } else if (kind === 'mid') {
+        const mc = historicCore ? pickP(PAL.wall[site.reg][2], r) : col; lists.stone.push([x, 0, z, w, h, dd, rot, mc]);
+        signs(lists.neon, x, z, w, dd, h, rot, b.d, r);
+        if (mansardCity && (historicCore || era <= 2)) lists.mansard.push([x, h, z, w * 1.02, 4.5, dd * 1.02, rot, '#4d545c']);
+        else if (historicCore && !flatRoofs) lists.roof.push([x, h, z, w * 1.02, Math.max(3, dd * 0.28), dd * 1.02, rot, pickP(roofs, r)]);
+        else { lists.plate.push([x, h, z, w * 1.04, 0.9, dd * 1.04, rot, '#8a847a']); if (solarOn && r() < 0.55) lists.plate.push([x, h + 0.9, z, w * 0.72, 0.35, dd * 0.62, rot, '#1d3352']); }
+        if (isNA && era === 2 && floors > 6 && r() < 0.5) lists.tank.push([x, h, z]);
+      } else lists.glass.push([x, 0, z, w, h, dd, rot, pickP(['#8fa6b8', '#a9b6bd', '#7d8f8a', '#b9c3c8', '#b5a690'], r)]);
+      if (growth > 1.1 && y >= 1880 && cranes < 8 && b.d < 0.7 && r() < 0.05) { cranes++; craneSpots.push([x, z, h]); }
+    }
+  }
+  // domestic coal smoke in pre-1940 northern cities
+  if (era <= 2 && chimneys.length) { const k = Math.min(60, chimneys.length); for (let i = 0; i < k; i++) { const ch = chimneys[Math.floor(r() * chimneys.length)]; emitters.push({ x: ch[0], z: ch[2], h: ch[1] + 1, small: 1 }); } if (site.reg !== 'med') built.notes.push('Coal smoke from household chimneys'); }
+  if (G0.parkTrees) for (const t of G0.parkTrees) if (!isWater(t[0], t[1]) && Math.hypot(t[0], t[1]) < Rc * 2.4) lists.park.push([t[0], t[1], t[2]]);
+  const inst = (geo, mat, arr, fn, shadow = true) => { if (!arr.length) return null; const m = new THREE.InstancedMesh(geo, mat, arr.length); arr.forEach((a, k) => { fn(a, k, m); }); m.castShadow = shadow; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; root.add(m); return m; };
+  const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const place = ([x, y0, z, w, h, d, rot, col], i, m) => { M4.compose(P3.set(x, y0, z), Q.setFromEuler(E.set(0, -rot, 0)), S3.set(w, h, d)); m.setMatrixAt(i, M4); m.setColorAt(i, CC.set(col)); };
+  for (const k of ['old', 'adobe', 'brick', 'stone', 'glass']) inst(unitBox, M[k], lists[k], place);
+  if (lists.neon.length) { const nm = new THREE.MeshBasicMaterial({ color: '#ffffff' }), mm = inst(unitBox, nm, lists.neon, place, false);
+    systems.push({ update: () => { nm.color.setScalar(0.45 + U.uNight.value * 1.9); } });
+    built.notes.push(y >= 2030 ? 'Holographic signs and light banners (projected)' : y >= 1950 ? 'Neon signs on the shopping streets' : 'Electric signs on the theatres and shops'); }
+  const roofG = prism(1, 1, 1, '#ffffff'); roofG.deleteAttribute('color');
+  inst(roofG, M.roof, lists.roof, place);
+  const mansG = new THREE.CylinderGeometry(0.62, 0.71, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0); // hipped mansard
+  inst(mansG, M.roof, lists.mansard, place);
+  inst(unitBox, M.plate, lists.plate, place, false);
+  inst(unitBox, M.plate, lists.street, place, false);
+  const tankG = merge([cyl(1.6, 1.6, 3.2, '#7a5a44', 0, 1.6), cone(1.9, 1.4, '#5a4434', 0, 4.8), cyl(0.15, 0.15, 1.6, '#3a3a3a', 1.2, 0), cyl(0.15, 0.15, 1.6, '#3a3a3a', -1.2, 0)]);
+  inst(tankG, M.v, lists.tank, ([x, y0, z], i, m) => { M4.compose(P3.set(x, y0, z), Q.identity(), S3.set(1, 1, 1)); m.setMatrixAt(i, M4); });
+  if (deco.length) { const dm = new THREE.Mesh(merge(deco), M.vShiny); dm.castShadow = true; root.add(dm); }
+  if (towerBlocks.length) built.notes.push(era === 2 ? 'Early skyscrapers (setback towers)' : isNA ? 'Downtown skyline' : 'High-rise business district outside the historic centre');
+  if (mansardCity) built.notes.push('Mansard roofs (Haussmann-style blocks)');
+  if (((site.reg === 'ortho' && y >= 1958 && !PZ) || (CIV('planned') && era >= 3)) && era >= 3) built.notes.push('Prefabricated housing estates (microdistricts)');
+  if (era === 2 && (site.reg === 'north' || c.c === 'GBR')) built.notes.push('Terraced streets in the inner suburbs');
+  const lines = roadLines(blocks, B, toW, inside); built.lines = lines; bridges(lines, era, isWater);
+  if (c.c === 'NLD' || c.n === 'Venice') { // canal city: some streets are water
+    const wm = new THREE.MeshStandardMaterial({ color: '#2f5a6e', roughness: 0.1, metalness: 0.1, envMapIntensity: 1.2 }), parts = [];
+    for (const l of lines) { if (Math.round(l.u / B) % 2 || Math.abs(l.u) > Rc * 0.75) continue; const [mx, mz] = l.pt((l.v0 + l.v1) / 2); parts.push(at(new THREE.BoxGeometry(road * 0.75, 0.3, l.len), mx, 0.2, mz, 0, l.ang - thetaGrid)); }
+    if (parts.length) { const cm = new THREE.Mesh(mergeGeometries(parts.map(g => { g.deleteAttribute('uv'); return g; })), wm); root.add(cm); built.notes.push('Canals'); }
+  }
+  // trees
+  plantTrees(lists.park, era);
+  // nature outside the city
+  scatterNature(r, Rc, site, isWater, era);
+  // cranes
+  craneSpots.forEach(([x, z, h]) => L.crane(root, systems, x, z, h + 20 + r() * 30, r));
+  if (craneSpots.length) built.notes.push(`${craneSpots.length} construction crane${craneSpots.length > 1 ? 's' : ''}: the city grew ${Math.round((growth - 1) * 100)}% in ten years`);
+  // ----- life -----
+  traffic(lines, era, popK, site, r);
+  streetLamps(lines, era, Rc, r);
+  if (site.water || site.river) boats(era, Rc, site, isWater, r, ds.has('PORT'));
+  smoke();
+  clouds(r, Rc);
+  if (era <= 1 && (site.reg === 'north' || site.reg === 'med') && site.lat > 43) L.windmills(root, systems, Rc, isWater, r, 'mill');
+  if (WK.solar || (PZ ? (era >= 3 && (CIV('green_deal') || T('solar'))) : (era === 4 || (era === 3 && y >= 2005 && (site.reg === 'north' || site.reg === 'na'))))) L.windmills(root, systems, Rc, isWater, r, 'turbine');
+  if (era === 4) drones(Rc, r);
+}
+
+
+// ---------- skyscrapers ----------
+let arcoOn = false;
+// shop fascias and blade signs: theatre bulbs (1910s+), neon (1950s+), LED (1990s+), holograms (2030s+)
+function signs(L, x, z, w, d, h, rot, dist, r) {
+  const y = built.y; if (y < 1910 || dist > (y >= 1950 ? 0.6 : 0.3) || r() > (y >= 1950 ? 0.3 : 0.12)) return;
+  const pal = y >= 2030 ? ['#5ff6ff', '#ff5fe0', '#9d7bff', '#5fffb0'] : y >= 1990 ? ['#ffffff', '#ff3b6b', '#3bd4ff', '#ffd23b'] : y >= 1950 ? ['#ff3b6b', '#ffd23b', '#3bd4ff', '#ff7a2b', '#b45cff', '#5dff7a'] : ['#ffe9a8', '#fff3cf'];
+  const cr = Math.cos(rot), sr = Math.sin(rot), off = (u, v) => [x + u * cr - v * sr, z + u * sr + v * cr], col = pal[Math.floor(r() * pal.length)];
+  const [fx, fz] = off(0, d / 2 + 0.2); L.push([fx, 3.4, fz, w * 0.7, 1.9, 0.25, rot, col]);
+  if (r() < 0.6 && h > 10) { const [bx, bz] = off(w * 0.38, d / 2 + 1.3); L.push([bx, 5, bz, 0.4, Math.min(h - 6, 5 + r() * 7), 3, rot, pal[Math.floor(r() * pal.length)]]); }
+  if (y >= 2030 && h > 14 && r() < 0.4) { const [hx, hz] = off(0, d / 2 + 0.4); L.push([hx, h * 0.35, hz, w * 0.7, h * 0.4, 0.15, rot, col]); }
+}
+function buildTower(L, x, z, bw, rot, rank, total, cap, era, isNA, r, y) {
+  const g = 1 - 0.7 * (rank / Math.max(1, total)), fl = Math.max(10, cap * g * (0.5 + 0.5 * r())), H = fl * 3.9, cr = Math.cos(rot), sr = Math.sin(rot), D = L.deco;
+  if (era === 2 || y < 1958) { // setback masonry towers of the 1910s-50s
+    const col = pickP(['#d8cbb0', '#cdbf9f', '#c4b494', '#e0d6c2', '#b88a6a'], r), w = bw * (0.72 + r() * 0.2), d = bw * (0.72 + r() * 0.2); let y0 = 0;
+    for (const [sc, f] of [[1, 0.48], [0.8, 0.27], [0.6, 0.15], [0.42, 0.1]]) { L.stone.push([x, y0, z, w * sc, H * f, d * sc, rot, col]); y0 += H * f; }
+    const cr2 = r(); if (cr2 < 0.1) D.push(cone(w * 0.15, H * 0.14, '#d8dcdc', x, y0, z, 8)); else if (cr2 < 0.26) D.push(at(paint(new THREE.ConeGeometry(w * 0.3, H * 0.07, 4), '#6f8f8a'), x, y0 + H * 0.035, z, 0, Math.PI / 4 - rot)); else L.stone.push([x, y0, z, w * 0.22, 4, d * 0.22, rot, '#8a8f96']);
+    if (isNA) L.tank.push([x + w * 0.3 * cr, H * 0.48, z + w * 0.3 * sr]);
+    return;
+  }
+  const cols = era === 4 ? ['#d6e6e4', '#e4ece9', '#cfe0dc', '#bcd3d6'] : ['#8fa6b8', '#6f8798', '#a9b6bd', '#5d7486', '#b9c3c8', '#7d8f8a', '#9a8a70', '#4f6272'];
+  const col = pickP(cols, r), shape = r(), w = bw * (0.62 + r() * 0.28), d = bw * (0.62 + r() * 0.28);
+  if (era === 3 && y < 1985 && r() < 0.35) { L.stone.push([x, 0, z, w, H * 0.8, d * 0.6, rot, pickP(['#b9b6ae', '#a8a59c', '#c9c4b8'], r)]); return; } // concrete slab of the 1960s-70s
+  if (shape < 0.42) L.glass.push([x, 0, z, w, H, d, rot, col]);
+  else if (shape < 0.68) { L.glass.push([x, 0, z, w, H * 0.6, d, rot, col]); L.glass.push([x, H * 0.6, z, w * 0.76, H * 0.25, d * 0.76, rot, col]); L.glass.push([x, H * 0.85, z, w * 0.5, H * 0.15, d * 0.5, rot, col]); }
+  else if (shape < 0.85) { const n = 12; for (let k = 0; k < n; k++) L.glass.push([x, H * k / n, z, w * 0.82, H / n + 0.05, d * 0.82, rot + k * (era === 4 ? 0.09 : 0.05), col]); } // twisting tower
+  else D.push(at(paint(new THREE.CylinderGeometry(w * 0.42, w * 0.5, H, 24), col), x, H / 2, z));
+  if (rank < 3) D.push(cyl(0.5, 1.2, H * 0.14, '#d8d8d8', x, H, z, 6));
+  else if (r() < 0.6) L.stone.push([x, H, z, w * 0.4, 3.5, d * 0.4, rot, '#8a8f96']); // rooftop plant
+  if (era === 4 && L.neon && r() < 0.35) { const cr0 = Math.cos(rot), sr0 = Math.sin(rot), dd0 = d / 2 + 0.5; L.neon.push([x - dd0 * sr0, H * 0.45, z + dd0 * cr0, w * 0.5, H * 0.3, 0.2, rot, r() < 0.5 ? '#5ff6ff' : '#ff5fe0']); }
+  if (era === 4 || arcoOn) for (let k = 1; k < fl / 8; k++) { const o = (k % 2 ? 1 : -1) * w * 0.45; L.park.push([x + o * cr, z + o * sr, 0.6, H * k / (fl / 8)]); }
+}
+// ---------- bridges where streets cross water ----------
+function bridges(lines, era, isWater) {
+  const parts = [], col = era <= 1 ? '#b5a88f' : era === 2 ? '#5a6068' : '#a3a39d', B = built.B;
+  for (const l of lines) { if (!l.main && Math.round(l.u / B) % 3) continue;
+    let inW = false, s0 = 0;
+    for (let v = l.v0 - B * 2; v <= l.v1 + B * 2; v += 4) { const [x, z] = l.pt(v), w = isWater(x, z);
+      if (w && !inW) { inW = true; s0 = v; }
+      else if (!w && inW) { inW = false; const len = v - s0; if (len > 8 && len < [150, 240, 480, 700, 900][era]) { const [mx, mz] = l.pt((s0 + v) / 2), ang = l.ang - built.theta;
+        parts.push(at(paint(new THREE.BoxGeometry(Math.min(16, B * 0.2), 2.2, len + 14), col), mx, 6, mz, 0, ang));
+        const np = Math.max(1, Math.round(len / 34)); for (let k = 1; k < np; k++) { const [qx, qz] = l.pt(s0 + k * len / np); parts.push(cyl(2.4, 2.8, 6, col, qx, 0, qz, 8)); }
+        if (era === 2 && len > 100) for (const o of [-1, 1]) { const [ax, az] = l.pt(s0 + len * 0.2), [bx, bz] = l.pt(v - len * 0.2); parts.push(box(2.5, 34, 2.5, col, ax, 6, az), box(2.5, 34, 2.5, col, bx, 6, bz)); }
+      } } } }
+  if (parts.length) { const m = new THREE.Mesh(merge(parts), materials().v); m.castShadow = m.receiveShadow = true; root.add(m); built.notes.push(era <= 1 ? 'Stone bridges' : era === 2 ? 'Steel bridges' : 'Road bridges'); }
+}
+
+// ---------- helpers for nature & trees ----------
+function plantTrees(list, era) {
+  if (!list.length) return;
+  const g = merge([cyl(0.25, 0.35, 3, '#5a4030', 0, 0, 0, 6), sph(2.4, '#3f6b35', 0, 4.6, 0, 1.1, 8)]);
+  const m = new THREE.InstancedMesh(g, materials().v, list.length);
+  list.forEach(([x, z, s, y0 = 0], i) => { M4.compose(P3.set(x, y0, z), Q.identity(), S3.set(s, s * (0.9 + (i % 5) * 0.06), s)); m.setMatrixAt(i, M4); m.setColorAt(i, CC.setHSL(0.27 + (i % 7) * 0.012, 0.35, 0.55 + (i % 3) * 0.08)); });
+  m.castShadow = true; root.add(m);
+}
+function scatterNature(r, Rc, site, isWater, era = 0) {
+  const fields = [], trees = [], R0 = Math.max(120, Rc * 1.3), R1 = Math.max(1000, Rc * 3.4);
+  const fc = site.desert ? ['#c2a873', '#b89c68', '#a99560', '#9a8f5a'] : site.lat > 55 ? ['#6f8a4a', '#8a9a55', '#5f7a45', '#7f8f52'] : ['#a8a35a', '#c9b968', '#7f9a4f', '#9aa860', '#b5a25c', '#6f8f4f', '#8c7a4a'];
+  if (era <= 3) for (let k = 0; k < 46; k++) { // farm clusters: adjacent fields in a little grid, hedges between
+    const a = r() * Math.PI * 2, d = lerp(R0, R1, Math.sqrt(r())), cx = Math.cos(a) * d, cz = Math.sin(a) * d, ro = r() * Math.PI, nx = 2 + Math.floor(r() * 3), nz = 2 + Math.floor(r() * 3), fw = 38 + r() * 34, fd = 38 + r() * 34;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const u = (i - (nx - 1) / 2) * (fw + 3), v = (j - (nz - 1) / 2) * (fd + 3), x = cx + u * Math.cos(ro) - v * Math.sin(ro), z = cz + u * Math.sin(ro) + v * Math.cos(ro);
+      if (isWater(x, z) || Math.hypot(x, z) < R0) continue; fields.push([x, z, fw, fd, ro, fc[Math.floor(r() * fc.length)]]); if (r() < 0.35) trees.push([x + fw / 2 * Math.cos(ro), z + fw / 2 * Math.sin(ro), 0.7, 2]); } }
+  for (let k = 0; k < 70; k++) { const a = r() * Math.PI * 2, d = lerp(R0, R1 * 1.1, Math.sqrt(r())), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!isWater(x, z)) trees.push([x, z, 0.8 + r() * 1.2, 10]); }
+  if (fields.length) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.3, 1), new THREE.MeshStandardMaterial({ roughness: 1 }), fields.length);
+    fields.forEach(([x, z, w, d, rot, col], i) => { M4.compose(P3.set(x, 0.15, z), Q.setFromEuler(E.set(0, rot, 0)), S3.set(w, 1, d)); m.setMatrixAt(i, M4); m.setColorAt(i, CC.set(col)); }); m.receiveShadow = true; root.add(m); }
+  const tg = site.lat > 52 ? merge([cyl(0.2, 0.3, 2, '#5a4030', 0, 0, 0, 5), cone(2.2, 7, '#2f5a3a', 0, 1.5, 0, 7)]) : merge([cyl(0.25, 0.35, 3, '#5a4030', 0, 0, 0, 5), sph(3, '#4f7a3a', 0, 5, 0, 1, 7)]);
+  const all = []; trees.forEach(([x, z, s, n]) => { for (let k = 0; k < n; k++) all.push([x + (r() - 0.5) * (n > 2 ? 60 : 10), z + (r() - 0.5) * (n > 2 ? 60 : 10), s * (0.7 + r() * 0.6)]); });
+  if (all.length) { const m = new THREE.InstancedMesh(tg, materials().v, all.length); all.forEach(([x, z, s], i) => { M4.compose(P3.set(x, 0, z), Q.identity(), S3.setScalar(s)); m.setMatrixAt(i, M4); m.setColorAt(i, CC.setHSL(0.28 + (i % 5) * 0.015, 0.4, 0.42 + (i % 4) * 0.05)); }); m.castShadow = true; root.add(m); }
+}
+function waterNormals() { // multi-octave value noise -> normal map
+  if (waterNormals.t) return waterNormals.t;
+  const Nn = 256, h = new Float32Array(Nn * Nn), rnd = rng(7);
+  for (const [cells, amp] of [[8, 1], [16, 0.5], [32, 0.25], [64, 0.12]]) { const gr = []; for (let i = 0; i < cells * cells; i++) gr.push(rnd());
+    for (let y = 0; y < Nn; y++) for (let x = 0; x < Nn; x++) { const fx = x / Nn * cells, fy = y / Nn * cells, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const v = (i, j) => gr[((j % cells) * cells + (i % cells))]; h[y * Nn + x] += amp * ((v(ix, iy) * (1 - sx) + v(ix + 1, iy) * sx) * (1 - sy) + (v(ix, iy + 1) * (1 - sx) + v(ix + 1, iy + 1) * sx) * sy); } }
+  const cv = document.createElement('canvas'); cv.width = cv.height = Nn; const g = cv.getContext('2d'), im = g.createImageData(Nn, Nn);
+  for (let y = 0; y < Nn; y++) for (let x = 0; x < Nn; x++) { const dx = h[y * Nn + (x + 1) % Nn] - h[y * Nn + (x + Nn - 1) % Nn], dy = h[((y + 1) % Nn) * Nn + x] - h[((y + Nn - 1) % Nn) * Nn + x], i = (y * Nn + x) * 4;
+    im.data[i] = 128 + dx * 220; im.data[i + 1] = 128 + dy * 220; im.data[i + 2] = 255; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(24, 24); return (waterNormals.t = t);
+}
+
+// ---------- road graph & traffic ----------
+function roadLines(blocks, B, toW, inside) {
+  const set = new Set(blocks.map(b => b.i + ',' + b.j)), lines = [];
+  for (const o of [0, 1]) {
+    const ks = new Set(blocks.map(b => o ? b.j : b.i));
+    for (const k of ks) { const u = (k + 0.5) * B; const vs = blocks.filter(b => (o ? b.j : b.i) === k).map(b => (o ? b.i : b.j) * B); if (vs.length < 2) continue;
+      const v0 = Math.min(...vs) - B / 2, v1 = Math.max(...vs) + B / 2; lines.push({ o, u, v0, v1, len: v1 - v0, main: k % 4 === 0 }); }
+  }
+  lines.forEach(l => { l.pt = (v, off = 0) => l.o ? toW(v, l.u + off) : toW(l.u + off, v); l.ang = l.o ? Math.PI / 2 : 0; });
+  return lines.filter(l => l.len > B * 1.5);
+}
+function vehicleGeo(era, kind) {
+  if (kind === 'cart') return merge([box(1.6, 1.3, 3.2, '#7a5a3a', 0, 0.5), box(0.7, 1.4, 1.8, '#4a3628', 0, 0.2, 2.6), cyl(0.6, 0.6, 0.2, '#2a2016', 0.9, 0.0, -0.8, 8)]);
+  if (kind === 'tram') return merge([box(2.4, 2.8, 12, '#ffffff', 0, 0.3), box(2.45, 0.8, 12.1, '#e6e0cc', 0, 1.6)]);
+  if (kind === 'bus') return merge([box(2.5, 3, 11, '#ffffff', 0, 0.3), box(2.55, 0.9, 11.1, '#26303a', 0, 1.8)]);
+  if (kind === 'pod') return merge([box(1.8, 1.4, 3.2, '#ffffff', 0, 0.3), box(1.7, 0.7, 2.2, '#20303c', 0, 1.6)]);
+  if (era === 2) return merge([box(1.7, 1.0, 3.8, '#ffffff', 0, 0.4), box(1.5, 0.9, 1.9, '#ffffff', 0, 1.35, -0.3)]);
+  return merge([box(1.8, 0.9, 4.3, '#ffffff', 0, 0.3), box(1.6, 0.7, 2.2, '#2a333c', 0, 1.15, -0.2)]);
+}
+function traffic(lines, era, popK, site, r) {
+  if (!lines.length) return;
+  const nCar = Math.min(era <= 1 ? 140 : era === 2 ? 260 : 900, Math.round(Math.sqrt(popK) * [3, 4, 6, 12, 10][era]));
+  const kinds = era <= 1 ? [['cart', nCar]] : era === 2 ? [['car', Math.round(nCar * 0.7)], ['cart', Math.round(nCar * 0.15)], ['tram', Math.min(24, Math.round(nCar * 0.08))]] : era === 3 ? [['car', nCar], ['bus', Math.min(40, Math.round(nCar * 0.05))]] : [['pod', nCar], ['tram', Math.min(30, Math.round(nCar * 0.04))]];
+  const hasCars = built.T ? built.T('automobile', 1900) : true, hasTram = built.T ? built.T('electricity', 1885) : true;
+  if (built.WK && built.WK.metro && hasTram && !kinds.some(k => k[0] === 'tram')) kinds.push(['tram', Math.min(30, Math.round(nCar * 0.12) + 6)]);
+  for (const kk of kinds) { if (kk[0] === 'car' && !hasCars) kk[0] = 'cart'; if (kk[0] === 'bus' && !hasCars) kk[0] = hasTram ? 'tram' : 'cart'; if (kk[0] === 'tram' && !hasTram) kk[1] = 0; }
+  const carCols = era === 2 ? ['#1d1d1f', '#2b2f36', '#3a2a22', '#20302a', '#5a1f1f'] : era === 3 ? ['#c9ccd1', '#f2f2f2', '#1f2328', '#8c1d1d', '#26466d', '#6a6f75', '#b5a27a', '#2f5d3a'] : ['#f4f6f6', '#d9eef0', '#e8e8e8'];
+  for (const [kind, n] of kinds) {
+    if (!n) continue;
+    const m = new THREE.InstancedMesh(vehicleGeo(era, kind), materials().vShiny, n); m.castShadow = true;
+    const ag = [];
+    for (let i = 0; i < n; i++) { const pool = kind === 'tram' ? lines.filter(l => l.main) : lines; const l = (pool.length ? pool : lines)[Math.floor(r() * (pool.length || lines.length))];
+      ag.push({ l, v: lerp(l.v0, l.v1, r()), dir: r() < 0.5 ? 1 : -1, sp: (kind === 'cart' ? 3 : kind === 'tram' ? 7 : 10) * (0.7 + r() * 0.6) });
+      m.setColorAt(i, CC.set(kind === 'tram' ? (era === 4 ? '#e8f4f0' : '#d9a23a') : kind === 'bus' ? '#c43b2c' : kind === 'cart' ? '#ffffff' : pickP(carCols, r))); }
+    root.add(m);
+    systems.push({ update: (dt) => { for (let i = 0; i < n; i++) { const a = ag[i]; a.v += a.dir * a.sp * dt * 2.2; if (a.v > a.l.v1 || a.v < a.l.v0) { a.dir *= -1; a.v = Math.max(a.l.v0, Math.min(a.l.v1, a.v)); }
+      const [x, z] = a.l.pt(a.v, a.dir * 2.2); M4.compose(P3.set(x, 0.1, z), Q.setFromEuler(E.set(0, a.l.ang - built.theta + (a.dir > 0 ? 0 : Math.PI), 0)), S3.set(1, 1, 1)); m.setMatrixAt(i, M4); } m.instanceMatrix.needsUpdate = true; } });
+  }
+  // pedestrians near the centre
+  const core = lines.filter(l => Math.abs(l.u) < built.Rc * 0.7), np = Math.min(700, Math.round(Math.sqrt(popK) * 6));
+  if (core.length && np) {
+    const pg = merge([cyl(0.28, 0.32, 1.1, '#ffffff', 0, 0, 0, 5), sph(0.26, '#e0b89a', 0, 1.35, 0, 1, 6)]);
+    const m = new THREE.InstancedMesh(pg, materials().v, np), ag = [];
+    const cloth = era <= 1 ? ['#3a3048', '#5a2f2a', '#2f3d55', '#6b5a3a', '#e8e0d0', '#7a2f2f'] : era === 2 ? ['#2a2a2e', '#3b3a3e', '#4a3b2f', '#1f2a3a', '#6b6258'] : ['#c43b2c', '#2a6db0', '#e8d24a', '#2f2f33', '#e8e8e8', '#3c8a5a', '#d07a3a'];
+    for (let i = 0; i < np; i++) { const l = core[Math.floor(r() * core.length)]; ag.push({ l, v: lerp(l.v0, l.v1, r()), dir: r() < 0.5 ? 1 : -1, sp: 0.9 + r() * 0.7, side: r() < 0.5 ? 1 : -1 }); m.setColorAt(i, CC.set(pickP(cloth, r))); }
+    root.add(m);
+    const off = [4, 5, 7, 9, 9][era];
+    systems.push({ update: (dt) => { for (let i = 0; i < np; i++) { const a = ag[i]; a.v += a.dir * a.sp * dt * 1.6; if (a.v > a.l.v1 || a.v < a.l.v0) a.dir *= -1;
+      const [x, z] = a.l.pt(a.v, a.side * off); M4.compose(P3.set(x, 0.45, z), Q.identity(), S3.set(1, 1, 1)); m.setMatrixAt(i, M4); } m.instanceMatrix.needsUpdate = true; } });
+  }
+  built.notes.push(era <= 1 || !hasCars ? (era >= 2 && hasTram ? 'Electric trams, horse carts and pedestrians' : 'Horse-drawn carts and pedestrians') : era === 2 ? 'Early motor cars, trams and the last horse carts' : era === 3 ? 'Car traffic and city buses' : 'Autonomous pods, light rail and delivery drones (projected)');
+}
+function streetLamps(lines, era, Rc, r) {
+  const pts = [], step = [60, 40, 30, 24, 24][era];
+  for (const l of lines) { if (era <= 1 && Math.abs(l.u) > Rc * 0.5) continue; for (let v = l.v0; v < l.v1; v += step) { const [x, z] = l.pt(v, 6); pts.push(x, 5, z); } }
+  if (!pts.length) return;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const mat = new THREE.PointsMaterial({ size: era <= 1 ? 7 : 9, map: glowTex(), color: era <= 1 ? '#ffb050' : era === 2 ? '#ffd080' : era === 3 ? '#ffb86a' : '#e8f4ff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+  root.add(new THREE.Points(g, mat));
+  const pool = []; for (let i = 0; i < pts.length; i += 6) pool.push(pts[i], 1.2, pts[i + 2]);
+  // pools of light lie flat on the street (decals), so they never flare up in front of the street-level camera
+  const pm = new THREE.MeshBasicMaterial({ map: glowTex(), color: mat.color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 });
+  const pg2 = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pn = pool.length / 3, pim = new THREE.InstancedMesh(pg2, pm, pn), pd = era <= 1 ? 16 : 26, M5 = new THREE.Matrix4();
+  for (let i = 0; i < pn; i++) { M5.makeScale(pd, 1, pd).setPosition(pool[i * 3], 0.45, pool[i * 3 + 2]); pim.setMatrixAt(i, M5); }
+  pim.renderOrder = 2; root.add(pim);
+  systems.push({ update: () => { mat.opacity = U.uNight.value * 0.95; pm.opacity = U.uNight.value * (era <= 1 ? 0.28 : era === 4 ? 0.14 : 0.3); } });
+  built.notes.push(U.uLight.value > 1 ? 'Electric street lighting' : U.uLight.value > 0.7 ? 'Gas street lamps' : 'Oil lanterns in the old centre');
+}
+function glowTex() { if (glowTex.t) return glowTex.t; const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (glowTex.t = new THREE.CanvasTexture(cv)); }
+function puffTex() { if (puffTex.t) return puffTex.t; const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); for (let k = 0; k < 7; k++) { const a = k * 0.9, d = k ? 14 : 0, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, rr = k ? 30 : 40, gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(255,255,255,0.5)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); } return (puffTex.t = new THREE.CanvasTexture(cv)); }
+
+// ---------- boats, smoke, clouds, drones ----------
+function shipGeo(era, kind) {
+  if (kind === 'sail') return merge([box(5, 3, 22, '#5a3a24', 0, -1), box(5.2, 0.6, 22.2, '#2a1e14', 0, 1.9), cyl(0.3, 0.3, 20, '#3a2a1a', 0, 2, -5, 6), cyl(0.3, 0.3, 24, '#3a2a1a', 0, 2, 2, 6), cyl(0.3, 0.3, 16, '#3a2a1a', 0, 2, 8, 6),
+    box(0.3, 9, 7, '#efe8d8', 0, 8, -5), box(0.3, 11, 8, '#efe8d8', 0, 9, 2), box(0.3, 7, 6, '#efe8d8', 0, 7, 8)]);
+  if (kind === 'steam') return merge([box(6, 3, 30, '#2a2a2e', 0, -1), box(6.2, 0.8, 30.2, '#8a2a24', 0, -1.2), box(4.5, 3, 10, '#e8e0d0', 0, 2, 2), cyl(1, 1.1, 6, '#c8a040', 0, 5, -2, 10), cyl(1.05, 1.05, 1.2, '#1a1a1a', 0, 10.5, -2, 10), cyl(0.2, 0.2, 14, '#3a2a1a', 0, 2, 10, 6)]);
+  if (kind === 'container') { const parts = [box(16, 6, 110, '#24384c', 0, -2), box(16.2, 1, 110.2, '#8a2a24', 0, -2.4), box(14, 12, 10, '#f2f2f2', 0, 4, 46)]; const cols = ['#c43b2c', '#2a6db0', '#e8a33a', '#3c8a5a', '#8a8f96', '#6b3a8a'];
+    for (let k = 0; k < 8; k++) for (let h = 0; h < 3; h++) parts.push(box(14, 2.6, 11, cols[(k * 3 + h) % cols.length], 0, 4 + h * 2.7, -42 + k * 11.5)); return merge(parts); }
+  if (kind === 'barge') return merge([box(4.5, 1.8, 28, '#3a2a1a', 0, -0.8), box(4, 1.4, 18, '#7a6a48', 0, 1, -3), box(3, 2.6, 4, '#e8e0d0', 0, 1, 10)]);
+  if (kind === 'tour') return merge([box(5.5, 1.8, 30, '#f2f2f2', 0, -0.8), box(4.8, 2.4, 22, '#9ec9d8', 0, 1, 0), box(5.6, 0.3, 30.1, '#1f3c6b', 0, 0.4)]);
+  if (kind === 'ferry') return merge([box(9, 3, 40, '#f2f2f2', 0, -1), box(9.1, 1, 40.1, '#1f3c6b', 0, -1), box(7.5, 5, 26, '#f2f2f2', 0, 2), box(7.6, 1.2, 26.1, '#26303a', 0, 4.2), box(3, 3, 3, '#f2c94c', 0, 7, -6)]);
+  return merge([box(7, 2.5, 30, '#f4f6f6', 0, -1), box(6, 3, 14, '#dfe8ea', 0, 1.5, 2), box(7.2, 0.4, 14, '#2a6db0', 0, 4.6, 2)]); // electric ferry with solar roof
+}
+function boats(era, Rc, site, isWater, r, port) {
+  const kinds = !site.water ? (era <= 1 ? ['barge', 'barge', 'sail'] : era === 2 ? ['barge', 'steam'] : era === 3 ? ['tour', 'barge'] : ['eferry', 'tour'])
+    : era === 0 || built.y < 1820 ? ['sail'] : era === 1 ? ['sail', 'steam', 'steam'] : era === 2 ? ['steam', 'steam', 'ferry'] : era === 3 ? (built.y >= 1970 ? ['container', 'ferry', 'ferry'] : ['steam', 'ferry', 'ferry']) : ['eferry', 'container'];
+  const n = (port ? 10 : 4) + Math.round(Rc / 200), byKind = {};
+  for (let i = 0; i < n; i++) { const k = kinds[i % kinds.length]; (byKind[k] = byKind[k] || []).push(i); }
+  for (const k in byKind) {
+    const cnt = byKind[k].length, m = new THREE.InstancedMesh(shipGeo(era, k), materials().v, cnt), ag = []; m.castShadow = true;
+    const rivs = (built.geo.rivers || []).filter(rv => rv.pts.length > 1);
+    for (let i = 0; i < cnt; i++) { let ok = false, cx = 0, cz = 0, ax = 1, az = 0, rad = 200, path = null;
+      for (let t = 0; t < 80 && !ok; t++) {
+        if (!site.water && rivs.length) { const rv = rivs[Math.floor(r() * rivs.length)], j = Math.floor(r() * (rv.pts.length - 1)), [x0, z0] = rv.pts[j]; if (Math.hypot(x0, z0) > Rc * 2) continue; path = rv.pts; cx = x0; cz = z0; ok = isWater(cx, cz); if (ok) ag.push({ i, path, s: j + r(), dir: r() < 0.5 ? 1 : -1, sp: 0.25 + r() * 0.3 }); continue; }
+        const a = r() * 6.283, d = Rc * (0.3 + r() * 2.0); cx = Math.cos(a) * d; cz = Math.sin(a) * d; const b2 = r() * 6.283; ax = Math.cos(b2); az = Math.sin(b2); rad = 80 + r() * 380;
+        ok = [-1, -0.5, 0, 0.5, 1].every(f => isWater(cx + ax * rad * f, cz + az * rad * f)); if (ok) ag.push({ i, cx, cz, ax, az, rad, ph: r() * 6.28, sp: (k === 'sail' ? 0.05 : 0.08) * (0.6 + r() * 0.8) * (300 / rad) }); }
+    }
+    root.add(m);
+    if (k === 'steam') ag.forEach(a => emitters.push({ ref: a, h: 14, kind: 'steam' }));
+    systems.push({ update: (dt, t) => { for (const a of ag) { let x, z, heading;
+      if (a.path) { a.s += a.dir * a.sp * dt; if (a.s <= 0 || a.s >= a.path.length - 1.001) { a.dir *= -1; a.s = Math.max(0, Math.min(a.path.length - 1.001, a.s)); } const j = Math.floor(a.s), f = a.s - j, [x0, z0] = a.path[j], [x1, z1] = a.path[j + 1]; x = x0 + (x1 - x0) * f; z = z0 + (z1 - z0) * f; heading = Math.atan2((x1 - x0) * a.dir, (z1 - z0) * a.dir); a.x = x; a.z = z;
+        M4.compose(P3.set(x, 1, z), Q.setFromEuler(E.set(0, heading, 0)), S3.set(0.8, 0.8, 0.8)); m.setMatrixAt(a.i, M4); continue; }
+      const s = Math.sin(t * a.sp + a.ph); x = a.cx + a.ax * s * a.rad; z = a.cz + a.az * s * a.rad; heading = Math.atan2(a.ax, a.az) + (Math.cos(t * a.sp + a.ph) < 0 ? Math.PI : 0);
+      a.x = x; a.z = z; if (!built.isWater(x, z)) { continue; } M4.compose(P3.set(x, 1 + Math.sin(t * 1.3 + a.ph) * 0.2, z), Q.setFromEuler(E.set(0, heading, Math.sin(t + a.ph) * 0.02)), S3.set(1, 1, 1)); m.setMatrixAt(a.i, M4); }
+      for (let i = 0; i < cnt; i++) if (!ag.find(a => a.i === i)) { M4.makeScale(0, 0, 0); m.setMatrixAt(i, M4); } m.instanceMatrix.needsUpdate = true; } });
+  }
+  if (!site.water) { built.notes.push(era <= 2 ? 'River barges' : era === 3 ? 'River barges and tour boats' : 'Electric river boats (projected)'); return; }
+  built.notes.push(era === 0 || built.y < 1820 ? 'Sailing ships in the harbour' : era === 1 ? 'Sail and the first steamships' : era === 2 ? 'Steamships and ferries' : era === 3 ? (built.y >= 1970 ? 'Container ships and ferries' : 'Cargo steamers and ferries') : 'Electric ferries (projected)');
+}
+let emitters = [];
+function smoke() {
+  const N = 900, pos = new Float32Array(N * 3), life = new Float32Array(N), src = new Int16Array(N).fill(-1), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ size: 64, map: puffTex(), color: '#b8b4ae', transparent: true, opacity: 0.7, depthWrite: false });
+  const pts = new THREE.Points(g, mat); pts.frustumCulled = false; root.add(pts);
+  let k = 0, acc = 0;
+  systems.push({ update: (dt, t) => {
+    const em = emitters; if (!em.length) { pts.visible = false; return; } pts.visible = true;
+    acc += dt * Math.min(240, em.length * 9);
+    while (acc > 1) { acc--; const e = em[Math.floor(Math.random() * em.length)], x = e.ref ? e.ref.x : e.x, z = e.ref ? e.ref.z : e.z; if (x == null) continue;
+      pos[k * 3] = x + (Math.random() - 0.5) * 2; pos[k * 3 + 1] = e.h; pos[k * 3 + 2] = z + (Math.random() - 0.5) * 2; life[k] = 0; src[k] = 1; k = (k + 1) % N; }
+    for (let i = 0; i < N; i++) { if (src[i] < 0) continue; life[i] += dt; pos[i * 3] += dt * (6 + life[i] * 2); pos[i * 3 + 1] += dt * 7; pos[i * 3 + 2] += dt * 2.5; if (life[i] > 9) { src[i] = -1; pos[i * 3 + 1] = -999; } }
+    g.attributes.position.needsUpdate = true; mat.color.set(built.era <= 1 ? '#8a8680' : built.era === 2 ? '#a8a49e' : '#e8e8e8').multiplyScalar(1 - U.uNight.value * 0.82);
+  } });
+}
+function clouds(r, Rc) {
+  const n = 14, mat = new THREE.SpriteMaterial({ map: puffTex(), color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false }), arr = [];
+  for (let i = 0; i < n; i++) { const s = new THREE.Sprite(mat); const sc = 600 + r() * 900; s.scale.set(sc, sc * 0.45, 1); s.position.set((r() - 0.5) * 6000, 650 + r() * 500, (r() - 0.5) * 6000); root.add(s); arr.push(s); }
+  systems.push({ update: (dt) => { for (const s of arr) { s.position.x += dt * 12; if (s.position.x > 3500) s.position.x = -3500; } mat.color.setScalar(1 - U.uNight.value * 0.8); } });
+}
+function drones(Rc, r) {
+  const n = 40, m = new THREE.InstancedMesh(merge([box(1.6, 0.4, 1.6, '#e8e8e8'), box(3, 0.1, 0.3, '#333333', 0, 0.4), box(0.3, 0.1, 3, '#333333', 0, 0.4)]), materials().v, n), ag = [];
+  for (let i = 0; i < n; i++) ag.push({ a: r() * 6.28, d: Rc * (0.2 + r() * 0.8), h: 60 + r() * 120, sp: 0.05 + r() * 0.12 });
+  root.add(m);
+  systems.push({ update: (dt, t) => { ag.forEach((a, i) => { const ang = a.a + t * a.sp; M4.compose(P3.set(Math.cos(ang) * a.d, a.h + Math.sin(t + i) * 4, Math.sin(ang) * a.d), Q.identity(), S3.set(1, 1, 1)); m.setMatrixAt(i, M4); }); m.instanceMatrix.needsUpdate = true; } });
+}
+
+// ===================== LANDMARKS =====================
+function landmarkKit(era, site, c, y, r) {
+  const stone = site.reg === 'med' || site.reg === 'islam' ? '#e6d6b4' : '#d2c7b2', K = {}, mk = (parts, shiny) => { const g = new THREE.Mesh(merge(parts), shiny ? materials().vShiny : materials().v); g.castShadow = g.receiveShadow = true; return g; };
+  const grp = (x, z, ...objs) => { const gg = new THREE.Group(); gg.position.set(x, 0, z); objs.forEach(o => o && gg.add(o)); return gg; };
+  const flagCol = (() => { const si = snapIndex(y), p = polAt(si, c.h); return p >= 0 ? pcolor(p) : '#888888'; })();
+  const flag = (x, h, z) => { const pole = mk([cyl(0.25, 0.3, h, '#d8d8d8', x, 0, z, 6)]); const f = new THREE.Mesh(new THREE.PlaneGeometry(7, 4.5, 8, 1), new THREE.MeshStandardMaterial({ color: flagCol, side: THREE.DoubleSide, roughness: 0.8 }));
+    f.position.set(x + 3.6, h - 2.5, z); const p0 = f.geometry.attributes.position.array.slice(); systems.push({ update: (dt, t) => { const a = f.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const px = p0[i * 3]; a.array[i * 3 + 2] = Math.sin(px * 0.9 - t * 5) * 0.5 * (px + 3.5) / 7; } a.needsUpdate = true; } }); const gg = new THREE.Group(); gg.add(pole, f); return gg; };
+  // --- government ---
+  K.GOV = (x, z) => { const p = [box(60, 16, 34, stone), box(62, 1.5, 36, '#bfb39c', 0, 16), cyl(12, 12, 14, stone, 0, 17), hemiG(12.5, era >= 2 ? '#d9dfe0' : '#8fa39a', 0, 31), cyl(2, 2, 6, stone, 0, 42.5), cone(2.4, 4, '#c9a24a', 0, 48)];
+    for (let k = -3; k <= 3; k++) p.push(cyl(0.9, 1, 14, '#efe8d8', k * 4.2, 0, 19, 8)); p.push(box(30, 3, 6, stone, 0, 14, 19)); p.push(prism(30, 5, 6, stone).translate(0, 17, 19));
+    return grp(x, z, mk(p), flag(0, 58, 0)); };
+  K.HALL = (x, z) => { const p = [box(34, 14, 20, stone), prism(34, 8, 20, PAL.roof[site.reg][0]).translate(0, 14, 0), box(6, 30, 6, stone, 0, 0, -13), cone(4.4, 10, PAL.roof[site.reg][0], 0, 30, -13, 4)]; return grp(x, z, mk(p), flag(0, 44, -13)); };
+  K.hall = K.HALL;
+  // --- faith ---
+  K.FAITH = (x, z, sc = 1) => {
+    let p;
+    if (site.reg === 'islam') { p = [box(34, 14, 34, '#e9dcc0'), cyl(13, 15, 5, '#e9dcc0', 0, 14), hemiG(14, '#8fb0b8', 0, 19), cone(1.2, 3, '#d4b44a', 0, 33)];
+      for (const [mx, mz] of [[-20, -20], [20, -20], [-20, 20], [20, 20]]) p.push(cyl(1.6, 1.8, 46, '#f0e6d0', mx, 0, mz, 10), cyl(2.4, 2.4, 1.4, '#e0d2b4', mx, 36, mz, 10), cone(1.8, 8, '#8fb0b8', mx, 46, mz, 10)); }
+    else if (site.reg === 'ortho') { p = [box(26, 18, 30, '#f2ece0'), cyl(6, 6, 10, '#f2ece0', 0, 18), sph(7.5, '#d4a52a', 0, 33, 0, 1.3), cone(3, 9, '#d4a52a', 0, 40)];
+      for (const [mx, mz] of [[-9, -10], [9, -10], [-9, 10], [9, 10]]) p.push(cyl(3.2, 3.2, 6, '#f2ece0', mx, 18, mz), sph(4.2, '#3f6b5a', mx, 28, mz, 1.3), cone(1.6, 5, '#d4a52a', mx, 33, mz)); }
+    else if (era >= 1 && (site.reg === 'na' || r() < 0.3)) { p = [box(18, 16, 40, stone), prism(18, 10, 40, '#5b5f66').rotateY(Math.PI / 2).translate(0, 16, 0), box(10, 34, 10, stone, 0, 0, -24), cone(6, 34, '#5b5f66', 0, 34, -24, 8)]; }
+    else { p = [box(24, 22, 56, stone), prism(24, 12, 56, '#5b5f66').rotateY(Math.PI / 2).translate(0, 22, 0), box(28, 12, 14, stone, 0, 0, 0), box(10, 52, 10, stone, -8, 0, -30), box(10, 52, 10, stone, 8, 0, -30), cone(5.6, 26, '#5b5f66', -8, 52, -30, 8), cone(5.6, 26, '#5b5f66', 8, 52, -30, 8)]; }
+    const m = mk(p); m.scale.setScalar(sc); return grp(x, z, m); };
+  // --- culture: opera house / theatre ---
+  K.CULTURE = (x, z) => { const p = [box(46, 18, 36, '#e8dcc0'), box(48, 2, 38, '#c9b79a', 0, 18), hemiG(11, era >= 2 ? '#7fa596' : '#9a8a6a', 0, 20), box(30, 6, 8, '#e8dcc0', 0, 0, 22)];
+    for (let k = -4; k <= 4; k++) p.push(cyl(0.8, 0.9, 14, '#f4ecd8', k * 3.4, 4, 21, 8)); for (const s of [-1, 1]) p.push(sph(1.6, '#d4a52a', s * 18, 22, 14)); return grp(x, z, mk(p)); };
+  // --- campus ---
+  K.CAMPUS = (x, z) => { const p = [box(70, 0.4, 70, '#5f8a4c', 0, 0)]; const bc = era >= 3 && site.reg === 'na' ? '#9a4f3a' : stone;
+    for (const [bx, bz, w, d] of [[0, -30, 60, 12], [0, 30, 60, 12], [-30, 0, 12, 46], [30, 0, 12, 46]]) { p.push(box(w, 12, d, bc, bx, 0, bz)); p.push(prism(w, 5, d, '#5b5f66').translate(bx, 12, bz)); }
+    p.push(box(7, 34, 7, bc, 0, 0, -30), cone(5, 8, '#5b5f66', 0, 34, -30, 4), cyl(2.6, 2.6, 0.5, '#f2f2f2', 0, 28, -33.6, 16).rotateX(Math.PI / 2));
+    const m = mk(p); return grp(x, z, m); };
+  // --- industry ---
+  K.INDUSTRY = (x, z) => { const p = [], chim = []; const brick = era >= 3 ? '#9a9a96' : '#8e4b36';
+    for (let k = 0; k < 4; k++) { p.push(box(16, 12, 60, brick, k * 18 - 27, 0, 0)); for (let s = 0; s < 6; s++) p.push(prism(16, 5, 10, '#4a4f55').rotateY(Math.PI / 2).translate(k * 18 - 27, 12, s * 10 - 25)); }
+    const nC = era <= 2 ? 3 : era === 3 ? 2 : 0; for (let k = 0; k < nC; k++) { const cx = k * 16 - 16, cz = 40; p.push(cyl(2, 3, 48 + k * 8, era <= 2 ? '#7a3f2e' : '#b0b0ac', cx, 0, cz, 10)); chim.push([cx, 48 + k * 8, cz]); }
+    if (era >= 3) p.push(cyl(9, 9, 22, '#c9ccd1', 30, 0, 40, 16), cyl(9, 9, 22, '#c9ccd1', 30, 0, 18, 16));
+    if (era === 4) { for (let k = 0; k < 4; k++) p.push(box(16, 0.6, 60, '#20406a', k * 18 - 27, 17.5, 0)); }
+    const g = grp(x, z, mk(p)); chim.forEach(([cx, h, cz]) => emitters.push({ x: x + cx, z: z + cz, h })); if (nC) built.notes.push(era <= 1 ? 'Coal smoke from the mills' : era === 2 ? 'Factory smokestacks' : 'Industrial plant'); if (era === 4) built.notes.push('Solar-roofed clean factories (projected)'); return g; };
+  K.MOTOR = (x, z) => { const p = [box(90, 14, 50, era >= 3 ? '#c9ccd1' : '#8e4b36', 0, 0, -20), box(92, 1, 52, '#6a6f75', 0, 14, -20)]; const cars = ['#c43b2c', '#2a6db0', '#f2f2f2', '#1f2328', '#c9ccd1'];
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 6; j++) p.push(box(1.8, 1.4, 4, cars[(i + j) % 5], -40 + i * 7, 0, 18 + j * 6));
+    const track = new THREE.Mesh(new THREE.TorusGeometry(46, 3, 4, 48), new THREE.MeshStandardMaterial({ color: '#3a3b3f' })); track.rotation.x = -Math.PI / 2; track.position.set(0, 0.3, 90); track.scale.set(1, 0.45, 1);
+    if (era <= 1) return null; if (era >= 2) emitters.push({ x: x + 30, z: z - 40, h: 30 }); built.notes.push('Car factory with finished cars in the yard and a test track'); return grp(x, z, mk(p), track); };
+  K.RAIL = (x, z) => { const p = [box(70, 16, 24, era >= 2 ? '#b8ad98' : '#9b5a3f'), cyl(12, 12, 70, '#3c4c5a', 0, 8, 0, 16).rotateZ(Math.PI / 2).translate(0, 4, 0)]; for (let k = -3; k <= 3; k++) p.push(box(6, 22, 26, '#b8ad98', k * 11, 0, 0)); return grp(x, z, mk(p)); };
+  K.ENERGY = (x, z) => { const p = [];
+    if (era === 4) { for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) p.push(at(paint(new THREE.BoxGeometry(10, 0.3, 6), '#1f3c6b'), -40 + i * 11, 2, -18 + j * 8, -0.35)); built.notes.push('Solar farm (projected)'); return grp(x, z, mk(p, true)); }
+    for (let k = 0; k < 5; k++) { const dx = (k % 3) * 22 - 22, dz = Math.floor(k / 3) * 26 - 12; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) p.push(at(paint(new THREE.CylinderGeometry(0.3, 0.3, 26, 4), '#2a2a2a'), dx + a * 2.5, 13, dz + b * 2.5, b * 0.1, 0, -a * 0.1)); p.push(box(1.2, 1.2, 1.2, '#2a2a2a', dx, 26, dz)); }
+    if (era >= 2) for (let k = 0; k < 4; k++) p.push(cyl(7, 7, 10, '#e8e8e4', 40 + (k % 2) * 16, 0, -12 + Math.floor(k / 2) * 16, 18));
+    if (era >= 3) { p.push(cyl(1, 1, 40, '#6a6f75', -40, 0, 20, 8)); emitters.push({ x: x - 40, z: z + 20, h: 42 }); }
+    built.notes.push(era >= 2 ? 'Oil field and storage tanks' : 'Coal and energy works'); return grp(x, z, mk(p)); };
+  K.MIL = (x, z) => { const p = []; const n = 5, rr = 32; for (let k = 0; k < n; k++) { const a = k * Math.PI * 2 / n, a2 = (k + 1) * Math.PI * 2 / n, mx = (Math.cos(a) + Math.cos(a2)) / 2 * rr, mz = (Math.sin(a) + Math.sin(a2)) / 2 * rr, len = 2 * rr * Math.sin(Math.PI / n);
+    p.push(at(paint(new THREE.BoxGeometry(len, 8, 4), '#9a8a6a'), mx, 4, mz, 0, -(a + a2) / 2 + Math.PI / 2)); p.push(at(paint(new THREE.ConeGeometry(9, 8, 4), '#8a7a5a'), Math.cos(a) * (rr + 4), 4, Math.sin(a) * (rr + 4), 0, a)); }
+    p.push(box(20, 8, 10, '#b5a27a')); return grp(x, z, mk(p), flag(0, 26, 0)); };
+  K.ENT = (x, z) => { const p = []; if (era <= 1) { p.push(cyl(30, 30, 10, '#c9b79a', 0, 0, 0, 24)); return grp(x, z, mk(p)); }
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(48, 36, 18, 40, 1, true), new THREE.MeshStandardMaterial({ color: '#d8d8d8', side: THREE.DoubleSide, roughness: 0.7 })); bowl.position.y = 9; bowl.castShadow = true;
+    const pitch = new THREE.Mesh(new THREE.CircleGeometry(34, 40), new THREE.MeshStandardMaterial({ color: '#4f8a3c' })); pitch.rotation.x = -Math.PI / 2; pitch.position.y = 0.5; pitch.scale.set(1, 0.65, 1);
+    for (const [a, b] of [[-40, -30], [40, -30], [-40, 30], [40, 30]]) p.push(cyl(0.8, 1, 34, '#c9ccd1', a, 0, b, 6), box(6, 3, 1, '#ffffff', a, 34, b));
+    const lights = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-40, 36, -30, 40, 36, -30, -40, 36, 30, 40, 36, 30], 3)), new THREE.PointsMaterial({ size: 40, map: glowTex(), color: '#f4f8ff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    systems.push({ update: () => { lights.material.opacity = U.uNight.value; } }); built.notes.push('Stadium (floodlit at night)'); return grp(x, z, bowl, pitch, mk(p), lights); };
+  K.MEDIA = (x, z) => { if (era <= 1) return grp(x, z, mk([box(20, 12, 16, '#c9b79a')]));
+    const p = [box(24, 18, 18, '#b9c3c8')]; for (let k = 0; k < 10; k++) p.push(cyl(2.4 - k * 0.2, 2.6 - k * 0.2, 14, k % 2 ? '#c43b2c' : '#f2f2f2', 0, 18 + k * 14, 0, 6));
+    const beacon = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 162, 0], 3)), new THREE.PointsMaterial({ size: 26, map: glowTex(), color: '#ff3030', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    systems.push({ update: (dt, t) => { beacon.material.opacity = (Math.sin(t * 3) > 0 ? 1 : 0.15) * (0.4 + U.uNight.value * 0.6); } }); return grp(x, z, mk(p), beacon); };
+  K.PHARMA = (x, z) => { const p = [box(50, 14, 30, '#eef0ee', 0, 0, 0), box(30, 22, 20, '#e6ecee', 30, 0, 18), hemiG(9, '#c9d6de', -12, 14, 0), hemiG(7, '#c9d6de', 12, 14, 0)]; return grp(x, z, mk(p, true)); };
+  K.TECH = (x, z) => { if (era <= 2) return grp(x, z, mk([box(40, 12, 24, '#b8ad98')]));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(34, 8, 8, 56), materials().glass); ring.rotation.x = -Math.PI / 2; ring.position.y = 8; ring.scale.set(1, 1, 1.6); ring.castShadow = true;
+    const p = [box(70, 0.4, 70, '#5f8a4c')]; for (let k = 0; k < 4; k++) p.push(box(14, 10, 22, '#dfe6ea', -60 + k * 2, 0, -50 + k * 30)); built.notes.push('Tech campus'); return grp(x, z, mk(p, true), ring); };
+  K.MINING = (x, z) => { const p = [cone(26, 22, '#5a4f44', -20, 0, 10, 9), cone(18, 15, '#6a5f54', 18, 0, -14, 9), box(10, 8, 10, '#8a7a5a', 0, 0, 0)]; for (const [a, b] of [[-3, -3], [3, -3], [3, 3], [-3, 3]]) p.push(at(paint(new THREE.CylinderGeometry(0.4, 0.4, 30, 4), '#3a3a3a'), a, 15, b)); p.push(cyl(3, 3, 0.8, '#3a3a3a', 0, 30, 0, 12)); return grp(x, z, mk(p)); };
+  K.PORTX = null;
+  // --- walls ---
+  K.walls = (root, rad, inside, isWater) => { const p = []; const n = 64; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, a2 = (k + 1) / n * Math.PI * 2, x1 = Math.cos(a) * rad, z1 = Math.sin(a) * rad, x2 = Math.cos(a2) * rad, z2 = Math.sin(a2) * rad;
+      if (isWater(x1, z1) || isWater(x2, z2)) continue; const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2, len = Math.hypot(x2 - x1, z2 - z1) + 1; p.push(at(paint(new THREE.BoxGeometry(len, 9, 3), '#a89a7c'), mx, 4.5, mz, 0, -Math.atan2(z2 - z1, x2 - x1)));
+      if (k % 6 === 0) p.push(cyl(5, 5.5, 14, '#a1937a', x1, 0, z1, 10), cone(6, 6, PAL.roof[site.reg][0], x1, 14, z1, 10)); }
+    if (p.length) { const m = mk(p); root.add(m); } };
+  // --- port ---
+  K.port = (root, Rc, built, systems, reserve, isWater, r) => {
+    const p = [], spots = [];
+    for (let k = 0; k < 900 && spots.length < 7; k++) { const a = r() * 6.283, d = Rc * (0.15 + r() * 1.0), x = Math.cos(a) * d, z = Math.sin(a) * d; if (isWater(x, z)) continue;
+      for (let q = 0; q < 8; q++) { const dx = Math.cos(q * 0.785), dz = Math.sin(q * 0.785); if (isWater(x + dx * 22, z + dz * 22) && isWater(x + dx * 60, z + dz * 60) && !isWater(x - dx * 25, z - dz * 25)) {
+        if (spots.every(([sx, sz]) => Math.hypot(sx - x, sz - z) > 90)) spots.push([x, z, dx, dz]); break; } } }
+    for (const [sx, sz, dx, dz] of spots) {
+      const ang = Math.atan2(dx, dz), L = era >= 3 ? 90 : 50, px = -dz, pz = dx;
+      p.push(at(paint(new THREE.BoxGeometry(era >= 3 ? 30 : 10, 2.4, L), era >= 2 ? '#8a8680' : '#6b5440'), sx + dx * L / 2, 0.8, sz + dz * L / 2, 0, ang));
+      p.push(at(paint(new THREE.BoxGeometry(26, 10, 14), era >= 2 ? '#9b5a3f' : '#7a5a44'), sx - dx * 14, 5, sz - dz * 14, 0, ang));
+      if (era >= 3 && built.y >= 1970) { for (let c2 = 0; c2 < 2; c2++) { const cx = sx + dx * (20 + c2 * 35), cz = sz + dz * (20 + c2 * 35); for (const o of [-1, 1]) p.push(at(paint(new THREE.BoxGeometry(1.2, 40, 1.2), '#c43b2c'), cx + px * o * 6, 20, cz + pz * o * 6));
+          p.push(at(paint(new THREE.BoxGeometry(2, 2, 60), '#c43b2c'), cx, 41, cz, 0, ang)); }
+        const cols = ['#c43b2c', '#2a6db0', '#e8a33a', '#3c8a5a', '#8a8f96']; for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) p.push(at(paint(new THREE.BoxGeometry(5, 5, 12), cols[(i + j * 2) % 5]), sx - dx * (30 + j * 6) + px * (i - 3) * 6, 2.5 + (i % 2) * 5, sz - dz * (30 + j * 6) + pz * (i - 3) * 6, 0, ang)); }
+      else if (era >= 1) { p.push(at(paint(new THREE.BoxGeometry(1, 22, 1), era >= 2 ? '#3a3a3a' : '#5a3a24'), sx + dx * 10, 11, sz + dz * 10)); p.push(at(paint(new THREE.BoxGeometry(1, 1, 16), era >= 2 ? '#3a3a3a' : '#5a3a24'), sx + dx * 16, 21, sz + dz * 16, 0, ang)); }
+      reserve(sx - dx * 20, sz - dz * 20, 34);
+      if (!built.landmarks.some(l => l.k === 'PORT')) built.landmarks.push({ k: 'PORT', x: sx, z: sz });
+    }
+    if (p.length) { const m = mk(p); root.add(m); built.notes.push(era >= 3 && built.y >= 1970 ? 'Container port with gantry cranes' : 'Harbour piers and warehouses'); } };
+  // --- airport ---
+  K.airport = (root, Rc, built, systems, reserve, isWater, r) => {
+    let ax = 0, az = 0, ok = false; for (let k = 0; k < 40 && !ok; k++) { const a = r() * Math.PI * 2, d = Rc * (1.4 + r() * 0.5); ax = Math.cos(a) * d; az = Math.sin(a) * d; ok = !isWater(ax, az) && !isWater(ax + 300, az) && !isWater(ax - 300, az); }
+    if (!ok) return; const len = era <= 2 ? 300 : 700, wide = era <= 2 ? 18 : 40, ang = 0.3;
+    const g = new THREE.Group(); g.position.set(ax, 0, az); g.rotation.y = ang;
+    const rw = new THREE.Mesh(new THREE.BoxGeometry(len, 0.4, wide), new THREE.MeshStandardMaterial({ color: era <= 2 ? '#7a8a5a' : '#2f3236' })); rw.position.y = 0.3; g.add(rw);
+    if (era >= 3) { const stripes = []; for (let k = -len / 2 + 20; k < len / 2 - 20; k += 30) stripes.push(box(12, 0.1, 1, '#f2f2f2', k, 0.5, 0)); g.add(mk(stripes)); }
+    g.add(mk([box(era <= 2 ? 40 : 140, era <= 2 ? 8 : 16, era <= 2 ? 16 : 40, era <= 2 ? '#d8cdb8' : '#c9d3da', 0, 0, wide + 30), cyl(4, 5, era <= 2 ? 16 : 40, '#e8e8e8', len / 2 - 60, 0, wide + 24, 10), cyl(7, 6, 6, '#3b5a78', len / 2 - 60, era <= 2 ? 16 : 40, wide + 24, 10)], true));
+    root.add(g); reserve(ax, az, len / 2 + 40); built.landmarks.push({ k: 'AERO', x: ax, z: az });
+    const plane = era <= 2 ? merge([box(2.4, 2.4, 14, '#c9ccd1', 0, 0), box(22, 0.5, 3.6, '#c9ccd1', 0, 1.4, 1), box(7, 0.4, 2, '#c9ccd1', 0, 1.8, -6), box(0.4, 3, 2, '#c9ccd1', 0, 2, -6.4)]) :
+      era === 3 ? merge([cyl(2.6, 2.6, 46, '#f2f2f2', 0, 0, 0, 12).rotateX(Math.PI / 2).translate(0, 2.6, 0), at(paint(new THREE.BoxGeometry(44, 0.8, 7), '#e8e8e8'), 0, 2.4, 2, 0, 0, 0), box(16, 0.6, 4, '#e8e8e8', 0, 4, -20), box(0.6, 9, 5, '#2a6db0', 0, 4, -21), cyl(1.3, 1.3, 6, '#c9ccd1', 9, 0.4, 3, 10).rotateX(Math.PI / 2), cyl(1.3, 1.3, 6, '#c9ccd1', -9, 0.4, 3, 10).rotateX(Math.PI / 2)]) :
+        merge([box(8, 2, 8, '#f4f6f6', 0, 0), box(26, 0.4, 2, '#2a333c', 0, 2), box(2, 0.4, 26, '#2a333c', 0, 2)]);
+    const n = era === 4 ? 10 : era === 3 ? 3 : 2, m = new THREE.InstancedMesh(plane, materials().vShiny, n); m.castShadow = true; root.add(m);
+    const ca = Math.cos(-ang), sa = Math.sin(-ang), W = (u, h, v) => [ax + u * ca - v * sa, h, az + u * sa + v * ca];
+    systems.push({ update: (dt, t) => { for (let i = 0; i < n; i++) { const T = (t * 0.035 + i / n) % 1; let u, h, v, yaw = 0, pitch = 0;
+      if (era === 4) { const a = T * Math.PI * 2; u = Math.cos(a) * Rc * 0.8 - ax * 0 ; [u, h, v] = [Math.cos(a + i) * Rc * (0.4 + i * 0.05) - ax, 90 + 20 * Math.sin(t + i), Math.sin(a + i) * Rc * 0.5 - az]; const p = [ax + u, h, az + v]; M4.compose(P3.set(...p), Q.identity(), S3.set(1, 1, 1)); m.setMatrixAt(i, M4); continue; }
+      if (T < 0.25) { const s = T / 0.25; u = -len / 2 + s * s * len; h = s > 0.6 ? (s - 0.6) * 60 : 0; pitch = s > 0.6 ? -0.2 : 0; }
+      else if (T < 0.75) { const s = (T - 0.25) / 0.5, a = s * Math.PI * 2; u = len / 2 + Math.sin(a) * 900 + s * 0; v = (1 - Math.cos(a)) * 700; h = 24 + Math.sin(s * Math.PI) * 260; yaw = -a; }
+      else { const s = (T - 0.75) / 0.25; u = len / 2 + 200 - s * (len + 200) * 0.9; h = Math.max(0, (1 - s) * 60 - 4); pitch = h > 1 ? 0.12 : 0; v = 0; yaw = Math.PI; }
+      v = v || 0; const [px, py, pz] = W(u, h + 0.5, v); M4.compose(P3.set(px, py, pz), Q.setFromEuler(E.set(pitch, ang + Math.PI / 2 + yaw, 0, 'YXZ')), S3.set(1, 1, 1)); m.setMatrixAt(i, M4); } m.instanceMatrix.needsUpdate = true; } });
+    built.notes.push(era <= 2 ? 'Early airfield with propeller planes' : era === 3 ? 'Airport with jet airliners' : 'Vertiport with electric air taxis (projected)');
+  };
+  // --- railway & trains ---
+  K.railway = (root, Rc, built, systems, isWater, reserve) => {
+    const ang = built.theta + Math.PI / 2 + 0.35, ca = Math.cos(ang), sa = Math.sin(ang), off = Rc * 0.18, L = Math.max(1500, Rc * 3);
+    const px = -sa * off, pz = ca * off, elevated = era === 4 ? 9 : 0; built.rail = { px, pz, ca, sa };
+    const bed = []; for (let s = -L; s < L; s += 20) { const x = px + ca * s, z = pz + sa * s; if (isWater(x, z)) continue; bed.push(at(paint(new THREE.BoxGeometry(20.5, 0.6, 7), '#6a6258'), x, 0.3 + elevated, z, 0, -ang)); if (elevated && Math.round(s) % 60 === 0) bed.push(at(paint(new THREE.BoxGeometry(2, elevated, 2), '#d8dcdc'), x, elevated / 2, z)); }
+    for (const o of [-1.5, 1.5]) for (let s = -L; s < L; s += 60) { const x = px + ca * s - sa * o, z = pz + sa * s + ca * o; bed.push(at(paint(new THREE.BoxGeometry(60, 0.4, 0.3), '#3a3a3a'), x, 0.8 + elevated, z, 0, -ang)); }
+    // station
+    const sx = px, sz = pz; bed.push(at(paint(new THREE.BoxGeometry(80, 12, 22), era >= 3 ? '#c9d3da' : '#b8ad98'), sx - sa * 18, 6, sz + ca * 18, 0, -ang)); bed.push(at(paint(new THREE.CylinderGeometry(10, 10, 80, 14, 1, false, 0, Math.PI), era >= 3 ? '#8fa6b8' : '#4a5a66'), sx, 10, sz, 0, -ang, Math.PI / 2));
+    const m0 = mk(bed); root.add(m0); reserve(sx, sz, 40);
+    const kind = era === 1 || (era === 2 && built.y < 1925) ? 'steam' : era === 4 ? 'maglev' : 'electric';
+    const loco = kind === 'steam' ? merge([box(3, 3.2, 12, '#1d1d1f', 0, 1), cyl(1.6, 1.6, 9, '#1d1d1f', 0, 2.4, 0, 10).rotateX(Math.PI / 2).translate(0, 3.2, 1), cyl(0.6, 0.8, 3, '#1d1d1f', 0, 4.6, 4, 8), box(3.2, 3.5, 3.5, '#2a2016', 0, 2.6, -4), box(3.4, 0.6, 12.2, '#8a2a24', 0, 0.6)]) :
+      kind === 'maglev' ? merge([box(3.4, 3.6, 24, '#f4f6f6', 0, 0.6), box(3.5, 1, 24.1, '#2a6db0', 0, 2.4), cone(1.9, 6, '#f4f6f6', 0, -1, 14, 4).rotateX(Math.PI / 2).translate(0, 2.4, 0)]) : merge([box(3.2, 3.8, 18, era === 3 ? '#c43b2c' : '#3c5a3a', 0, 0.6), box(3.3, 1, 18.1, '#e8e0cc', 0, 2.6)]);
+    const car = kind === 'steam' ? merge([box(3, 3, 12, '#5a2f24', 0, 1), box(3.2, 0.5, 12.4, '#2a2016', 0, 4)]) : kind === 'maglev' ? merge([box(3.4, 3.6, 24, '#f4f6f6', 0, 0.6), box(3.5, 1, 24.1, '#2a6db0', 0, 2.4)]) : merge([box(3.2, 3.6, 18, '#9aa1a8', 0, 0.6), box(3.3, 1, 18.1, '#e8e0cc', 0, 2.4)]);
+    const trains = 2, cars = kind === 'steam' ? 6 : 8, ml = new THREE.InstancedMesh(loco, materials().vShiny, trains), mc = new THREE.InstancedMesh(car, materials().vShiny, trains * cars); ml.castShadow = mc.castShadow = true; root.add(ml, mc);
+    const stateT = [{ s: -L * 0.6, d: 1 }, { s: L * 0.5, d: -1 }]; const len = kind === 'steam' ? 13 : kind === 'maglev' ? 25 : 19, spd = kind === 'maglev' ? 140 : kind === 'steam' ? 30 : 55;
+    stateT.forEach(tr => { tr.e = { x: 0, z: 0 }; if (kind === 'steam') emitters.push({ ref: tr.e, h: 9 + elevated }); });
+    systems.push({ update: (dt) => { stateT.forEach((tr, ti) => { const near = Math.abs(tr.s) < 60; tr.s += tr.d * spd * dt * (near ? 0.35 : 1); if (tr.s > L) tr.s = -L; if (tr.s < -L) tr.s = L;
+      const o = tr.d > 0 ? 1.5 : -1.5, put = (mesh, idx, s) => { const x = px + ca * s - sa * o, z = pz + sa * s + ca * o; M4.compose(P3.set(x, 0.9 + elevated, z), Q.setFromEuler(E.set(0, -ang + Math.PI / 2 + (tr.d < 0 ? Math.PI : 0), 0)), S3.set(1, 1, 1)); mesh.setMatrixAt(idx, M4); return [x, z]; };
+      const [lx, lz] = put(ml, ti, tr.s); tr.e.x = lx + ca * 4 * tr.d; tr.e.z = lz + sa * 4 * tr.d; for (let k = 0; k < cars; k++) put(mc, ti * cars + k, tr.s - tr.d * len * (k + 1)); }); ml.instanceMatrix.needsUpdate = mc.instanceMatrix.needsUpdate = true; } });
+    built.landmarks.push({ k: 'RAILSTN', x: sx, z: sz }); built.notes.push(kind === 'steam' ? 'Steam trains and a railway station' : kind === 'maglev' ? 'Elevated maglev line (projected)' : 'Electric trains and a central station');
+  };
+  // --- windmills & turbines ---
+  K.windmills = (root, systems, Rc, isWater, r, kind) => {
+    const n = kind === 'mill' ? 5 : 10, rotors = []; const body = kind === 'mill' ? merge([cyl(4, 6, 16, '#d8ccb4', 0, 0, 0, 8), cone(5, 6, '#5a4434', 0, 16, 0, 8)]) : merge([cyl(1.2, 2, 90, '#f4f6f6', 0, 0, 0, 10), box(3, 3, 7, '#f4f6f6', 0, 89, 1)]);
+    const blade = kind === 'mill' ? merge([box(1.6, 26, 0.4, '#efe8d8', 0, 0), box(26, 1.6, 0.4, '#efe8d8', 0, 0)].map(g => g.translate(0, -13, 0))) : merge([0, 1, 2].map(k => at(paint(new THREE.BoxGeometry(2.2, 44, 0.5), '#f4f6f6'), Math.sin(k * 2.094) * 22, Math.cos(k * 2.094) * 22, 0, 0, 0, -k * 2.094)));
+    const bm = new THREE.InstancedMesh(body, materials().v, n), rm = new THREE.InstancedMesh(blade, materials().v, n); bm.castShadow = rm.castShadow = true; const pos = [];
+    for (let i = 0; i < n; i++) { let x, z, t = 0; do { const a = r() * 6.28, d = kind === 'turbine' && site.water ? Rc * (1.6 + r()) : Rc * (1.2 + r() * 0.8); x = Math.cos(a) * d; z = Math.sin(a) * d; t++; } while (t < 30 && (kind === 'turbine' && site.water ? !isWater(x, z) : isWater(x, z)));
+      pos.push([x, z]); M4.compose(P3.set(x, 0, z), Q.identity(), S3.set(1, 1, 1)); bm.setMatrixAt(i, M4); }
+    root.add(bm, rm); const hub = kind === 'mill' ? 16 : 90;
+    systems.push({ update: (dt, t) => { pos.forEach(([x, z], i) => { M4.compose(P3.set(x, hub, z + (kind === 'mill' ? 6 : 4.5)), Q.setFromEuler(E.set(0, 0, t * (kind === 'mill' ? 0.6 : 1.1) + i)), S3.set(1, 1, 1)); rm.setMatrixAt(i, M4); }); rm.instanceMatrix.needsUpdate = true; } });
+    built.notes.push(kind === 'mill' ? 'Windmills grinding grain' : 'Wind turbines');
+  };
+  K.crane = (root, systems, x, z, h, r) => { const mast = mk([box(2, h, 2, '#e8b02a'), box(3, 3, 3, '#e8b02a', 0, h)]); mast.position.set(x, 0, z); root.add(mast);
+    const jib = mk([box(60, 1.6, 1.6, '#e8b02a', 18, 0), box(8, 3, 3, '#6a6f75', -12, -1), cyl(0.1, 0.1, 30, '#333333', 30, -30, 0, 4)]); jib.position.set(x, h + 3, z); root.add(jib); const sp = 0.1 + r() * 0.15, ph = r() * 6;
+    systems.push({ update: (dt, t) => { jib.rotation.y = Math.sin(t * sp + ph) * 1.6; } }); };
+  // --- world wonders (real landmarks) ---
+  K.wonder = (w, x, z) => {
+    let p, extra = [];
+    switch (w.id) {
+      case 'eiffel': { p = []; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) p.push(at(paint(new THREE.CylinderGeometry(1.2, 4, 64, 4), '#6b5a44'), a * 18, 30, b * 18, b * 0.28, 0, -a * 0.28));
+        p.push(box(46, 3, 46, '#6b5a44', 0, 57), at(paint(new THREE.CylinderGeometry(4, 11, 120, 4), '#6b5a44'), 0, 118, 0, 0, Math.PI / 4), box(16, 3, 16, '#6b5a44', 0, 112), cyl(0.5, 0.8, 26, '#6b5a44', 0, 178, 0, 6)); break; }
+      case 'liberty': p = [box(22, 6, 22, '#8a8476'), at(paint(new THREE.CylinderGeometry(7, 9, 26, 8), '#bdb3a0'), 0, 19, 0), cyl(3.5, 5, 26, '#5fa592', 0, 32, 0, 10), sph(3.2, '#5fa592', 0, 61, 0), at(paint(new THREE.CylinderGeometry(0.9, 1.2, 16, 8), '#5fa592'), 3.5, 64, 0, 0, 0, -0.25), cone(1.8, 3, '#e8b02a', 5.6, 71.5, 0, 8)]; break;
+      case 'empire_state': p = [box(40, 80, 30, '#c9bfa8'), box(32, 140, 24, '#c9bfa8', 0, 80), box(22, 50, 18, '#c9bfa8', 0, 220), box(12, 30, 10, '#d2c8b2', 0, 270), cyl(2.5, 3.5, 30, '#d8d8d8', 0, 300, 0, 8), cyl(0.4, 0.6, 26, '#d8d8d8', 0, 330, 0, 6)]; break;
+      case 'stpauls': p = [box(24, 24, 80, '#e6ddc8'), box(50, 20, 22, '#e6ddc8'), cyl(16, 16, 16, '#e6ddc8', 0, 24), hemiG(16.5, '#7f8c8c', 0, 40), cyl(2.4, 2.4, 10, '#e6ddc8', 0, 56), sph(1.6, '#d4a52a', 0, 68), box(10, 40, 10, '#e6ddc8', -14, 0, 44), box(10, 40, 10, '#e6ddc8', 14, 0, 44)]; break;
+      case 'brandenburg': { p = [box(64, 4, 14, '#e6ddc8', 0, 22), box(56, 6, 14, '#e6ddc8', 0, 26)]; for (let k = 0; k < 6; k++) p.push(cyl(1.4, 1.5, 22, '#efe8d8', -27 + k * 10.8, 0, 0, 10)); p.push(box(10, 6, 5, '#3f6b5a', 0, 32)); break; }
+      case 'capitol': return K.GOV(x, z);
+      case 'brooklyn': case 'golden_gate': { const c2 = w.id === 'golden_gate' ? '#c0392b' : '#a8977a'; p = [box(12, 90, 8, c2, -90, 0), box(12, 90, 8, c2, 90, 0), box(250, 3, 20, '#5a5a5a', 0, 30)]; for (let k = -12; k <= 12; k++) { const xx = k * 7.5, hh = 30 + Math.pow(Math.abs(xx) / 90, 2) * 56; p.push(box(0.3, 90 - hh + 2, 0.3, '#3a3a3a', xx, hh, -8), box(0.3, 90 - hh + 2, 0.3, '#3a3a3a', xx, hh, 8)); } break; }
+      case 'un_hq': p = [box(26, 150, 80, '#8fb0c0'), box(70, 18, 40, '#e8e8e8', 50, 0, 30)]; break;
+      case 'crystal_palace': p = [box(160, 22, 40, '#cfe0ea'), cyl(20, 20, 160, '#cfe0ea', 0, 22, 0, 16).rotateZ(Math.PI / 2).translate(0, 22, 0), cyl(18, 18, 40, '#cfe0ea', 0, 22, 0, 16).rotateX(Math.PI / 2).translate(0, 22, 0)]; break;
+      case 'british_museum': { p = [box(80, 22, 30, '#e6ddc8'), prism(40, 8, 12, '#e6ddc8').translate(0, 22, 18)]; for (let k = 0; k < 9; k++) p.push(cyl(1.2, 1.3, 22, '#f2ece0', -20 + k * 5, 0, 18, 8)); break; }
+      case 'schonbrunn': case 'peterhof': p = [box(140, 20, 24, w.id === 'peterhof' ? '#e8d9a0' : '#f0d27a'), box(40, 26, 30, w.id === 'peterhof' ? '#e8d9a0' : '#f0d27a'), box(144, 2, 26, '#5b6a6a', 0, 20), hemiG(8, '#d4a52a', 0, 26)]; break;
+      case 'cern': case 'lhc': { const ring = new THREE.Mesh(new THREE.TorusGeometry(80, 2, 4, 64), new THREE.MeshStandardMaterial({ color: '#2a6db0' })); ring.rotation.x = -Math.PI / 2; ring.position.y = 1; extra.push(ring); p = [sph(20, '#7a5a3a', 0, 0, 0, 1, 24), box(40, 10, 20, '#e8e8e8', 40, 0, 0)]; break; }
+      case 'hoover': p = [box(140, 60, 20, '#d8d2c4')]; break;
+      case 'apollo': p = [box(40, 120, 40, '#f2f2f2'), cyl(4, 4, 90, '#f2f2f2', 40, 0, 0, 12), cone(4, 12, '#f2f2f2', 40, 90, 0, 12)]; break;
+      default: p = [box(14, 6, 14, '#c9bfa8'), at(paint(new THREE.CylinderGeometry(1.5, 4, 50, 4), '#e8d6a0'), 0, 31, 0, 0, Math.PI / 4)];
+    }
+    built.notes.push(`World wonder: ${w.n}`);
+    const g = grp(x, z, mk(p), ...extra);
+    return g;
+  };
+  return K;
+}
+
+// ===================== SCENE / LOOP =====================
+function init() {
+  overlay = document.createElement('div'); overlay.id = 'cv'; overlay.className = 'cv';
+  overlay.innerHTML = `<canvas id="cvc"></canvas>
+  <div class="cv-card" id="cv-card"></div>
+  <div class="cv-notes" id="cv-notes"></div>
+  <div class="cv-bar plate">
+    <button class="ib" id="cv-play" title="Play through the decades">▶</button>
+    <button class="btn" id="cv-street" title="Fly down to street level" style="white-space:nowrap">🚶 Street</button><button class="btn" id="cv-over" title="Back to the overview" style="white-space:nowrap">🛩 Overview</button>
+    <div class="cv-yr"><b id="cv-year">1900</b><input id="cv-slider" type="range" min="1700" max="2060" step="5"></div>
+    <span class="cv-sep"></span>
+    <span title="Time of day">☀</span><input id="cv-tod" type="range" min="0" max="1" step="0.001" style="width:120px">
+    <label class="cv-chk"><input type="checkbox" id="cv-auto" checked> day cycle</label>
+    <label class="cv-chk"><input type="checkbox" id="cv-rot" checked> orbit</label>
+    <label class="cv-chk" title="Bloom glow on lights and windows"><input type="checkbox" id="cv-glow" checked> glow</label>
+    <label class="cv-chk" title="Period colour grade: engraving and sepia tones in early centuries, film looks in the 1900s"><input type="checkbox" id="cv-film" checked> period look</label>
+    <span class="cv-sep"></span>
+    <button class="btn" id="cv-close" style="white-space:nowrap">✕ Back to map</button>
+  </div>`;
+  document.body.appendChild(overlay); canvas = overlay.querySelector('#cvc');
+  R3 = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  R3.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); R3.shadowMap.enabled = true; R3.shadowMap.type = THREE.PCFSoftShadowMap;
+  R3.toneMapping = THREE.ACESFilmicToneMapping; R3.outputColorSpace = THREE.SRGBColorSpace;
+  scene = new THREE.Scene(); scene.fog = new THREE.Fog('#b8c8d8', 1500, 9000);
+  camera = new THREE.PerspectiveCamera(45, 1, 1, 30000);
+  controls = new OrbitControls(camera, canvas); controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = 1.48; controls.minDistance = 8; controls.screenSpacePanning = false;
+  controls.addEventListener('start', () => { lastInteract = performance.now(); autoRotPause = true; });
+  controls.addEventListener('end', () => { lastInteract = performance.now(); autoRotPause = false; });
+  sky = new Sky(); sky.scale.setScalar(20000); scene.add(sky);
+  const su = sky.material.uniforms; su.turbidity.value = 6; su.rayleigh.value = 1.6; su.mieCoefficient.value = 0.004; su.mieDirectionalG.value = 0.8;
+  skyScene = new THREE.Scene(); const sky2 = new Sky(); sky2.scale.setScalar(1000); skyScene.add(sky2); skyScene.userData.sky = sky2;
+  pmrem = new THREE.PMREMGenerator(R3);
+  sunL = new THREE.DirectionalLight('#fff4e0', 2.6); sunL.castShadow = true; sunL.shadow.mapSize.set(4096, 4096); sunL.shadow.bias = -0.0005; sunL.shadow.normalBias = 1.2; scene.add(sunL, sunL.target);
+  moonL = new THREE.DirectionalLight('#8aa4d6', 0.25); scene.add(moonL);
+  hemi = new THREE.HemisphereLight('#cfe0ff', '#5a4a38', 0.9); scene.add(hemi);
+  const sp = []; for (let i = 0; i < 1500; i++) { const a = Math.random() * 6.28, e = Math.random() * 1.3 + 0.08, d = 15000; sp.push(Math.cos(a) * Math.cos(e) * d, Math.sin(e) * d, Math.sin(a) * Math.cos(e) * d); }
+  stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)), new THREE.PointsMaterial({ size: 22, color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, fog: false })); scene.add(stars);
+  // UI wiring
+  overlay.querySelector('#cv-close').onclick = close;
+  const sl = overlay.querySelector('#cv-slider'); let deb = 0; sl.oninput = () => { overlay.querySelector('#cv-year').textContent = sl.value; clearTimeout(deb); deb = setTimeout(() => setYear(+sl.value), 180); };
+  overlay.querySelector('#cv-tod').oninput = e => { tod = +e.target.value; autoTime = false; overlay.querySelector('#cv-auto').checked = false; };
+  overlay.querySelector('#cv-auto').onchange = e => { autoTime = e.target.checked; };
+  overlay.querySelector('#cv-glow').onchange = e => { glowOn = e.target.checked; };
+  overlay.querySelector('#cv-film').onchange = e => { if (grade) grade.enabled = e.target.checked; };
+  overlay.querySelector('#cv-rot').onchange = e => { autoRot = e.target.checked; };
+  overlay.querySelector('#cv-play').onclick = togglePlay;
+  overlay.querySelector('#cv-street').onclick = streetView;
+  overlay.querySelector('#cv-over').onclick = () => flyCam(0, 0, built.Rc * 1.9, 0.8, 0.95);
+  window.addEventListener('resize', () => { if (active) resize(); });
+  window.addEventListener('keydown', e => { if (active && e.key === 'Escape') { e.stopPropagation(); close(); } }, true);
+  canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerup', e => { if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5) clickPick(e); });
+}
+let downAt = null, autoRotPause = false, playT = 0;
+function togglePlay() { const b = overlay.querySelector('#cv-play'); if (playT) { clearInterval(playT); playT = 0; b.textContent = '▶'; return; } b.textContent = '❚❚';
+  playT = setInterval(() => { let y2 = year + 10; if (y2 > 2060) y2 = 1700; overlay.querySelector('#cv-slider').value = y2; setYear(y2); }, 1400); }
+let composer = null, bloom = null, glowOn = true;
+function makeComposer() {
+  const w = window.innerWidth, h = window.innerHeight, pr = R3.getPixelRatio();
+  const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 });
+  composer = new EffectComposer(R3, rt); composer.addPass(new RenderPass(scene, camera));
+  bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.3, 0.55, 0.85); composer.addPass(bloom); composer.addPass(new OutputPass());
+  grade = new ShaderPass(GradeShader); composer.addPass(grade); setGrade(year || 2000);
+}
+// ---------- the look of each age: a period colour grade on top of the render ----------
+// engraving/oil-painting warmth for the 1700s, sepia photographs in the 1800s, early colour film, Kodachrome, clean digital, a cool projected future
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uSep: { value: 0 }, uSat: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uVig: { value: 0.2 }, uGrain: { value: 0 }, uTime: { value: 0 }, uLift: { value: 0 }, uFut: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uSep, uSat, uVig, uGrain, uTime, uLift, uFut; uniform vec3 uTint; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb; float l = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(vec3(l), col, uSat);
+      vec3 sep = vec3(l * 1.07 + 0.03, l * 0.92 + 0.02, l * 0.72); col = mix(col, sep, uSep);
+      col *= uTint; col = col * (1.0 - uLift) + uLift * vec3(0.92, 0.88, 0.8);
+      vec2 d = vUv - 0.5; float v = 1.0 - uVig * smoothstep(0.25, 0.85, length(d * vec2(1.25, 1.0))); col *= v;
+      col += (h(vUv * 913.0 + fract(uTime) * 37.0) - 0.5) * uGrain;
+      col += uFut * 0.025 * sin(vUv.y * 900.0) * smoothstep(0.3, 0.9, l);
+      gl_FragColor = vec4(col, c.a); }`
+};
+let grade = null;
+function setGrade(y) { if (!grade) return; const K = [ // year, sepia, saturation, tint, vignette, grain, lift
+    [1700, 0.42, 0.72, [1.06, 0.98, 0.86], 0.5, 0.055, 0.05], [1790, 0.34, 0.76, [1.05, 0.98, 0.88], 0.45, 0.05, 0.04], [1850, 0.28, 0.8, [1.04, 0.99, 0.9], 0.42, 0.05, 0.03],
+    [1900, 0.16, 0.84, [1.03, 1.0, 0.93], 0.36, 0.04, 0.02], [1935, 0.06, 0.92, [1.04, 1.0, 0.92], 0.3, 0.03, 0.01], [1965, 0.0, 1.08, [1.04, 1.0, 0.94], 0.26, 0.022, 0.0],
+    [1995, 0.0, 1.0, [1.0, 1.0, 0.98], 0.2, 0.008, 0], [2025, 0.0, 1.02, [1.0, 1.0, 1.0], 0.18, 0, 0], [2060, 0.0, 1.06, [0.94, 1.01, 1.07], 0.22, 0, 0]];
+  let a = K[0], b = K[K.length - 1]; for (let i = 0; i + 1 < K.length; i++) if (y >= K[i][0] && y <= K[i + 1][0]) { a = K[i]; b = K[i + 1]; break; }
+  const t = b[0] === a[0] ? 0 : Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))), L = (p, q) => p + (q - p) * t, u = grade.uniforms;
+  u.uSep.value = L(a[1], b[1]); u.uSat.value = L(a[2], b[2]); u.uTint.value.set(L(a[3][0], b[3][0]), L(a[3][1], b[3][1]), L(a[3][2], b[3][2]));
+  u.uVig.value = L(a[4], b[4]); u.uGrain.value = L(a[5], b[5]); u.uLift.value = L(a[6], b[6]); u.uFut.value = Math.max(0, Math.min(1, (y - 2030) / 25)); }
+function resize() { const w = window.innerWidth, h = window.innerHeight; R3.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (composer) { composer.setPixelRatio(R3.getPixelRatio()); composer.setSize(w, h); } }
+function setYear(y) { year = y; const keep = camera.position.clone().sub(controls.target); emitters = []; build(city, year); camera.position.copy(controls.target).add(keep.setLength(Math.min(keep.length(), built.Rc * 7))); hud(); }
+function sunUpdate(force) {
+  const el = Math.sin((tod - 0.25) * Math.PI * 2) * 1.15, az = tod * Math.PI * 2 + 0.6, dir = v3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).normalize();
+  sky.material.uniforms.sunPosition.value.copy(dir);
+  const day = smooth(-0.12, 0.25, dir.y), night = 1 - smooth(-0.18, 0.06, dir.y);
+  U.uNight.value = night;
+  const camD = camera.position.distanceTo(controls.target), span = Math.max(220, Math.min(2000, camD * 0.95));
+  sunL.position.copy(dir).multiplyScalar(3000).add(controls.target); sunL.target.position.copy(controls.target); sunL.intensity = 2.8 * day; sunL.color.setHSL(0.09, 0.8, lerp(0.62, 0.95, smooth(0, 0.5, dir.y)));
+  const sc = sunL.shadow.camera; if (Math.abs(sc.right - span) > span * 0.06) { sc.left = sc.bottom = -span; sc.right = sc.top = span; sc.near = 10; sc.far = 7000; sc.updateProjectionMatrix(); }
+  moonL.position.set(-dir.x, Math.max(0.3, -dir.y), -dir.z).multiplyScalar(3000); moonL.intensity = 0.35 * night;
+  hemi.intensity = 0.25 + 0.8 * day; hemi.color.setHSL(0.6, 0.5, lerp(0.25, 0.85, day));
+  stars.material.opacity = night * 0.9;
+  const fogC = new THREE.Color().setHSL(0.58, lerp(0.25, 0.35, day), lerp(0.06, 0.78, day)); if (dir.y < 0.2 && dir.y > -0.1) fogC.lerp(C('#f0a070'), 0.35 * (1 - Math.abs(dir.y - 0.05) / 0.15));
+  const haze = built && built.haze ? 0.4 : 0; if (haze) fogC.lerp(C('#9a8a70'), haze * day);
+  scene.fog.color.copy(fogC); scene.fog.near = camD * (haze ? 0.5 : 1.3); scene.fog.far = Math.max(3500, camD * (haze ? 3.2 : 7));
+  R3.toneMappingExposure = lerp(0.9, 0.55, day) + night * 0.35;
+  if (bloom) { const near = Math.min(1, camD / 900); bloom.strength = lerp(lerp(0.32, 0.6, near), 0.07, day) * (sky.visible && dir.y > -0.25 && dir.y < 0.2 ? 0.35 : 1); bloom.threshold = lerp(lerp(0.82, 0.62, near), 0.97, day); bloom.radius = lerp(0.45, 0.3, day); }
+  scene.background = night > 0.6 ? new THREE.Color().setHSL(0.62, 0.45, 0.05 + 0.03 * (1 - night)) : null; sky.visible = night < 0.9;
+  if (force || performance.now() - envTimer > 1500) { envTimer = performance.now(); const s2 = skyScene.userData.sky; s2.material.uniforms.sunPosition.value.copy(dir); Object.assign(s2.material.uniforms.turbidity, { value: 6 });
+    if (envRT) envRT.dispose(); envRT = pmrem.fromScene(skyScene, 0, 1, 2000); scene.environment = envRT.texture; scene.environmentIntensity = 0.15 + 0.85 * day; }
+}
+function frame(now) {
+  if (!active) return; raf = requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; const t = now / 1000; U.uTime.value = t;
+  if (autoTime) { tod = (tod + dt / 150) % 1; overlay.querySelector('#cv-tod').value = tod; }
+  sunUpdate(false);
+  controls.autoRotate = autoRot && !autoRotPause && now - lastInteract > 4000; controls.autoRotateSpeed = 0.35; controls.update();
+  for (const s of systems) s.update(dt, t);
+  if (!composer) makeComposer(); bloom.enabled = glowOn; if (grade) grade.uniforms.uTime.value = t; composer.render();
+}
+function clickPick(e) {
+  const rct = canvas.getBoundingClientRect(), m = new THREE.Vector2((e.clientX - rct.left) / rct.width * 2 - 1, -((e.clientY - rct.top) / rct.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(m, camera);
+  const objs = built.landmarks.filter(l => l.obj).map(l => l.obj), hit = rc.intersectObjects(objs, true)[0]; if (!hit) return;
+  let o = hit.object; while (o && !built.landmarks.find(l => l.obj === o)) o = o.parent; const lm = built.landmarks.find(l => l.obj === o); if (lm) focusLm(lm);
+}
+let streetIdx = 0;
+function streetView() { // stand on a real street near the centre and look down it; each press picks another street
+  const ls = (built.lines || []).filter(l => l.len > 260 && Math.abs(l.u) < built.Rc * 0.6).sort((a, b) => Math.abs(a.u) - Math.abs(b.u));
+  if (!ls.length) return flyCam(0, 0, 90, 0.8, 1.2);
+  const l = ls[streetIdx++ % Math.min(ls.length, 8)], v = Math.max(l.v0 + 40, Math.min(l.v1 - 160, -60)), [cx, cz] = l.pt(v, 0), [tx, tz] = l.pt(v + 140, 0);
+  const s0 = performance.now(), fromT = controls.target.clone(), fromP = camera.position.clone(), toT = v3(tx, 8, tz), toP = v3(cx, 13, cz); lastInteract = s0 + 20000; autoRot = false; overlay.querySelector('#cv-rot').checked = false;
+  (function st(now) { const u = Math.min(1, (now - s0) / 1600), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; controls.target.lerpVectors(fromT, toT, e); camera.position.lerpVectors(fromP, toP, e); if (u < 1) requestAnimationFrame(st); })(s0);
+}
+function flyCam(tx, tz, dist, yaw, pitch = 1.32) { // pitch: angle from vertical
+  const s0 = performance.now(), fromT = controls.target.clone(), fromP = camera.position.clone(), toT = v3(tx, 0, tz), toP = v3(tx + Math.cos(yaw) * Math.sin(pitch) * dist, Math.cos(pitch) * dist + 6, tz + Math.sin(yaw) * Math.sin(pitch) * dist); lastInteract = s0 + 6000;
+  (function st(now) { const u = Math.min(1, (now - s0) / 1400), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; controls.target.lerpVectors(fromT, toT, e); camera.position.lerpVectors(fromP, toP, e); if (u < 1) requestAnimationFrame(st); })(s0);
+}
+function focusLm(lm) {
+  const from = controls.target.clone(), to = v3(lm.x, 0, lm.z), off = camera.position.clone().sub(from), want = off.clone().setLength(Math.max(140, Math.min(off.length(), 420))), s0 = performance.now(); lastInteract = s0;
+  (function st(now) { const u = Math.min(1, (now - s0) / 900), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; controls.target.lerpVectors(from, to, e); camera.position.copy(controls.target).add(off.clone().lerp(want, e)); if (u < 1) requestAnimationFrame(st); })(s0);
+  const name = lm.k === 'WONDER' ? '★ ' + lm.w.n : lm.k === 'RAILSTN' ? 'Railway station' : lm.k === 'HALL' ? 'Town hall' : lm.k === 'FAITH_LOCAL' ? 'Parish church' : (DISTRICTS[lm.k] || [lm.k])[0];
+  const tip = overlay.querySelector('#cv-notes'); tip.dataset.focus = name; hudNotes();
+}
+// ---------- HUD ----------
+function hud() {
+  const c = city, y = year, b = built, popK = b.popK, si = snapIndex(y), pp = polAt(si, c.h);
+  const live = CITIES.map(x => [x, cityPop(x, y)]).filter(x => x[1] > 0).sort((a, z) => z[1] - a[1]), rank = live.findIndex(x => x[0] === c) + 1, p50 = cityPop(c, y - 50);
+  const yrs = []; for (let yy = 1700; yy <= 2060; yy += 5) yrs.push(yy);
+  const country = S.countries[c.c];
+  overlay.querySelector('#cv-year').textContent = y; overlay.querySelector('#cv-slider').value = y; setGrade(y);
+  overlay.querySelector('#cv-card').innerHTML = `<div class="kicker">City View · ${y} · ${ERA_NAME[b.era]}${y > 2025 ? ' (projected)' : ''}</div>
+    <h2 class="title">${esc(c.n)}</h2><div class="sub">${pp >= 0 ? `<span class="dot" style="background:${pcolor(pp)}"></span> ${esc(pdisplay(pp, y))} · ` : ''}today ${esc(country ? country.n : c.c)}</div>
+    ${statBlock([[popK > 0 ? fmtN(popK * 1000) : '—', 'People'], [rank ? '#' + rank : '—', 'On the map'], [p50 > 0 && popK > 0 ? ((popK / p50 - 1) * 100).toFixed(0) + '%' : '—', '50-yr growth']])}
+    <div class="sec">Districts · click to visit</div><div class="districts">${c.d.map(d => { const D = DISTRICTS[d[0]] || [d[0], '#ccc'], on = d[1] <= y, lm = b.landmarks.find(l => l.k === d[0]); return `<span class="dchip${on ? '' : ' fut'}" style="--c:${D[1]}" ${on && lm ? `onclick="CityView.focus('${d[0]}')"` : ''}>${D[0]}<em>${on ? 'since ' : 'from '}${d[1]}</em></span>`; }).join('')}
+    ${b.landmarks.filter(l => l.k === 'WONDER').map(l => `<span class="dchip" style="--c:#ffd166" onclick="CityView.focus('W:${l.w.id}')">★ ${esc(l.w.n)}</span>`).join('')}</div>
+    <div class="sec">Population 1700–2060</div>${spark(yrs.map(yy => cityPop(c, yy) * 1000), yrs, y)}${worksHtml()}`;
+  hudNotes();
+}
+function worksHtml() {
+  try { if (typeof mode === 'undefined' || mode !== 'campaign' || !state || typeof WORKS === 'undefined') return '';
+    if (!playerCities(state.year).includes(city)) return `<div class="sec">City works</div><div class="note">Not one of your cities in ${state.year}.</div>`;
+    if (Math.abs(year - state.year) > 4) return `<div class="sec">City works</div><div class="note">Return to ${state.year} to build here.</div>`;
+    return `<div class="sec">City works · ⚒ ${state.prod.toFixed(0)} stored</div><div class="works">` + WORKS.map(w => { const st = workStatus(city, w);
+      if (st.built) return `<div class="wk done"><b>✓ ${esc(w.n)}</b><em>built ${st.built}</em></div>`;
+      if (st.lock) return `<div class="wk lock"><b>${esc(w.n)}</b><em>${esc(st.lock)}</em></div>`;
+      return `<div class="wk"><b>${esc(w.n)}</b><em>${esc(w.d)}</em><button ${state.prod >= st.cost ? '' : 'disabled'} onclick="CityView.buildHere('${w.id}')">Build · ${st.cost.toFixed(0)} ⚒</button></div>`; }).join('') + '</div>';
+  } catch (e) { return ''; } }
+function buildHere(id) { if (!city || typeof buildWork !== 'function') return; if (buildWork(city.n, id)) { setYear(year); const w = WORKS.find(x => x.id === id); const lm = { park: null }[id]; overlay.querySelector('#cv-notes').dataset.focus = 'Built: ' + w.n; hudNotes(); } }
+function hudNotes() { const el = overlay.querySelector('#cv-notes'), f = el.dataset.focus; el.innerHTML = (f ? `<div class="cv-focus">📍 ${esc(f)}</div>` : '') + `<div class="kicker">What you're seeing</div>` + [...new Set(built.notes)].map(n => `<div>· ${esc(n)}</div>`).join('') + `<div class="note">Generated from this city's real population, districts and geography for ${year}. Buildings and street layout are illustrative, not a survey.</div>`; }
+function focus(k) { const lm = k.startsWith('W:') ? built.landmarks.find(l => l.k === 'WONDER' && l.w.id === k.slice(2)) : built.landmarks.find(l => l.k === k); if (lm) focusLm(lm); }
+
+// ---------- open / close ----------
+async function open(c, y) {
+  if (!R3) init();
+  overlay.classList.add('open'); document.body.classList.add('cv-open'); overlay.querySelector('#cv-card').innerHTML = '<div class="kicker">Loading the city…</div>';
+  await loadGeo(c);
+  city = c; year = Math.round((y || view.year) / 5) * 5; active = true; overlay.classList.add('open'); document.body.classList.add('cv-open');
+  overlay.querySelector('#cv-notes').dataset.focus = ''; resize(); emitters = []; build(c, year);
+  const Rc = built.Rc; controls.target.set(0, 0, 0); controls.maxDistance = Math.max(1200, Rc * 7);
+  const away = built.site.water ? Math.atan2(-built.site.water.z, -built.site.water.x) : 0.8; // look from land towards the water
+  camera.position.set(Math.cos(away) * Rc * 1.5, Rc * 0.8 + 70, Math.sin(away) * Rc * 1.5);
+  tod = 0.36; autoTime = overlay.querySelector('#cv-auto').checked; sunUpdate(true); hud(); last = performance.now(); raf = requestAnimationFrame(frame);
+}
+function close() { if (!overlay) return; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
+window.CityView = { buildHere, _built: () => built, _top: (h = 1900) => { controls.target.set(0, 0, 0); camera.position.set(0, h, 1); controls.update(); },  open, close, focus, get active() { return active; } };
