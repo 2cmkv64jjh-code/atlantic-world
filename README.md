@@ -93,12 +93,25 @@ streets over water (bridges) and spots where a ray test finds a building in the 
 
 ## More real plans
 
-45 cities have hand-entered plans. The 10 added last (Prague, Warsaw, Munich, Hamburg, Cairo, Oslo,
-Helsinki, Ottawa, Vancouver, Kyiv) take their geometry from OpenStreetMap by name with
-`tools/plan_from_osm.py city.pbf LAT,LON "Name|street" "Name|park"` and their years from published
-histories (e.g. Saxon Garden 1727, Marszałkowska 1757, Englischer Garten 1789, Esplanadi 1818,
-Rideau Canal 1832, Stanley Park 1888, Mönckebergstraße 1909). A few years are approximate
-(Letná Gardens, Vinohradská, Aleje Jerozolimskie, Bygdøy allé, Shevchenko Park).
+143 of the 145 cities have real plans: named parks, squares, boulevards and canals that appear in the
+year they were made.
+
+- 35 were entered by hand, and 10 more (Prague, Warsaw, Munich, Hamburg, Cairo, Oslo, Helsinki, Ottawa,
+  Vancouver, Kyiv) take their shapes from OpenStreetMap by name (`tools/plan_from_osm.py`) and their
+  years from published histories.
+- The other 98 come from a pipeline in `tools/plans/`:
+  1. `wdq.py` / `wdq2.py` ask Wikidata for parks, gardens, squares, streets and canals within 6–8 km of
+     each centre that carry a founding or opening date.
+  2. `wdrun2.py` + `geom_wd.py` find each item in the city's OSM extract by its `wikidata` tag (or exact
+     name) and turn it into a park outline or a street centreline.
+  3. `wd_assemble.py` keeps up to 9 per city, most-linked first, drops zoos, museums, bridges and the like,
+     and applies `fixes.json` (Wikidata dates that record a renaming, e.g. Bordeaux's boulevards in 1987).
+  4. `hand.py` adds researched features for cities Wikidata covers thinly (e.g. Buffalo's 1804 Ellicott
+     plan and Olmsted's Delaware Park, Kadriorg 1718, Al-Rashid Street 1916); `ca: 1` marks years known
+     only roughly. `final_plans.py` merges both.
+- Port-au-Prince and Alexandria have no plan yet: their key features are missing from OSM or sit
+  outside the game's city radius. Atlanta's two parks are placed from coordinates, as its OSM extract
+  is empty.
 
 ## Phones
 

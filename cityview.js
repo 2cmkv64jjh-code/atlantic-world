@@ -447,6 +447,550 @@ const PLANS = {
     { k: 'road', pts: [[34.0650, -118.2300], [34.1100, -118.1900], [34.1400, -118.1500]], w: 40, since: 1940, name: 'Arroyo Seco Parkway' },
     { k: 'park', c: [34.1365, -118.2940], rx: 2500, ry: 2000, since: 1896, name: 'Griffith Park' },
     { k: 'park', c: [34.0160, -118.2870], r: 450, since: 1872, name: 'Exposition Park' }] },
+  // 98 more (Dec 2026): Wikidata (dated parks, squares, streets near the centre) + hand picks; shapes from OpenStreetMap (tools/wd_*.py, tools/final_plans.py). ca: 1 = year known only roughly.
+  'Baltimore': { src: 'wd', items: [
+    { k: "park", c: [39.28893, -76.57927], rx: 339, ry: 519, rot: 87, since: 1827, name: "Patterson Park" },
+    { k: "park", c: [39.32312, -76.64412], rx: 628, ry: 1193, rot: 126, since: 1860, name: "Druid Hill Park" },
+    { k: "park", c: [39.27008, -76.60794], rx: 117, ry: 223, rot: 178, since: 1876, name: "Riverside Park" },
+    { k: "park", c: [39.27981, -76.60838], rx: 97, ry: 129, rot: 178, since: 1880, name: "Federal Hill Park" },
+    { k: "park", c: [39.2747, -76.65084], rx: 287, ry: 349, rot: 170, since: 1890, name: "Carroll Park" },
+    { k: "park", c: [39.33025, -76.57271], rx: 345, ry: 536, rot: 145, since: 1904, name: "Herring Run Park" }] },
+  'Charleston': { src: 'wd', items: [
+    { k: "park", c: [32.77703, -79.93059], rx: 30, ry: 43, rot: 174, since: 1818, name: "Washington Square (Charleston)" },
+    { k: "park", c: [32.77688, -79.94109], rx: 73, ry: 176, rot: 155, since: 1881, name: "Colonial Lake" },
+    { k: "park", c: [32.79722, -79.95278], rx: 16, ry: 44, rot: 59, since: 1922, name: "Allan Park" },
+    { k: "park", c: [32.78278, -79.94427], rx: 62, ry: 63, rot: 155, since: 1985, name: "Cannon Park" },
+    { k: "park", c: [32.75351, -79.91611], rx: 37, ry: 93, rot: 158, since: 2000, name: "Demetre Park" },
+    { k: "park", c: [32.78596, -79.93124], rx: 15, ry: 28, rot: 61, since: 2014, name: "Theodora Park" }] },
+  'Pittsburgh': { src: 'wd', items: [
+    { k: "park", c: [40.43463, -79.94215], rx: 724, ry: 758, rot: 100, since: 1889, name: "Schenley Park" },
+    { k: "park", c: [40.48182, -80.02006], rx: 542, ry: 599, rot: 173, since: 1894, name: "Riverview Park" },
+    { k: "park", c: [40.44093, -79.99747], rx: 34, ry: 42, rot: 116, since: 1953, name: "Mellon Square" },
+    { k: "park", c: [40.44031, -79.9955], rx: 27, ry: 46, rot: 115, since: 1984, name: "Mellon Green" },
+    { k: "park", c: [40.44085, -79.9928], rx: 47, ry: 73, rot: 71, since: 2021, name: "Frankie Pace Park" }] },
+  'Cleveland': { src: 'wd', items: [
+    { k: "park", c: [41.49967, -81.69369], rx: 83, ry: 91, rot: 56, plaza: 1, since: 1796, name: "Public Square" },
+    { k: "blvd", pts: [[41.4994, -81.6924], [41.5075, -81.6071]], w: 34, tree: 1, since: 1815, name: "Euclid Avenue", ca: 1 },
+    { k: "park", c: [41.50857, -81.61222], rx: 201, ry: 493, rot: 175, since: 1882, name: "Wade Park" },
+    { k: "park", c: [41.5252, -81.6242], rx: 221, ry: 1145, rot: 157, since: 1897, name: "Rockefeller Park" }] },
+  'Cincinnati': { src: 'wd', items: [
+    { k: "park", c: [39.10909, -84.51748], rx: 69, ry: 139, rot: 169, since: 1855, name: "Washington Park" },
+    { k: "park", c: [39.12149, -84.51904], rx: 126, ry: 155, rot: 25, since: 1955, name: "Bellevue Hill Park" },
+    { k: "park", c: [39.1014, -84.51604], rx: 44, ry: 71, rot: 169, plaza: 1, since: 2025, name: "Elm Street Plaza" }] },
+  'Buffalo': { src: 'wd', items: [
+    { k: "park", c: [42.8864, -78.8781], rx: 47, ry: 47, rot: 108, plaza: 1, since: 1804, name: "Niagara Square (Ellicott plan)" },
+    { k: "blvd", pts: [[42.8871, -78.8779], [42.9199, -78.868]], w: 34, tree: 1, since: 1804, name: "Delaware Avenue" },
+    { k: "park", c: [42.8857, -78.8738], rx: 27, ry: 33, rot: 105, plaza: 1, since: 1804, name: "Lafayette Square" },
+    { k: "park", c: [42.9363, -78.8584], rx: 407, ry: 758, rot: 100, since: 1876, name: "Delaware Park (Olmsted)" }] },
+  'Milwaukee': { src: 'wd', items: [
+    { k: "park", c: [43.06895, -87.89152], rx: 157, ry: 227, rot: 90, since: 1890, name: "Riverside Park" },
+    { k: "park", c: [43.05288, -87.96765], rx: 346, ry: 497, rot: 0, since: 1892, name: "Washington Park" },
+    { k: "park", c: [43.04528, -87.95983], rx: 67, ry: 73, rot: 90, since: 2024, name: "Davidson Park" }] },
+  'Minneapolis': { src: 'wd', items: [
+    { k: "park", c: [44.96985, -93.2843], rx: 206, ry: 216, rot: 5, since: 1849, name: "Loring Park" },
+    { k: "park", c: [44.96678, -93.26837], rx: 49, ry: 64, rot: 0, plaza: 1, since: 1882, name: "Franklin Steele Square" },
+    { k: "park", c: [44.94259, -93.25714], rx: 251, ry: 339, rot: 180, since: 1887, name: "Powderhorn Park" },
+    { k: "park", c: [44.98008, -93.32283], rx: 604, ry: 967, rot: 0, since: 1899, name: "Theodore Wirth Park" },
+    { k: "park", c: [44.983, -93.26723], rx: 26, ry: 74, rot: 45, since: 1908, name: "Gateway Park" },
+    { k: "park", c: [44.97761, -93.25318], rx: 79, ry: 138, rot: 121, since: 2007, name: "Gold Medal Park" }] },
+  'Atlanta': { src: 'wd', items: [
+    { k: "park", c: [33.7851, -84.3738], rx: 380, ry: 620, rot: 0, since: 1904, name: "Piedmont Park", ca: 1 },
+    { k: "park", c: [33.7603, -84.3931], rx: 150, ry: 190, rot: 0, since: 1996, name: "Centennial Olympic Park" }] },
+  'Miami': { src: 'wd', items: [
+    { k: "canal", pts: [[25.80044, -80.12746], [25.79123, -80.14487]], w: 30, since: 1912, name: "Collins Canal" },
+    { k: "park", c: [25.77533, -80.18624], rx: 133, ry: 280, rot: 170, since: 1925, name: "Bayfront Park" },
+    { k: "park", c: [25.79559, -80.1355], rx: 47, ry: 70, rot: 179, since: 1962, name: "Miami Beach Botanical Garden" },
+    { k: "park", c: [25.72532, -80.24254], rx: 32, ry: 207, rot: 133, since: 1973, name: "The Barnacle Historic State Park" },
+    { k: "park", c: [25.78406, -80.18703], rx: 124, ry: 189, rot: 88, since: 1976, name: "Maurice A. Ferré Park" },
+    { k: "park", c: [25.78068, -80.12992], rx: 73, ry: 708, rot: 10, since: 1985, name: "Lummus Park" }] },
+  'Houston': { src: 'wd', items: [
+    { k: "park", c: [29.71457, -95.38874], rx: 649, ry: 859, rot: 17, since: 1914, name: "Hermann Park" },
+    { k: "park", c: [29.77888, -95.38424], rx: 169, ry: 280, rot: 80, since: 1915, name: "Stude Park" },
+    { k: "park", c: [29.77739, -95.36718], rx: 49, ry: 54, rot: 17, since: 1920, name: "Hogg Park" },
+    { k: "park", c: [29.80248, -95.35827], rx: 85, ry: 90, rot: 89, since: 1965, name: "Irvington Park" },
+    { k: "park", c: [29.75321, -95.3596], rx: 115, ry: 134, rot: 35, since: 2008, name: "Discovery Green" },
+    { k: "park", c: [29.7211, -95.38743], rx: 79, ry: 123, rot: 125, since: 2014, name: "McGovern Centennial Gardens" }] },
+  'Dallas': { src: 'wd', items: [
+    { k: "park", c: [32.80031, -96.81292], rx: 207, ry: 226, rot: 46, since: 1914, name: "Reverchon Park" },
+    { k: "park", c: [32.78264, -96.79853], rx: 26, ry: 64, rot: 73, since: 1976, name: "Thanks-Giving Square" },
+    { k: "park", c: [32.77601, -96.8006], rx: 80, ry: 143, rot: 85, since: 1994, name: "Pioneer Plaza" },
+    { k: "park", c: [32.77963, -96.80217], rx: 33, ry: 59, rot: 76, since: 2012, name: "Civic Garden" }] },
+  'San Antonio': { src: 'wd', items: [
+    { k: "park", c: [29.4259, -98.4867], rx: 34, ry: 45, rot: 9, plaza: 1, since: 1724, name: "Alamo Plaza", ca: 1 },
+    { k: "park", c: [29.4246, -98.4935], rx: 42, ry: 46, rot: 8, plaza: 1, since: 1731, name: "Main Plaza" },
+    { k: "park", c: [29.4281, -98.48915], rx: 57, ry: 58, rot: 90, since: 1870, name: "Travis Park" },
+    { k: "park", c: [29.4563, -98.4748], rx: 428, ry: 954, rot: 29, since: 1899, name: "Brackenridge Park" }] },
+  'Denver': { src: 'wd', items: [
+    { k: "park", c: [39.74563, -104.95025], rx: 683, ry: 906, rot: 90, since: 1880, name: "City Park" },
+    { k: "park", c: [39.7346, -104.9664], rx: 631, ry: 674, rot: 0, since: 1907, name: "Cheesman Park", ca: 1 },
+    { k: "blvd", pts: [[39.7565, -105.0162], [39.7494, -105.0041], [39.7267, -104.9874]], w: 34, tree: 1, since: 1910, name: "Speer Boulevard", ca: 1 },
+    { k: "park", c: [39.7392, -104.989], rx: 127, ry: 137, rot: 0, since: 1919, name: "Civic Center Park" },
+    { k: "park", c: [39.73207, -104.96136], rx: 144, ry: 217, rot: 89, since: 1951, name: "Denver Botanic Gardens" },
+    { k: "blvd", pts: [[39.7545, -105.0036], [39.7539, -105.0035]], w: 34, tree: 1, since: 1982, name: "16th Street Mall" }] },
+  'Phoenix': { src: 'wd', items: [
+    { k: "blvd", pts: [[33.4518, -112.0738], [33.5093, -112.0738]], w: 34, tree: 1, since: 1870, name: "Central Avenue", ca: 1 },
+    { k: "blvd", pts: [[33.4476, -112.1518], [33.4476, -112.126]], w: 26, since: 1870, name: "Washington Street", ca: 1 },
+    { k: "park", c: [33.475, -112.0893], rx: 215, ry: 227, rot: 0, since: 1938, name: "Encanto Park", ca: 1 },
+    { k: "park", c: [33.4532, -112.07447], rx: 55, ry: 85, rot: 0, since: 2009, name: "Phoenix Civic Space Park" }] },
+  'Las Vegas': { src: 'wd', items: [
+    { k: "blvd", pts: [[36.1458, -115.1013], [36.1602, -115.1195]], w: 26, since: 1905, name: "Fremont Street" },
+    { k: "blvd", pts: [[36.1029, -115.1728], [36.1209, -115.172], [36.1692, -115.1406]], w: 34, tree: 1, since: 1941, name: "The Strip (Las Vegas Boulevard)", ca: 1 }] },
+  'San Jose': { src: 'wd', items: [
+    { k: "park", c: [37.35224, -121.88442], rx: 95, ry: 155, rot: 149, since: 1922, name: "Backesto Park" },
+    { k: "park", c: [37.33389, -121.92263], rx: 82, ry: 98, rot: 46, since: 1927, name: "Rosicrucian Park" },
+    { k: "park", c: [37.33178, -121.9286], rx: 102, ry: 134, rot: 46, since: 1927, name: "San Jose Municipal Rose Garden" },
+    { k: "park", c: [37.36678, -121.94109], rx: 18, ry: 23, rot: 1, since: 1956, name: "Memorial Cross Park" },
+    { k: "park", c: [37.34591, -121.90807], rx: 298, ry: 615, rot: 141, since: 2005, name: "Guadalupe River Park & Gardens" },
+    { k: "park", c: [37.35064, -121.89372], rx: 23, ry: 42, rot: 149, since: 2023, name: "Heinlenville Park" }] },
+  'San Diego': { src: 'wd', items: [
+    { k: "park", c: [32.7134, -117.16772], rx: 42, ry: 95, rot: 17, since: 1850, name: "Pantoja Park" },
+    { k: "park", c: [32.73164, -117.14595], rx: 1171, ry: 1341, rot: 0, since: 1868, name: "Balboa Park" },
+    { k: "park", c: [32.70017, -117.14308], rx: 115, ry: 134, rot: 130, since: 1970, name: "Chicano Park" },
+    { k: "park", c: [32.70974, -117.16434], rx: 42, ry: 72, rot: 18, since: 1996, name: "Children's Park" },
+    { k: "park", c: [32.71511, -117.16152], rx: 33, ry: 54, rot: 180, since: 2016, name: "Horton Plaza Park" }] },
+  'Seattle': { src: 'wd', items: [
+    { k: "park", c: [47.61913, -122.34105], rx: 61, ry: 94, rot: 90, since: 1883, name: "Denny Park" },
+    { k: "park", c: [47.60044, -122.31241], rx: 46, ry: 65, rot: 90, since: 1907, name: "Wisteria Park" },
+    { k: "park", c: [47.58596, -122.28924], rx: 144, ry: 223, rot: 112, since: 1910, name: "Colman Park" },
+    { k: "park", c: [47.613, -122.33738], rx: 22, ry: 22, rot: 47, plaza: 1, since: 1913, name: "McGraw Square" },
+    { k: "park", c: [47.6357, -122.29532], rx: 342, ry: 714, rot: 3, since: 1934, name: "Washington Park Arboretum" },
+    { k: "park", c: [47.62691, -122.33747], rx: 102, ry: 135, rot: 91, since: 2010, name: "Lake Union Park" }] },
+  'Portland': { src: 'wd', items: [
+    { k: "park", c: [45.51926, -122.70547], rx: 61, ry: 102, rot: 179, since: 1917, name: "International Rose Test Garden" },
+    { k: "park", c: [45.51598, -122.71629], rx: 352, ry: 555, rot: 171, since: 1928, name: "Hoyt Arboretum" },
+    { k: "park", c: [45.50931, -122.67984], rx: 22, ry: 42, rot: 110, since: 1966, name: "Lovejoy Fountain Park" },
+    { k: "park", c: [45.51874, -122.70813], rx: 100, ry: 115, rot: 78, since: 1967, name: "Portland Japanese Garden" },
+    { k: "park", c: [45.52671, -122.69148], rx: 37, ry: 89, rot: 88, since: 1977, name: "Couch Park" },
+    { k: "park", c: [45.52905, -122.68185], rx: 34, ry: 35, rot: 89, plaza: 1, since: 2000, name: "Jamison Square" }] },
+  'Salt Lake City': { src: 'wd', items: [
+    { k: "park", c: [40.74573, -111.87404], rx: 254, ry: 496, rot: 180, since: 1882, name: "Liberty Park" },
+    { k: "park", c: [40.74722, -111.91933], rx: 209, ry: 213, rot: 91, since: 1918, name: "Jordan Park" },
+    { k: "park", c: [40.7643, -111.88972], rx: 63, ry: 83, rot: 90, plaza: 1, since: 1993, name: "Gallivan Center" },
+    { k: "park", c: [40.77222, -111.88773], rx: 43, ry: 69, rot: 180, since: 1995, name: "City Creek Park" },
+    { k: "park", c: [40.77122, -111.88734], rx: 44, ry: 74, rot: 78, since: 1995, name: "Brigham Young Historic Park" }] },
+  'Nashville': { src: 'wd', items: [
+    { k: "blvd", pts: [[36.1623, -86.7744], [36.1543, -86.7929], [36.1482, -86.7992]], w: 26, since: 1800, name: "Broadway", ca: 1 },
+    { k: "park", c: [36.14948, -86.81298], rx: 303, ry: 370, rot: 148, since: 1903, name: "Centennial Park" },
+    { k: "park", c: [36.17105, -86.78764], rx: 76, ry: 357, rot: 152, since: 1996, name: "Bicentennial Mall State Park" }] },
+  'Kansas City': { src: 'wd', items: [
+    { k: "park", c: [39.11599, -94.54259], rx: 342, ry: 1336, rot: 75, since: 1899, name: "Kessler Park" },
+    { k: "park", c: [39.0757, -94.5905], rx: 261, ry: 567, rot: 3, since: 1903, name: "Penn Valley Park", ca: 1 },
+    { k: "blvd", pts: [[39.0407, -94.5861], [39.0384, -94.6002], [39.033, -94.6058], [39.0282, -94.6037]], w: 34, tree: 1, since: 1914, name: "Ward Parkway", ca: 1 }] },
+  'Anchorage': { src: 'wd', items: [
+    { k: "blvd", pts: [[61.2185, -149.8832], [61.2186, -149.9037]], w: 34, tree: 1, since: 1915, name: "4th Avenue", ca: 1 },
+    { k: "park", c: [61.2132, -149.8976], rx: 47, ry: 822, rot: 90, since: 1923, name: "Delaney Park Strip", ca: 1 }] },
+  'Calgary': { src: 'wd', items: [
+    { k: "park", c: [51.05882, -114.08853], rx: 163, ry: 184, rot: 180, since: 1911, name: "Riley Park" },
+    { k: "park", c: [51.038, -114.08065], rx: 15, ry: 78, rot: 90, plaza: 1, since: 1915, name: "Tomkins Park" },
+    { k: "park", c: [51.05526, -114.07061], rx: 140, ry: 371, rot: 91, since: 1947, name: "Prince's Island Park" },
+    { k: "park", c: [51.05262, -114.06417], rx: 31, ry: 67, rot: 118, since: 1982, name: "Sien Lok Park" },
+    { k: "park", c: [51.03764, -113.99035], rx: 15, ry: 55, rot: 90, since: 2019, name: "Unity Park" }] },
+  'Halifax': { src: 'wd', items: [
+    { k: "park", c: [44.64966, -63.58917], rx: 173, ry: 214, rot: 56, since: 1749, name: "Halifax Common" },
+    { k: "park", c: [44.64819, -63.57496], rx: 25, ry: 80, rot: 160, plaza: 1, since: 1749, name: "Grand Parade" },
+    { k: "park", c: [44.62299, -63.56841], rx: 466, ry: 520, rot: 168, since: 1866, name: "Point Pleasant Park" },
+    { k: "park", c: [44.64292, -63.58216], rx: 125, ry: 163, rot: 70, since: 1867, name: "Halifax Public Gardens" },
+    { k: "park", c: [44.6292, -63.60221], rx: 366, ry: 384, rot: 154, since: 1908, name: "Sir Sandford Fleming Park" }] },
+  'Winnipeg': { src: 'wd', items: [
+    { k: "park", c: [49.88506, -97.16723], rx: 67, ry: 127, rot: 3, since: 1894, name: "Vimy Ridge Memorial Park" },
+    { k: "park", c: [49.94352, -97.10297], rx: 267, ry: 465, rot: 116, since: 1909, name: "Kildonan Park" },
+    { k: "park", c: [49.89915, -97.12143], rx: 109, ry: 533, rot: 80, since: 1924, name: "Whittier Park" },
+    { k: "park", c: [49.8881, -97.13019], rx: 264, ry: 342, rot: 156, since: 1989, name: "The Forks National Historic Site" }] },
+  "St. John's": { src: 'wd', items: [
+    { k: "blvd", pts: [[47.5709, -52.6974], [47.5619, -52.7098], [47.5543, -52.714]], w: 26, since: 1700, name: "Water Street" },
+    { k: "park", c: [47.57154, -52.70834], rx: 95, ry: 173, rot: 161, since: 1864, name: "Bannerman Park" },
+    { k: "park", c: [47.52283, -52.75339], rx: 291, ry: 694, rot: 35, since: 1914, name: "Bowring Park" }] },
+  'Guadalajara': { src: 'wd', items: [
+    { k: "park", c: [20.6762, -103.3469], rx: 39, ry: 46, rot: 178, plaza: 1, since: 1700, name: "Plaza de Armas" },
+    { k: "blvd", pts: [[20.6753, -103.3434], [20.6748, -103.3594]], w: 34, tree: 1, since: 1880, name: "Avenida Juárez", ca: 1 },
+    { k: "park", c: [20.6595, -103.3481], rx: 177, ry: 209, rot: 92, since: 1890, name: "Parque Agua Azul", ca: 1 },
+    { k: "blvd", pts: [[20.6789, -103.3689], [20.6672, -103.3687]], w: 34, tree: 1, since: 1900, name: "Avenida Chapultepec", ca: 1 },
+    { k: "park", c: [20.70202, -103.3253], rx: 56, ry: 57, rot: 68, plaza: 1, since: 1967, name: "Plaza Nuevo Progreso" }] },
+  'Monterrey': { src: 'wd', items: [
+    { k: "park", c: [25.67133, -100.30947], rx: 142, ry: 308, rot: 9, plaza: 1, since: 1984, name: "Macroplaza" },
+    { k: "park", c: [25.67698, -100.2854], rx: 378, ry: 905, rot: 72, since: 1988, name: "Fundidora park" },
+    { k: "park", c: [25.67367, -100.31012], rx: 29, ry: 45, rot: 6, plaza: 1, since: 2001, name: "Plaza de los Desaparecidos" }] },
+  'Puebla': { src: 'wd', items: [
+    { k: "park", c: [19.0437, -98.1981], rx: 42, ry: 86, rot: 118, plaza: 1, since: 1700, name: "Zócalo (Plaza de la Constitución)" },
+    { k: "blvd", pts: [[19.05364, -98.22243], [19.04654, -98.20849]], w: 26, since: 1901, name: "Avenida Juárez" },
+    { k: "park", c: [19.04678, -98.2078], rx: 46, ry: 244, rot: 28, since: 1940, name: "Paseo Bravo" }] },
+  'Veracruz': { src: 'wd', items: [
+    { k: "park", c: [19.2002, -96.1385], rx: 26, ry: 32, rot: 56, plaza: 1, since: 1700, name: "Zócalo" },
+    { k: "blvd", pts: [[19.1182, -96.1053], [19.1171, -96.1053]], w: 34, tree: 1, since: 1900, name: "Malecón", ca: 1 }] },
+  'Santo Domingo': { src: 'wd', items: [
+    { k: "park", c: [18.4735, -69.884], rx: 36, ry: 50, rot: 79, plaza: 1, since: 1700, name: "Parque Colón (Plaza Mayor)" },
+    { k: "blvd", pts: [[18.4714, -69.8823], [18.4755, -69.883]], w: 26, since: 1700, name: "Calle Las Damas" },
+    { k: "blvd", pts: [[18.4646, -69.894], [18.4556, -69.9164], [18.4514, -69.9221]], w: 34, tree: 1, since: 1936, name: "Malecón (Avenida George Washington)", ca: 1 }] },
+  'Kingston': { src: 'wd', items: [
+    { k: "blvd", pts: [[17.9808, -76.7918], [17.9789, -76.7928], [17.9768, -76.7924], [17.9719, -76.7927]], w: 26, since: 1700, name: "King Street" }] },
+  'San Juan': { src: 'wd', items: [
+    { k: "park", c: [18.46529, -66.11668], rx: 15, ry: 47, rot: 76, plaza: 1, since: 1700, name: "Plaza de Armas de San Juan" },
+    { k: "blvd", pts: [[18.4675, -66.1188], [18.4675, -66.1186], [18.464, -66.1177]], w: 26, since: 1700, name: "Calle del Cristo" },
+    { k: "blvd", pts: [[18.4652, -66.1195], [18.4641, -66.1197], [18.4636, -66.1189]], w: 34, tree: 1, since: 1853, name: "Paseo de la Princesa", ca: 1 }] },
+  'Guatemala City': { src: 'wd', items: [
+    { k: "park", c: [14.64182, -90.51329], rx: 69, ry: 74, rot: 99, since: 1776, name: "Plaza de la Constitución" },
+    { k: "blvd", pts: [[14.61528, -90.51417], [14.59511, -90.51786]], w: 26, since: 1895, name: "Avenida Reforma" }] },
+  'Panama City': { src: 'wd', items: [
+    { k: "park", c: [8.9525, -79.5347], rx: 24, ry: 38, rot: 6, plaza: 1, since: 1700, name: "Plaza de la Independencia" },
+    { k: "blvd", pts: [[8.9749, -79.5348], [8.9675, -79.5396], [8.96, -79.5412], [8.9536, -79.5385]], w: 34, tree: 1, since: 1700, name: "Avenida Central", ca: 1 }] },
+  'Manchester': { src: 'wd', items: [
+    { k: "canal", pts: [[53.47919, -2.25803], [53.47566, -2.24541]], w: 30, since: 1839, name: "Manchester and Salford Junction Canal" },
+    { k: "park", c: [53.46007, -2.15567], rx: 171, ry: 338, rot: 57, since: 1843, name: "Debdale Park" },
+    { k: "park", c: [53.48107, -2.23697], rx: 40, ry: 63, rot: 120, since: 1914, name: "Piccadilly Gardens" },
+    { k: "park", c: [53.47476, -2.22545], rx: 53, ry: 129, rot: 96, since: 2022, name: "Mayfield Park" }] },
+  'Liverpool': { src: 'wd', items: [
+    { k: "park", c: [53.39386, -3.04215], rx: 308, ry: 590, rot: 115, since: 1847, name: "Birkenhead Park" },
+    { k: "park", c: [53.43452, -2.96197], rx: 254, ry: 410, rot: 110, since: 1870, name: "Stanley Park" },
+    { k: "park", c: [53.38214, -2.93799], rx: 379, ry: 695, rot: 158, since: 1872, name: "Sefton Park" },
+    { k: "park", c: [53.41561, -2.96229], rx: 40, ry: 133, rot: 177, since: 1914, name: "Grant Gardens" },
+    { k: "park", c: [53.4175, -2.91101], rx: 64, ry: 115, rot: 84, since: 1930, name: "Doric Park" },
+    { k: "park", c: [53.35798, -2.98281], rx: 207, ry: 319, rot: 148, since: 2014, name: "Port Sunlight River Park" }] },
+  'Birmingham': { src: 'wd', items: [
+    { k: "park", c: [52.4512, -1.9032], rx: 212, ry: 433, rot: 38, since: 1873, name: "Cannon Hill Park", ca: 1 },
+    { k: "blvd", pts: [[52.4901, -1.8894], [52.486, -1.8917]], w: 26, since: 1878, name: "Corporation Street", ca: 1 },
+    { k: "park", c: [52.4797, -1.9026], rx: 44, ry: 53, rot: 61, plaza: 1, since: 1888, name: "Victoria Square", ca: 1 },
+    { k: "park", c: [52.49343, -1.83858], rx: 259, ry: 269, rot: 180, since: 1904, name: "Ward End Park" },
+    { k: "park", c: [52.48228, -1.88589], rx: 40, ry: 153, rot: 74, since: 2011, name: "Eastside City Park" }] },
+  'Leeds': { src: 'wd', items: [
+    { k: "canal", pts: [[53.78308, -1.5225], [53.77331, -1.49546], [53.76581, -1.49176], [53.76527, -1.46363]], w: 30, since: 1700, name: "Aire and Calder Navigation" },
+    { k: "park", c: [53.83923, -1.49713], rx: 395, ry: 484, rot: 107, since: 1872, name: "Roundhay Park" },
+    { k: "park", c: [53.75641, -1.54873], rx: 624, ry: 749, rot: 73, since: 1920, name: "Middleton Park" },
+    { k: "park", c: [53.80488, -1.55514], rx: 15, ry: 18, rot: 0, since: 2013, name: "Sustainable Garden" }] },
+  'Glasgow': { src: 'wd', items: [
+    { k: "park", c: [55.87961, -4.29134], rx: 119, ry: 199, rot: 121, since: 1817, name: "Glasgow Botanic Gardens" },
+    { k: "park", c: [55.86913, -4.28596], rx: 250, ry: 439, rot: 85, since: 1852, name: "Kelvingrove Park" },
+    { k: "park", c: [55.82987, -4.2529], rx: 107, ry: 212, rot: 89, since: 1884, name: "Cathkin Park" },
+    { k: "park", c: [55.88528, -4.27321], rx: 222, ry: 264, rot: 66, since: 1892, name: "Ruchill Park" }] },
+  'Belfast': { src: 'wd', items: [
+    { k: "blvd", pts: [[54.5972, -5.9314], [54.5973, -5.9289]], w: 26, since: 1785, name: "Donegall Square", ca: 1 },
+    { k: "park", c: [54.58112, -5.93169], rx: 175, ry: 266, rot: 133, since: 1828, name: "Botanic Gardens" },
+    { k: "park", c: [54.5862, -5.9159], rx: 218, ry: 558, rot: 20, since: 1871, name: "Ormeau Park" },
+    { k: "blvd", pts: [[54.5992, -5.9303], [54.6021, -5.9315], [54.6034, -5.9302]], w: 34, tree: 1, since: 1881, name: "Royal Avenue" },
+    { k: "park", c: [54.59838, -5.89041], rx: 27, ry: 44, rot: 85, plaza: 1, since: 2016, name: "CS Lewis Square" }] },
+  'Lyon': { src: 'wd', items: [
+    { k: "blvd", pts: [[45.74687, 4.82429], [45.74146, 4.81968]], w: 26, since: 1826, name: "cours Charlemagne" },
+    { k: "park", c: [45.77867, 4.8534], rx: 521, ry: 625, rot: 1, since: 1857, name: "parc de la Tête d'Or" },
+    { k: "blvd", pts: [[45.71459, 4.80557], [45.71681, 4.80955], [45.71701, 4.81256]], w: 26, since: 1862, name: "rue de la République" },
+    { k: "blvd", pts: [[45.77157, 4.81677], [45.77372, 4.82367], [45.77446, 4.83301]], w: 34, tree: 1, since: 1865, name: "boulevard de la Croix-Rousse" },
+    { k: "park", c: [45.77545, 4.8162], rx: 115, ry: 126, rot: 81, since: 1913, name: "Parc de la Cerisaie" },
+    { k: "park", c: [45.7682, 4.90141], rx: 81, ry: 104, rot: 176, since: 1966, name: "Parc de la Commune-de-Paris" },
+    { k: "park", c: [45.75516, 4.82202], rx: 26, ry: 46, rot: 64, since: 2001, name: "Jardin des Curiosités" },
+    { k: "park", c: [45.78799, 4.87558], rx: 195, ry: 687, rot: 74, since: 2002, name: "Parc de la Feyssine" },
+    { k: "park", c: [45.74503, 4.8546], rx: 199, ry: 244, rot: 108, since: 2013, name: "Parc Sergent Blandan" }] },
+  'Marseille': { src: 'wd', items: [
+    { k: "blvd", pts: [[43.29528, 5.37444], [43.29892, 5.38496]], w: 26, since: 1700, name: "La Canebière" },
+    { k: "blvd", pts: [[43.2992, 5.3764], [43.2965, 5.378]], w: 26, since: 1700, name: "Cours Belsunce" },
+    { k: "blvd", pts: [[43.2618, 5.3748], [43.2677, 5.3841]], w: 34, tree: 1, since: 1839, name: "Avenue du Prado", ca: 1 },
+    { k: "park", c: [43.26, 5.382], rx: 227, ry: 312, rot: 70, since: 1860, name: "Parc Borély", ca: 1 },
+    { k: "blvd", pts: [[43.29955, 5.37159], [43.30494, 5.36714]], w: 26, since: 1864, name: "rue de la République" }] },
+  'Bordeaux': { src: 'wd', items: [
+    { k: "blvd", pts: [[44.8417, -0.5797], [44.8421, -0.5745]], w: 26, since: 1740, name: "Cours de l'Intendance", ca: 1 },
+    { k: "park", c: [44.849, -0.5784], rx: 145, ry: 239, rot: 112, since: 1746, name: "Jardin Public" },
+    { k: "park", c: [44.84146, -0.57015], rx: 41, ry: 62, rot: 163, plaza: 1, since: 1749, name: "place de la Bourse" },
+    { k: "park", c: [44.8456, -0.5731], rx: 89, ry: 174, rot: 83, plaza: 1, since: 1820, name: "Esplanade des Quinconces", ca: 1 }] },
+  'Lille': { src: 'wd', items: [
+    { k: "park", c: [50.6022, 3.0912], rx: 46, ry: 100, rot: 143, plaza: 1, since: 1700, name: "Grand Place" },
+    { k: "blvd", pts: [[50.6283, 3.0694], [50.6374, 3.0516]], w: 34, tree: 1, since: 1860, name: "Boulevard de la Liberté", ca: 1 },
+    { k: "park", c: [50.6367, 3.0491], rx: 66, ry: 168, rot: 70, since: 1863, name: "Jardin Vauban" }] },
+  'Toulouse': { src: 'wd', items: [
+    { k: "park", c: [43.59287, 1.45129], rx: 123, ry: 172, rot: 175, since: 1730, name: "Jardin des Plantes, Toulouse" },
+    { k: "canal", pts: [[43.60376, 1.43406], [43.60511, 1.43402], [43.61097, 1.41824]], w: 30, since: 1776, name: "Canal de Brienne" },
+    { k: "park", c: [43.61142, 1.46202], rx: 23, ry: 57, rot: 137, since: 1839, name: "jardin Félix-Tisserand" }] },
+  'Rotterdam': { src: 'wd', items: [
+    { k: "park", c: [51.90614, 4.47032], rx: 242, ry: 326, rot: 164, since: 1855, name: "Het Park" },
+    { k: "blvd", pts: [[51.9163, 4.47993], [51.9151, 4.47508]], w: 26, since: 1871, name: "Witte de Withstraat" },
+    { k: "blvd", pts: [[51.9212, 4.45533], [51.92234, 4.4625]], w: 26, since: 1886, name: "Beukelsdijk" },
+    { k: "park", c: [51.90035, 4.50064], rx: 65, ry: 84, rot: 31, plaza: 1, since: 1900, name: "Afrikaanderplein" },
+    { k: "blvd", pts: [[51.92396, 4.47788], [51.91805, 4.48078]], w: 26, since: 1922, name: "Coolsingel" },
+    { k: "park", c: [51.92372, 4.47042], rx: 57, ry: 63, rot: 86, plaza: 1, since: 1949, name: "Stationsplein" },
+    { k: "park", c: [51.92086, 4.4738], rx: 46, ry: 64, rot: 173, plaza: 1, since: 1957, name: "Schouwburgplein" },
+    { k: "park", c: [51.91663, 4.47339], rx: 44, ry: 82, rot: 150, plaza: 1, since: 1961, name: "Eendrachtsplein" },
+    { k: "park", c: [51.90585, 4.40616], rx: 15, ry: 26, rot: 51, plaza: 1, since: 1994, name: "Wilhelminaplein" }] },
+  'Antwerp': { src: 'wd', items: [
+    { k: "blvd", pts: [[51.21568, 4.40213], [51.21778, 4.40028], [51.21879, 4.40035]], w: 26, since: 1700, name: "Kammenstraat" },
+    { k: "blvd", pts: [[51.2184, 4.4053], [51.218, 4.4108], [51.2184, 4.4128]], w: 26, since: 1700, name: "Meir" },
+    { k: "park", c: [51.21971, 4.41801], rx: 19, ry: 35, rot: 104, plaza: 1, since: 1860, name: "Franklin Rooseveltplaats" },
+    { k: "park", c: [51.212, 4.4145], rx: 180, ry: 202, rot: 41, since: 1867, name: "Stadspark", ca: 1 },
+    { k: "blvd", pts: [[51.2121, 4.4094], [51.2152, 4.4136]], w: 26, since: 1870, name: "The Leien (Frankrijklei)", ca: 1 }] },
+  'Frankfurt': { src: 'wd', items: [
+    { k: "park", c: [50.12722, 8.65815], rx: 143, ry: 147, rot: 133, since: 1774, name: "Botanischer Garten Frankfurt am Main" },
+    { k: "blvd", pts: [[50.10769, 8.66572], [50.11038, 8.67531], [50.11175, 8.67674]], w: 26, since: 1800, name: "Kaiserstraße" },
+    { k: "park", c: [50.10886, 8.67365], rx: 26, ry: 88, rot: 62, plaza: 1, since: 1810, name: "Willy-Brandt-Platz" },
+    { k: "park", c: [50.11681, 8.67951], rx: 21, ry: 22, rot: 103, plaza: 1, since: 1810, name: "Eschenheimer Tor" },
+    { k: "park", c: [50.11116, 8.68126], rx: 36, ry: 59, rot: 74, plaza: 1, since: 1833, name: "Paulsplatz" },
+    { k: "park", c: [50.10694, 8.67495], rx: 21, ry: 68, rot: 58, since: 1860, name: "Nizza" },
+    { k: "park", c: [50.11061, 8.67519], rx: 16, ry: 31, rot: 35, plaza: 1, since: 1872, name: "Kaiserplatz" },
+    { k: "blvd", pts: [[50.10731, 8.74361], [50.10932, 8.75724]], w: 26, since: 1892, name: "Goethestraße" },
+    { k: "blvd", pts: [[50.12983, 8.62234], [50.14493, 8.60717]], w: 26, since: 1931, name: "Ludwig-Landmann-Straße" }] },
+  'Cologne': { src: 'wd', items: [
+    { k: "park", c: [50.93333, 6.91719], rx: 45, ry: 175, rot: 172, plaza: 1, since: 1925, name: "Karl-Schwering-Platz" },
+    { k: "park", c: [50.90976, 6.89527], rx: 130, ry: 602, rot: 144, since: 1929, name: "Decksteiner Weiher" },
+    { k: "park", c: [50.93372, 6.92834], rx: 230, ry: 289, rot: 179, since: 2004, name: "Hiroshima-Nagasaki-Park" },
+    { k: "park", c: [50.94201, 6.95883], rx: 15, ry: 30, rot: 105, plaza: 1, since: 2006, name: "Chargesheimerplatz" },
+    { k: "park", c: [50.93636, 6.95847], rx: 15, ry: 29, rot: 88, plaza: 1, since: 2010, name: "Günter-Wand-Platz" },
+    { k: "park", c: [50.93888, 6.9281], rx: 87, ry: 253, rot: 11, since: 2018, name: "Carola-Williams-Park" }] },
+  'Stuttgart': { src: 'wd', items: [
+    { k: "blvd", pts: [[48.7739, 9.1741], [48.7779, 9.1778]], w: 26, since: 1806, name: "Königstraße", ca: 1 },
+    { k: "park", c: [48.7787, 9.1845], rx: 320, ry: 362, rot: 18, since: 1808, name: "Schlossgarten", ca: 1 },
+    { k: "blvd", pts: [[48.78406, 9.1592], [48.76843, 9.17118]], w: 26, since: 1851, name: "Silberburgstraße" },
+    { k: "park", c: [48.77847, 9.17977], rx: 84, ry: 90, rot: 114, plaza: 1, since: 1861, name: "Schloßplatz" },
+    { k: "park", c: [48.8057, 9.1721], rx: 288, ry: 382, rot: 24, since: 1939, name: "Killesberg Park" }] },
+  'Dresden': { src: 'wd', items: [
+    { k: "blvd", pts: [[51.06053, 13.73955], [51.06247, 13.74546]], w: 26, since: 1722, name: "Königstraße" },
+    { k: "park", c: [51.05337, 13.74124], rx: 15, ry: 123, rot: 101, since: 1748, name: "Brühl's Terrace" },
+    { k: "park", c: [51.06312, 13.74651], rx: 72, ry: 120, rot: 37, plaza: 1, since: 1817, name: "Albertplatz" },
+    { k: "park", c: [51.04303, 13.75855], rx: 94, ry: 171, rot: 33, since: 1820, name: "Botanischer Garten der Technischen Universität Dresden" },
+    { k: "park", c: [51.04835, 13.74369], rx: 18, ry: 72, rot: 28, plaza: 1, since: 1820, name: "Pirnaischer Platz" },
+    { k: "blvd", pts: [[51.04693, 13.73686], [51.0426, 13.73464], [51.04476, 13.73563]], w: 26, since: 1851, name: "Prager Straße" },
+    { k: "blvd", pts: [[51.04958, 13.74432], [51.05092, 13.73377]], w: 26, since: 1858, name: "Wilsdruffer Straße" },
+    { k: "park", c: [51.02809, 13.75987], rx: 15, ry: 19, rot: 101, plaza: 1, since: 1880, name: "Wasaplatz" },
+    { k: "park", c: [51.05989, 13.75614], rx: 32, ry: 241, rot: 58, since: 1935, name: "Rosengarten, Dresden" }] },
+  'Leipzig': { src: 'wd', items: [
+    { k: "park", c: [51.32874, 12.3915], rx: 81, ry: 122, rot: 42, since: 1700, name: "Leipzig Botanical Garden" },
+    { k: "canal", pts: [[51.33085, 12.30424], [51.32725, 12.31477], [51.33221, 12.32781], [51.32689, 12.34115]], w: 30, since: 1856, name: "Karl-Heine-Kanal" },
+    { k: "park", c: [51.3348, 12.36335], rx: 131, ry: 236, rot: 60, since: 1863, name: "Johannapark" },
+    { k: "park", c: [51.33032, 12.35902], rx: 252, ry: 415, rot: 163, since: 1870, name: "Clara-Zetkin-Park" },
+    { k: "blvd", pts: [[51.31482, 12.38351], [51.31494, 12.37323], [51.31439, 12.36336], [51.31406, 12.36142], [51.31482, 12.38351]], w: 26, since: 1882, name: "Richard-Lehmann-Straße" },
+    { k: "park", c: [51.33572, 12.34478], rx: 206, ry: 268, rot: 144, since: 1888, name: "Palmengarten" },
+    { k: "park", c: [51.3178, 12.30007], rx: 196, ry: 232, rot: 77, since: 1913, name: "Robert-Koch-Park" },
+    { k: "park", c: [51.31294, 12.33621], rx: 454, ry: 504, rot: 133, since: 1927, name: "Volkspark Kleinzschocher" },
+    { k: "blvd", pts: [[51.32543, 12.37366], [51.32491, 12.37351], [51.31007, 12.37318], [51.3109, 12.37335], [51.32543, 12.37366]], w: 26, since: 1933, name: "Karl-Liebknecht-Straße" }] },
+  'Krakow': { src: 'wd', items: [
+    { k: "park", c: [50.0626, 19.95796], rx: 134, ry: 207, rot: 170, since: 1783, name: "Botanic Garden of the Jagiellonian University" },
+    { k: "park", c: [50.0615, 19.93829], rx: 220, ry: 310, rot: 24, since: 1822, name: "Planty Park" },
+    { k: "park", c: [50.04357, 19.9428], rx: 58, ry: 116, rot: 76, since: 1868, name: "Florian Nowacki Planty Park in Kraków" },
+    { k: "park", c: [50.06806, 19.92433], rx: 86, ry: 198, rot: 20, since: 1885, name: "Park Krakowski" },
+    { k: "park", c: [50.06263, 19.91623], rx: 245, ry: 268, rot: 103, since: 1889, name: "Jordan Park" },
+    { k: "park", c: [50.03723, 19.91133], rx: 294, ry: 536, rot: 15, since: 2019, name: "Zakrzówek Park" }] },
+  'Gdansk': { src: 'wd', items: [
+    { k: "canal", pts: [[54.30989, 18.62948], [54.33175, 18.63351], [54.35297, 18.64609], [54.35757, 18.65563], [54.35418, 18.66222]], w: 30, since: 1700, name: "Kanał Raduni" },
+    { k: "canal", pts: [[54.34184, 18.65486], [54.34528, 18.65991], [54.3498, 18.65933], [54.35043, 18.65796]], w: 30, since: 1700, name: "Nowa Motława" },
+    { k: "canal", pts: [[54.35025, 18.65883], [54.3539, 18.66507], [54.35466, 18.66538]], w: 30, since: 1700, name: "Kanał na Stępce" },
+    { k: "park", c: [54.38201, 18.60751], rx: 40, ry: 45, rot: 175, since: 1800, name: "Kuźniczki Park in Gdańsk" },
+    { k: "canal", pts: [[54.36151, 18.66448], [54.36806, 18.66552], [54.38253, 18.66067]], w: 30, since: 1904, name: "Kanał Kaszubski" }] },
+  'Zurich': { src: 'wd', items: [
+    { k: "park", c: [47.35849, 8.56072], rx: 100, ry: 160, rot: 93, since: 1833, name: "Botanical Garden of the University of Zurich" },
+    { k: "park", c: [47.36648, 8.54138], rx: 27, ry: 65, rot: 77, plaza: 1, since: 1887, name: "Bürkliplatz" },
+    { k: "blvd", pts: [[47.37452, 8.5392], [47.37456, 8.53692], [47.37277, 8.53506], [47.3727, 8.53448]], w: 26, since: 1905, name: "Uraniastrasse" },
+    { k: "park", c: [47.35612, 8.53513], rx: 20, ry: 75, rot: 14, since: 1931, name: "Sukkulenten-Sammlung Zürich" },
+    { k: "park", c: [47.39813, 8.54461], rx: 140, ry: 245, rot: 26, since: 1986, name: "Irchelpark" },
+    { k: "park", c: [47.41211, 8.54023], rx: 29, ry: 63, rot: 150, since: 2002, name: "MFO-Park" },
+    { k: "park", c: [47.36578, 8.54618], rx: 54, ry: 91, rot: 137, plaza: 1, since: 2014, name: "Sechseläutenplatz" }] },
+  'Geneva': { src: 'wd', items: [
+    { k: "park", c: [46.20623, 6.16701], rx: 195, ry: 327, rot: 133, since: 1700, name: "Parc de La Grange" },
+    { k: "park", c: [46.22598, 6.14656], rx: 125, ry: 281, rot: 11, since: 1817, name: "Geneva Botanic Garden" },
+    { k: "park", c: [46.2089, 6.11853], rx: 75, ry: 99, rot: 113, since: 2015, name: "Parc Gustave et Léonard Hentsch" }] },
+  'Naples': { src: 'wd', items: [
+    { k: "park", c: [40.8762, 14.25443], rx: 451, ry: 748, rot: 3, since: 1743, name: "Capodimonte park" },
+    { k: "park", c: [40.86224, 14.26255], rx: 176, ry: 177, rot: 148, since: 1807, name: "Botanical Garden of Naples" },
+    { k: "park", c: [40.8358, 14.24858], rx: 78, ry: 96, rot: 59, plaza: 1, since: 1846, name: "piazza del Plebiscito" },
+    { k: "park", c: [40.85238, 14.26975], rx: 91, ry: 219, rot: 83, plaza: 1, since: 1866, name: "piazza Garibaldi" },
+    { k: "park", c: [40.87526, 14.23866], rx: 38, ry: 84, rot: 107, since: 2008, name: "parco di Via Nicolardi" }] },
+  'Turin': { src: 'wd', items: [
+    { k: "park", c: [45.0548, 7.68656], rx: 39, ry: 71, rot: 114, since: 1729, name: "Orto Botanico dell'Università di Torino" },
+    { k: "park", c: [45.0529, 7.68589], rx: 178, ry: 645, rot: 21, since: 1856, name: "Parco del Valentino" },
+    { k: "park", c: [45.08959, 7.63544], rx: 292, ry: 501, rot: 73, since: 1934, name: "Parco Pellerina" },
+    { k: "park", c: [45.08976, 7.66651], rx: 96, ry: 239, rot: 99, since: 1995, name: "Parco Dora" }] },
+  'Genoa': { src: 'wd', items: [
+    { k: "blvd", pts: [[44.41144, 8.93156], [44.41071, 8.93465]], w: 26, since: 1700, name: "via Giuseppe Garibaldi" },
+    { k: "park", c: [44.40709, 8.93266], rx: 36, ry: 47, rot: 135, plaza: 1, since: 1700, name: "piazza Matteotti" },
+    { k: "park", c: [44.41612, 8.92707], rx: 50, ry: 73, rot: 54, since: 1803, name: "University of Genoa Botanic Garden" }] },
+  'Florence': { src: 'wd', items: [
+    { k: "park", c: [43.77882, 11.26153], rx: 71, ry: 112, rot: 129, since: 1700, name: "Botanical Garden of Florence" },
+    { k: "park", c: [43.77738, 11.24176], rx: 50, ry: 99, rot: 140, since: 1700, name: "Giardino Corsini" },
+    { k: "park", c: [43.76872, 11.24417], rx: 34, ry: 70, rot: 25, plaza: 1, since: 1700, name: "Piazza del Carmine" },
+    { k: "park", c: [43.77072, 11.27093], rx: 51, ry: 66, rot: 100, plaza: 1, since: 1865, name: "Piazza Cesare Beccaria" },
+    { k: "park", c: [43.76284, 11.26501], rx: 36, ry: 80, rot: 102, plaza: 1, since: 1869, name: "piazzale Michelangelo" },
+    { k: "park", c: [43.76393, 11.25707], rx: 109, ry: 115, rot: 13, since: 2005, name: "Giardino Bardini" }] },
+  'Palermo': { src: 'wd', items: [
+    { k: "park", c: [38.1115, 13.37388], rx: 108, ry: 250, rot: 153, since: 1789, name: "Orto botanico di Palermo" },
+    { k: "park", c: [38.1618, 13.34], rx: 462, ry: 1305, rot: 151, since: 1799, name: "Parco della Favorita" },
+    { k: "park", c: [38.11013, 13.36665], rx: 81, ry: 93, rot: 151, plaza: 1, since: 1886, name: "Piazza Giulio Cesare" },
+    { k: "park", c: [38.11876, 13.36296], rx: 29, ry: 35, rot: 158, plaza: 1, since: 1906, name: "Piazza San Domenico, Palermo" },
+    { k: "blvd", pts: [[38.111, 13.36635], [38.12587, 13.35812]], w: 26, since: 1936, name: "Via Roma" },
+    { k: "park", c: [38.12999, 13.3275], rx: 142, ry: 166, rot: 141, since: 2010, name: "Parco Uditore" }] },
+  'Seville': { src: 'wd', items: [
+    { k: "blvd", pts: [[37.38117, -5.9889], [37.38212, -5.99308], [37.38246, -5.99304], [37.38143, -5.98916], [37.38117, -5.9889]], w: 26, since: 1759, name: "Calle San Fernando" },
+    { k: "park", c: [37.37149, -5.99009], rx: 71, ry: 267, rot: 154, since: 1825, name: "Las Delicias' Gardens" },
+    { k: "park", c: [37.38862, -5.99554], rx: 51, ry: 84, rot: 85, plaza: 1, since: 1856, name: "Plaza Nueva" },
+    { k: "park", c: [37.37424, -5.98832], rx: 193, ry: 450, rot: 153, since: 1914, name: "Parque de María Luisa" },
+    { k: "blvd", pts: [[37.38507, -5.99402], [37.38288, -5.99338], [37.38801, -5.99418], [37.38832, -5.99463], [37.38507, -5.99402]], w: 26, since: 1915, name: "Avenida de la Constitución" },
+    { k: "park", c: [37.37726, -5.98644], rx: 80, ry: 113, rot: 154, plaza: 1, since: 1928, name: "Plaza de España" },
+    { k: "park", c: [37.38125, -5.94753], rx: 204, ry: 448, rot: 61, since: 1987, name: "Parque Amate" },
+    { k: "park", c: [37.41826, -5.99548], rx: 590, ry: 625, rot: 50, since: 1993, name: "Alamillo Park" }] },
+  'Valencia': { src: 'wd', items: [
+    { k: "park", c: [39.47694, -0.3867], rx: 88, ry: 152, rot: 177, since: 1802, name: "Jardín Botánico de la Universidad de Valencia" },
+    { k: "blvd", pts: [[39.46569, -0.35193], [39.45996, -0.33284]], w: 26, since: 1802, name: "Avinguda del Port" },
+    { k: "park", c: [39.47268, -0.36942], rx: 49, ry: 57, rot: 15, since: 1817, name: "Jardins de la Glorieta" },
+    { k: "park", c: [39.472, -0.37057], rx: 27, ry: 66, rot: 13, since: 1850, name: "El Parterre" },
+    { k: "park", c: [39.47358, -0.3766], rx: 18, ry: 18, rot: 87, plaza: 1, since: 1900, name: "Plaça Redona" },
+    { k: "park", c: [39.49318, -0.36534], rx: 98, ry: 142, rot: 134, since: 2000, name: "Parc d'Orriols" },
+    { k: "park", c: [39.4871, -0.3819], rx: 119, ry: 153, rot: 90, since: 2001, name: "Parc de Marxalenes" }] },
+  'Bilbao': { src: 'wd', items: [
+    { k: "park", c: [43.26584, -2.94112], rx: 108, ry: 245, rot: 106, since: 1907, name: "Doña Casilda Iturrizar park" },
+    { k: "park", c: [43.2542, -2.90484], rx: 149, ry: 227, rot: 49, since: 1988, name: "Parque Europa, Bilbao" },
+    { k: "park", c: [43.2625, -2.91955], rx: 225, ry: 231, rot: 162, since: 1990, name: "Parque Etxebarria" },
+    { k: "park", c: [43.25472, -2.9419], rx: 37, ry: 131, rot: 92, since: 1998, name: "Parque de Ametzola" },
+    { k: "park", c: [43.26075, -2.9371], rx: 25, ry: 51, rot: 16, plaza: 1, since: 2008, name: "Plaza Bizkaia (Bilbao)" }] },
+  'Porto': { src: 'wd', items: [
+    { k: "blvd", pts: [[41.1462, -8.6071], [41.1525, -8.6048], [41.1604, -8.6044]], w: 26, since: 1784, name: "Rua de Santa Catarina", ca: 1 },
+    { k: "blvd", pts: [[41.1245, -8.6339], [41.1251, -8.6314]], w: 34, tree: 1, since: 1916, name: "Avenida dos Aliados", ca: 1 },
+    { k: "park", c: [41.15892, -8.58857], rx: 108, ry: 153, rot: 156, since: 1979, name: "Parque de São Roque" },
+    { k: "park", c: [41.15435, -8.56872], rx: 138, ry: 452, rot: 45, since: 2010, name: "Parque Oriental da Cidade do Porto" }] },
+  'Gothenburg': { src: 'wd', items: [
+    { k: "park", c: [57.7053, 11.97511], rx: 109, ry: 230, rot: 30, since: 1842, name: "Trädgårdsföreningen" },
+    { k: "park", c: [57.68641, 11.94179], rx: 560, ry: 701, rot: 22, since: 1874, name: "Slottsskogen" },
+    { k: "park", c: [57.69932, 11.96971], rx: 19, ry: 40, rot: 142, plaza: 1, since: 1882, name: "Vasaplatsen" },
+    { k: "park", c: [57.68035, 11.95324], rx: 155, ry: 314, rot: 167, since: 1923, name: "Gothenburg Botanical Garden" },
+    { k: "park", c: [57.6971, 11.97971], rx: 25, ry: 34, rot: 142, plaza: 1, since: 1923, name: "Götaplatsen" },
+    { k: "park", c: [57.69279, 11.95894], rx: 15, ry: 17, rot: 119, plaza: 1, since: 1974, name: "Albotorget" }] },
+  'Reykjavik': { src: 'wd', items: [
+    { k: "park", c: [64.1472, -21.9397], rx: 34, ry: 45, rot: 109, plaza: 1, since: 1786, name: "Austurvöllur", ca: 1 },
+    { k: "blvd", pts: [[64.14321, -21.91653], [64.14647, -21.93289]], w: 26, since: 1885, name: "Laugavegur" },
+    { k: "park", c: [64.1413, -21.9418], rx: 148, ry: 220, rot: 135, since: 1924, name: "Hljómskálagarður", ca: 1 },
+    { k: "park", c: [64.14083, -21.86954], rx: 102, ry: 166, rot: 145, since: 1961, name: "Reykjavík Botanic Garden" }] },
+  'Nizhny Novgorod': { src: 'wd', items: [
+    { k: "blvd", pts: [[56.3154, 43.9929], [56.326, 44.0047]], w: 26, since: 1700, name: "Bolshaya Pokrovskaya Street" },
+    { k: "blvd", pts: [[56.3289, 44.0081], [56.3275, 44.0068], [56.3269, 44.0058]], w: 26, since: 1700, name: "Minin and Pozharsky Square" },
+    { k: "blvd", pts: [[56.33027, 44.02335], [56.3298, 44.00939]], w: 26, since: 1841, name: "Георгиевский съезд" }] },
+  'Kazan': { src: 'wd', items: [
+    { k: "blvd", pts: [[55.78128, 49.1368], [55.78331, 49.14839]], w: 26, since: 1838, name: "Kalinina Street" },
+    { k: "park", c: [55.79385, 49.12316], rx: 95, ry: 95, rot: 103, since: 1891, name: "Leninsky Garden" },
+    { k: "park", c: [55.79981, 49.12937], rx: 42, ry: 74, rot: 123, since: 1896, name: "Fuchs garden" },
+    { k: "park", c: [55.82965, 49.10766], rx: 194, ry: 217, rot: 0, since: 1970, name: "Park Pobedy" },
+    { k: "park", c: [55.78341, 49.12359], rx: 89, ry: 183, rot: 132, since: 2005, name: "Millenium Park" }] },
+  'Volgograd': { src: 'wd', items: [
+    { k: "park", c: [48.71648, 44.5304], rx: 24, ry: 43, rot: 31, plaza: 1, since: 1905, name: "Lenin Square" },
+    { k: "park", c: [48.70784, 44.51584], rx: 74, ry: 106, rot: 147, plaza: 1, since: 1945, name: "Square of the Fallen Fighters" },
+    { k: "blvd", pts: [[48.714, 44.52378], [48.71071, 44.51823]], w: 26, since: 1945, name: "Mira Street" }] },
+  'Murmansk': { src: 'wd', items: [
+    { k: "blvd", pts: [[68.9503, 33.0905], [68.9556, 33.0741], [68.9597, 33.0718], [68.9699, 33.0749], [68.977, 33.0976]], w: 34, tree: 1, since: 1916, name: "Lenin Avenue", ca: 1 },
+    { k: "park", c: [68.9707, 33.075], rx: 35, ry: 47, rot: 49, plaza: 1, since: 1935, name: "Five Corners Square", ca: 1 }] },
+  'Arkhangelsk': { src: 'wd', items: [
+    { k: "blvd", pts: [[64.5312, 40.5333], [64.5403, 40.5146], [64.5601, 40.5252], [64.565, 40.5365]], w: 34, tree: 1, since: 1700, name: "Troitsky Avenue" },
+    { k: "blvd", pts: [[64.5495, 40.5147], [64.5377, 40.5094], [64.5308, 40.5325]], w: 26, since: 1700, name: "Northern Dvina Embankment", ca: 1 }] },
+  'Odesa': { src: 'wd', items: [
+    { k: "park", c: [46.48235, 30.70457], rx: 271, ry: 313, rot: 7, since: 1810, name: "Diukivskyi Park" },
+    { k: "blvd", pts: [[46.48708, 30.7251], [46.48329, 30.73001]], w: 26, since: 1810, name: "Pavla Zelenoho Street" },
+    { k: "blvd", pts: [[46.48462, 30.74648], [46.48302, 30.74551], [46.4809, 30.74476]], w: 26, since: 1820, name: "Polskyi Descent" },
+    { k: "blvd", pts: [[46.49437, 30.72133], [46.48846, 30.72], [46.47741, 30.73167]], w: 26, since: 1821, name: "Novoselskoho Street" },
+    { k: "blvd", pts: [[46.48541, 30.73276], [46.49541, 30.72005]], w: 26, since: 1824, name: "Pastera Street" },
+    { k: "blvd", pts: [[46.46943, 30.7409], [46.48573, 30.74335]], w: 26, since: 1827, name: "Italiiska Street" },
+    { k: "park", c: [46.48598, 30.7437], rx: 20, ry: 36, rot: 52, plaza: 1, since: 1836, name: "Birzhova Square" },
+    { k: "park", c: [46.44508, 30.76222], rx: 137, ry: 189, rot: 66, since: 1842, name: "Odesa Botanical Gardens" },
+    { k: "park", c: [46.47918, 30.75558], rx: 359, ry: 488, rot: 118, since: 1875, name: "Shevchenko Park" }] },
+  'Kharkiv': { src: 'wd', items: [
+    { k: "park", c: [50.00139, 36.23101], rx: 252, ry: 306, rot: 71, since: 1804, name: "Taras Shevchenko Garden" },
+    { k: "park", c: [50.00015, 36.22486], rx: 106, ry: 163, rot: 120, since: 1804, name: "Botanical Garden Kharkiv" },
+    { k: "park", c: [49.97948, 36.26783], rx: 109, ry: 139, rot: 9, since: 1924, name: "Fantasy Park" },
+    { k: "park", c: [50.00518, 36.23093], rx: 89, ry: 261, rot: 102, plaza: 1, since: 1926, name: "Freedom Square" },
+    { k: "park", c: [50.00863, 36.25039], rx: 161, ry: 214, rot: 105, since: 1970, name: "Molodizhnyi Park, Kharkiv" }] },
+  'Minsk': { src: 'wd', items: [
+    { k: "park", c: [53.90311, 27.57332], rx: 243, ry: 316, rot: 147, since: 1805, name: "Gorky Park" },
+    { k: "park", c: [53.91429, 27.61314], rx: 432, ry: 663, rot: 145, since: 1932, name: "Central Botanical Garden, Minsk" },
+    { k: "park", c: [53.90662, 27.56706], rx: 153, ry: 216, rot: 51, since: 1950, name: "Yanka Kupala Park" },
+    { k: "park", c: [53.90281, 27.56129], rx: 81, ry: 116, rot: 142, plaza: 1, since: 1961, name: "October Square" },
+    { k: "park", c: [53.89559, 27.54709], rx: 65, ry: 147, rot: 61, plaza: 1, since: 2002, name: "Independence Square, Minsk" },
+    { k: "park", c: [53.92843, 27.51846], rx: 42, ry: 42, rot: 88, plaza: 1, since: 2013, name: "State Flag Square" }] },
+  'Riga': { src: 'wd', items: [
+    { k: "park", c: [56.95147, 24.11873], rx: 109, ry: 128, rot: 156, since: 1817, name: "Vērmanes Garden" },
+    { k: "park", c: [56.95644, 24.10469], rx: 145, ry: 259, rot: 150, since: 1860, name: "Kronvalda parks" },
+    { k: "park", c: [56.95456, 24.11367], rx: 111, ry: 199, rot: 130, since: 1880, name: "Esplanāde" },
+    { k: "park", c: [56.93868, 24.08507], rx: 307, ry: 439, rot: 17, since: 1909, name: "Uzvaras parks" },
+    { k: "park", c: [56.94997, 24.05861], rx: 178, ry: 255, rot: 85, since: 1922, name: "Botanical Garden of the University of Latvia" },
+    { k: "park", c: [56.93201, 24.08552], rx: 142, ry: 157, rot: 128, since: 1927, name: "Arkādijas Garden Park" }] },
+  'Vilnius': { src: 'wd', items: [
+    { k: "blvd", pts: [[54.6904, 25.2599], [54.686, 25.2861]], w: 34, tree: 1, since: 1836, name: "Gediminas Avenue" },
+    { k: "park", c: [54.6837, 25.2965], rx: 125, ry: 171, rot: 118, since: 1850, name: "Bernardine Garden", ca: 1 }] },
+  'Tallinn': { src: 'wd', items: [
+    { k: "park", c: [59.4374, 24.7453], rx: 38, ry: 47, rot: 82, plaza: 1, since: 1700, name: "Town Hall Square" },
+    { k: "park", c: [59.4401, 24.7946], rx: 277, ry: 448, rot: 75, since: 1718, name: "Kadriorg Park" },
+    { k: "park", c: [59.4337, 24.7441], rx: 48, ry: 57, rot: 0, plaza: 1, since: 1910, name: "Freedom Square", ca: 1 }] },
+  'Bucharest': { src: 'wd', items: [
+    { k: "blvd", pts: [[44.45348, 26.08535], [44.44017, 26.09725], [44.42986, 26.09675]], w: 26, since: 1700, name: "Calea Victoriei" },
+    { k: "park", c: [44.43709, 26.09054], rx: 158, ry: 315, rot: 157, since: 1854, name: "Cișmigiu Gardens" },
+    { k: "park", c: [44.43764, 26.06356], rx: 200, ry: 303, rot: 66, since: 1860, name: "Bucharest Botanical Garden" },
+    { k: "park", c: [44.48063, 26.08376], rx: 273, ry: 600, rot: 163, since: 1936, name: "Herăstrău Park" },
+    { k: "park", c: [44.42737, 26.10258], rx: 154, ry: 208, rot: 2, plaza: 1, since: 1960, name: "Piața Unirii" },
+    { k: "park", c: [44.39934, 26.13312], rx: 688, ry: 783, rot: 110, since: 2016, name: "Văcărești Nature Park" },
+    { k: "park", c: [44.43165, 26.03973], rx: 51, ry: 448, rot: 91, since: 2022, name: "Parcul Liniei" }] },
+  'Sofia': { src: 'wd', items: [
+    { k: "park", c: [42.69523, 23.32552], rx: 59, ry: 134, rot: 39, since: 1878, name: "City Garden" },
+    { k: "blvd", pts: [[42.6747, 23.309], [42.6791, 23.3107], [42.6864, 23.3181]], w: 34, tree: 1, since: 1880, name: "Vitosha Boulevard", ca: 1 },
+    { k: "park", c: [42.69442, 23.33851], rx: 75, ry: 91, rot: 105, since: 1891, name: "Doctors' Garden" }] },
+  'Belgrade': { src: 'wd', items: [
+    { k: "park", c: [44.81573, 20.47333], rx: 101, ry: 151, rot: 177, since: 1874, name: "Jevremovac botanic garden" },
+    { k: "park", c: [44.8048, 20.46376], rx: 85, ry: 101, rot: 44, since: 1931, name: "Manjež" },
+    { k: "park", c: [44.81664, 20.45502], rx: 26, ry: 46, rot: 150, since: 1936, name: "Park Proleće" },
+    { k: "park", c: [44.8104, 20.46446], rx: 80, ry: 93, rot: 148, since: 1944, name: "Pioneers Park, Belgrade" },
+    { k: "park", c: [44.80912, 20.47071], rx: 109, ry: 194, rot: 140, since: 1954, name: "Tašmajdan Park" },
+    { k: "park", c: [44.81991, 20.43705], rx: 134, ry: 232, rot: 33, since: 1961, name: "Park of Friendship" }] },
+  'Athens': { src: 'wd', items: [
+    { k: "park", c: [37.97353, 23.73798], rx: 213, ry: 216, rot: 12, since: 1838, name: "National Garden of Athens" },
+    { k: "park", c: [37.98397, 23.72806], rx: 24, ry: 38, rot: 100, plaza: 1, since: 1846, name: "Omonoia Square" },
+    { k: "park", c: [37.98176, 23.72812], rx: 41, ry: 58, rot: 101, plaza: 1, since: 1874, name: "Kotzia Square" },
+    { k: "park", c: [37.99305, 23.73696], rx: 217, ry: 354, rot: 78, since: 1934, name: "Pedion tou Areos" }] },
+  'Thessaloniki': { src: 'wd', items: [
+    { k: "park", c: [40.63393, 22.93808], rx: 40, ry: 56, rot: 35, plaza: 1, since: 1867, name: "Eleftherias Square" },
+    { k: "park", c: [40.6323, 22.9409], rx: 43, ry: 56, rot: 37, plaza: 1, since: 1920, name: "Aristotelous Square (Hébrard plan)" },
+    { k: "park", c: [40.66029, 22.93866], rx: 271, ry: 397, rot: 10, since: 2025, name: "Pavlos Melas Metropolitan Park" }] },
+  'Ankara': { src: 'wd', items: [
+    { k: "park", c: [39.90189, 32.86011], rx: 56, ry: 67, rot: 80, since: 1958, name: "Kuğulu Park" },
+    { k: "park", c: [39.92794, 32.85653], rx: 95, ry: 103, rot: 79, since: 1981, name: "Abdi İpekçi Park" },
+    { k: "park", c: [39.96642, 32.87985], rx: 379, ry: 499, rot: 121, since: 1985, name: "Altınpark" },
+    { k: "park", c: [39.90758, 32.84962], rx: 186, ry: 190, rot: 98, since: 1986, name: "Meclis Park" },
+    { k: "park", c: [39.88799, 32.85172], rx: 93, ry: 220, rot: 130, since: 1991, name: "Orange Blossom Park" },
+    { k: "park", c: [39.885, 32.84529], rx: 211, ry: 877, rot: 168, since: 1994, name: "Dikmen Valley" }] },
+  'Izmir': { src: 'wd', items: [
+    { k: "park", c: [38.43607, 27.13918], rx: 62, ry: 506, rot: 31, since: 1850, name: "Kordon" },
+    { k: "park", c: [38.42897, 27.13433], rx: 45, ry: 50, rot: 128, plaza: 1, since: 1932, name: "Cumhuriyet Square" },
+    { k: "park", c: [38.42788, 27.1452], rx: 342, ry: 395, rot: 10, since: 1936, name: "Kültürpark" },
+    { k: "park", c: [38.43566, 27.13958], rx: 39, ry: 52, rot: 42, plaza: 1, since: 2000, name: "Gündoğdu Square" },
+    { k: "park", c: [38.39643, 27.18944], rx: 76, ry: 432, rot: 41, since: 2003, name: "Buca Yedigöller" },
+    { k: "park", c: [38.4081, 27.10631], rx: 75, ry: 254, rot: 74, plaza: 1, since: 2019, name: "15 July Democracy Martyrs Square" }] },
+  'Tbilisi': { src: 'wd', items: [
+    { k: "park", c: [41.68539, 44.80278], rx: 264, ry: 600, rot: 76, since: 1700, name: "National Botanical Garden of Georgia" },
+    { k: "park", c: [41.72185, 44.78638], rx: 105, ry: 124, rot: 150, since: 1835, name: "Mushthaid Garden" },
+    { k: "park", c: [41.70879, 44.74861], rx: 267, ry: 433, rot: 83, since: 1946, name: "Vake Park" },
+    { k: "park", c: [41.69313, 44.81009], rx: 105, ry: 212, rot: 159, since: 2010, name: "Rike Park" }] },
+  'Baku': { src: 'wd', items: [
+    { k: "park", c: [40.37094, 49.83681], rx: 62, ry: 114, rot: 72, plaza: 1, since: 1868, name: "Fountains Square, Baku" },
+    { k: "park", c: [40.3716, 49.84035], rx: 47, ry: 51, rot: 70, since: 1870, name: "Khagani Garden" },
+    { k: "park", c: [40.36883, 49.835], rx: 35, ry: 87, rot: 70, since: 1922, name: "Mirza Alakbar Sabir Garden" },
+    { k: "park", c: [40.39262, 49.84715], rx: 128, ry: 151, rot: 161, since: 2013, name: "Dada Gorgud Park in Baku" },
+    { k: "park", c: [40.37671, 49.8743], rx: 107, ry: 214, rot: 82, since: 2021, name: "Military Trophy Park" },
+    { k: "park", c: [40.37622, 49.86894], rx: 89, ry: 285, rot: 82, since: 2024, name: "Victory Park (Baku)" }] },
+  'Algiers': { src: 'wd', items: [
+    { k: "park", c: [36.7482, 3.07571], rx: 304, ry: 321, rot: 26, since: 1832, name: "Botanical Garden of Hamma" },
+    { k: "park", c: [36.78916, 3.05899], rx: 62, ry: 120, rot: 68, since: 1833, name: "Prague Garden" },
+    { k: "park", c: [36.76811, 3.04669], rx: 92, ry: 137, rot: 117, since: 1936, name: "Beirut Garden" }] },
+  'Tunis': { src: 'wd', items: [
+    { k: "blvd", pts: [[36.7736, 10.2025], [36.752, 10.2242]], w: 34, tree: 1, since: 1855, name: "Avenue Habib Bourguiba (Avenue de la Marine)" },
+    { k: "park", c: [36.8241, 10.1693], rx: 380, ry: 865, rot: 127, since: 1892, name: "Belvédère Park", ca: 1 }] },
+  'Casablanca': { src: 'wd', items: [
+    { k: "park", c: [33.58822, -7.62379], rx: 221, ry: 375, rot: 37, since: 1900, name: "Arab League Park of Casablanca" },
+    { k: "park", c: [33.56351, -7.65707], rx: 152, ry: 341, rot: 20, since: 2020, name: "Anfa Park" },
+    { k: "park", c: [33.58935, -7.64562], rx: 68, ry: 103, rot: 16, since: 2021, name: "Parc du Vélodrome" }] },
+  'Fez': { src: 'wd', items: [
+    { k: "blvd", pts: [[34.0626, -4.9865], [34.062, -4.9834], [34.0644, -4.9797], [34.0651, -4.9741]], w: 26, since: 1700, name: "Talaa Kebira" },
+    { k: "park", c: [34.0585, -4.9878], rx: 124, ry: 171, rot: 123, since: 1700, name: "Jnan Sbil Gardens", ca: 1 }] },
+  'Tehran': { src: 'wd', items: [
+    { k: "blvd", pts: [[35.75214, 51.41116], [35.7375, 51.40909], [35.72721, 51.41388], [35.72082, 51.40806]], w: 26, since: 1900, name: "Valiasr Street" },
+    { k: "park", c: [35.6861, 51.41014], rx: 45, ry: 45, rot: 95, plaza: 1, since: 1930, name: "Hasan Abad Square" },
+    { k: "park", c: [35.73628, 51.41109], rx: 132, ry: 290, rot: 163, since: 1945, name: "Saei Park" },
+    { k: "park", c: [35.68305, 51.41375], rx: 188, ry: 414, rot: 97, since: 1951, name: "City Park" },
+    { k: "park", c: [35.70044, 51.40636], rx: 78, ry: 121, rot: 91, since: 1965, name: "Daneshju Park" },
+    { k: "park", c: [35.71095, 51.39286], rx: 252, ry: 340, rot: 167, since: 1966, name: "Laleh Park" },
+    { k: "park", c: [35.69972, 51.33752], rx: 108, ry: 198, rot: 88, plaza: 1, since: 1971, name: "Azadi Square" }] },
+  'Baghdad': { src: 'wd', items: [
+    { k: "blvd", pts: [[33.3411, 44.391], [33.3341, 44.3974], [33.331, 44.4018]], w: 26, since: 1916, name: "Al-Rashid Street" },
+    { k: "blvd", pts: [[33.2832, 44.3772], [33.2898, 44.3835], [33.2963, 44.4111], [33.2977, 44.4148], [33.2997, 44.4178], [33.3011, 44.4191], [33.3041, 44.4204], [33.3078, 44.4208], [33.3104, 44.4201], [33.3119, 44.4195], [33.3162, 44.4166], [33.3204, 44.4131], [33.323, 44.4105], [33.327, 44.4061], [33.3008, 44.4188], [33.2899, 44.3835], [33.2832, 44.3772]], w: 26, since: 1930, name: "Abu Nuwas Street", ca: 1 }] },
+  'Damascus': { src: 'wd', items: [
+    { k: "blvd", pts: [[33.5088, 36.307], [33.5093, 36.3179]], w: 26, since: 1700, name: "Straight Street" },
+    { k: "park", c: [33.5127, 36.298], rx: 24, ry: 29, rot: 99, plaza: 1, since: 1866, name: "Marjeh Square", ca: 1 }] },
+  'Ruhr (Essen)': { src: 'wd', items: [
+    { k: "blvd", pts: [[51.4576, 7.0127], [51.4531, 7.013]], w: 26, since: 1700, name: "Kettwiger Straße" },
+    { k: "park", c: [51.4283, 6.9878], rx: 335, ry: 499, rot: 57, since: 1929, name: "Grugapark" }] }
 };
 // turn a plan into scene geometry through the city's fisheye mapping
 function planShapes(name, y, warp, fd, ll, Rc) {
@@ -455,7 +999,7 @@ function planShapes(name, y, warp, fd, ll, Rc) {
   const R2D = Math.PI / 180, dens = (real) => { const out = []; for (let i = 0; i < real.length; i++) { out.push(real[i]); if (i + 1 < real.length) { const [a, b] = real[i], [c2, d] = real[i + 1], n = Math.ceil(Math.hypot(c2 - a, d - b) / 120); for (let t = 1; t < n; t++) out.push([a + (c2 - a) * t / n, b + (d - b) * t / n]); } } return out; };
   const toScene = real => dens(real).map(([x, yy]) => warp(x, yy));
   const sw = (real, w, min) => { let rm = 1e12; for (const [x, yy] of real) rm = Math.min(rm, Math.hypot(x, yy)); return Math.max(min, w * fd(rm)); };
-  const res = { lines: [], polys: [], names: [] };
+  const res = { lines: [], polys: [], names: [], src: P.src };
   for (const it of P.items) { if (!live(it)) continue;
     let reals = [];
     if (it.pts) reals = [it.pts.map(([la, lo]) => ll(la, lo))];
@@ -601,7 +1145,7 @@ function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
   if (motor.length) built.notes.push('Motorways on their real routes');
   else if (out.roads.length) built.notes.push(era <= 1 ? 'Country roads on their real routes' : 'Main roads on their real routes');
   if (geo.coastal || geo.lakes.length || rivers.length) built.notes.push('Coastline, rivers and lakes from real map data');
-  if (plan && plan.names.length) built.notes.push('Real plan: ' + plan.names.slice(0, 6).join(', ') + (plan.names.length > 6 ? '…' : ''));
+  if (plan && plan.names.length) built.notes.push('Real plan: ' + plan.names.slice(0, 6).join(', ') + (plan.names.length > 6 ? '…' : '') + (plan.src === 'wd' ? ' (shapes from OpenStreetMap, years from Wikidata and city histories)' : ''));
   if (geo.urban.length) built.notes.push(`City outline: today's real built-up area, shrunk to its ${y} size`);
   return out;
 }
