@@ -123,7 +123,7 @@ const CIVICS = [
 const WONDERS = [
   {id:'stpauls', n:'St Paul\'s Cathedral', y:1710, lat:51.514, lon:-0.098, tech:null, by:['GBR'], b:{cul:3, stab:2}, d:'Wren\'s dome over London.'},
   {id:'peterhof', n:'Peterhof Palace', y:1723, lat:59.88, lon:29.9, tech:null, by:['RUS'], b:{cul:4}, d:'Peter the Great\'s "Russian Versailles".'},
-  {id:'schonbrunn', n:'Schönbrunn Palace', y:1749, lat:48.185, lon:16.312, tech:null, by:['AUT'], b:{cul:4}, d:'The Habsburg summer residence.'},
+  {id:'schonbrunn', n:'Schönbrunn Palace', y:1749, lat:48.185, lon:16.312, tech:null, by:['AUT'], b:{cul:4}, d:'The Habsburg summer residence, rebuilt for Maria Theresa by Pacassi from 1743; the main works were done by 1749, the interiors by the 1760s.'},
   {id:'encyclopedie', n:'The Encyclopédie', y:1751, lat:48.85, lon:2.34, tech:null, by:['FRA'], b:{sci:0.1, cul:4}, d:'Diderot and d\'Alembert compile human knowledge.'},
   {id:'british_museum', n:'British Museum', y:1759, lat:51.519, lon:-0.127, tech:null, by:['GBR'], b:{cul:5}, d:'The first national public museum.'},
   {id:'brandenburg', n:'Brandenburg Gate', y:1791, lat:52.516, lon:13.378, tech:null, by:['PRU'], b:{cul:3, stab:2}, d:'Neoclassical triumphal gate in Berlin.'},
