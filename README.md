@@ -93,7 +93,7 @@ streets over water (bridges) and spots where a ray test finds a building in the 
 
 ## More real plans
 
-143 of the 145 cities have real plans: named parks, squares, boulevards and canals that appear in the
+All 145 cities have real plans: named parks, squares, boulevards and canals that appear in the
 year they were made.
 
 - 35 were entered by hand, and 10 more (Prague, Warsaw, Munich, Hamburg, Cairo, Oslo, Helsinki, Ottawa,
@@ -109,9 +109,20 @@ year they were made.
   4. `hand.py` adds researched features for cities Wikidata covers thinly (e.g. Buffalo's 1804 Ellicott
      plan and Olmsted's Delaware Park, Kadriorg 1718, Al-Rashid Street 1916); `ca: 1` marks years known
      only roughly. `final_plans.py` merges both.
-- Port-au-Prince and Alexandria have no plan yet: their key features are missing from OSM or sit
-  outside the game's city radius. Atlanta's two parks are placed from coordinates, as its OSM extract
-  is empty.
+- Alexandria uses a wider OSM search (the Corniche is tagged "Al Geish Road"); Port-au-Prince was
+  recentred on its real downtown (the old centre sat 6 km inland) and shows the Champ de Mars squares.
+  Atlanta's two parks are placed from coordinates, as its OSM extract is empty.
+- `node tools/plan_sanity.mjs` flags oversized parks, features outside the city and future years.
+
+## Research pace
+
+Each technology costs the science the leading nation produced between its real date and the previous
+tech's, so the frontier nation reaches techs on their real dates. Followers get a catch-up discount for
+every year a tech has existed: 4.5% a year for techs before 1900, rising to 25% a year for techs from
+2000 on (modern inventions spread fast). Researching ahead of history costs 8% more per year early.
+`python3 tools/techpace.py FRA,USA,MEX` plays fast campaigns and prints when key techs arrive; with
+this tuning the USA gets the web in 1991 and smartphones in 2006, France and Britain trail by 5–8 years,
+and Mexico and the Ottoman Empire/Turkey trail by more, as they did historically.
 
 ## Phones
 

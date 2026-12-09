@@ -66,7 +66,7 @@ async def main():
         br = await pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
         p = await br.new_page(viewport={'width': 1440, 'height': 900})
         p.on('console', lambda m: m.type in ('error', 'warning') and note('console-' + m.type, m.text))
-        p.on('pageerror', lambda e: note('pageerror', str(e)))
+        p.on('response', lambda r: note('http', f'{r.status} {r.url}') if r.status >= 400 else None); p.on('pageerror', lambda e: note('pageerror', str(e)))
         p.on('requestfailed', lambda r: 'fonts.g' not in r.url and note('reqfail', r.url))
         await p.goto(URL)
         await p.wait_for_function("!document.querySelector('#loading') || document.querySelector('#loading').style.display==='none' || !document.querySelector('#loading').offsetParent", timeout=60000)
@@ -89,7 +89,10 @@ async def main():
             if title in ('The Industrial Revolution', 'The Age of Steel & Electricity', 'The Modern Era', 'The Projected Future'):
                 btn = await p.query_selector('#modal .choices button')
                 if btn and 'Visit' in (await btn.inner_text()):
-                    await btn.click(); await p.wait_for_timeout(2500)
+                    await btn.click()
+                    try: await p.wait_for_function('CityView.active', timeout=30000)
+                    except Exception: pass
+                    await p.wait_for_timeout(800)
                     act = await p.evaluate('CityView.active')
                     if not act: note('era-visit', f'Visit button did not open the city at {title}')
                     else:

@@ -21,7 +21,7 @@ class H(osmium.SimpleHandler):
         super().__init__(); self.lines = {n: [] for n in names}; self.areas = {n: [] for n in names}
 
     def way(self, w):
-        n = next((t for t in (w.tags.get('name'), w.tags.get('name:en')) if t in names), None)
+        n = next((t for t in (w.tags.get('name'), w.tags.get('name:en'), w.tags.get('name:fr')) if t in names), None)
         if n is None or w.is_closed() and ('leisure' in w.tags or 'natural' in w.tags or 'landuse' in w.tags or 'place' in w.tags or 'area' in w.tags): return
         try:
             g = wkb.loads(fab.create_linestring(w), hex=True)
@@ -29,7 +29,7 @@ class H(osmium.SimpleHandler):
         except Exception: pass
 
     def area(self, a):
-        n = next((t for t in (a.tags.get('name'), a.tags.get('name:en')) if t in names), None)
+        n = next((t for t in (a.tags.get('name'), a.tags.get('name:en'), a.tags.get('name:fr')) if t in names), None)
         if n is None: return
         try:
             g = wkb.loads(fab.create_multipolygon(a), hex=True)

@@ -18,7 +18,12 @@ function buildFrontier() {
   const sorted = [...TECHS].sort((a, b) => a.y - b.y); let prev = 1700;
   for (const t of sorted) { const fr = FRONTIER[Math.min(2060, Math.floor(t.y / 5) * 5)]; TECH_COST[t.id] = Math.max(fr * 0.5, CF(t.y) - CF(prev)); prev = t.y; }
 }
-function techCost(t) { let c = TECH_COST[t.id]; const late = state.year - t.y; if (late > 0) c *= Math.max(0.12, 1 - 0.045 * late); return c; }
+// Followers: a tech the world already has gets cheaper each year; diffusion speeds up with the era (4.5%/yr for techs
+// before 1900, up to 25%/yr for techs from 2000 on). Leaders: each year before the real date costs 8% more.
+function techCost(t) { let c = TECH_COST[t.id]; const d = state.year - t.y;
+  if (d > 0) { const rate = 0.045 + 0.205 * Math.min(1, Math.max(0, (t.y - 1900) / 100)); c *= Math.max(0.12, 1 - rate * d); }
+  else if (d < 0) c *= 1 + 0.08 * -d;
+  return c; }
 function techAvail(t) { return !state.techs[t.id] && t.req.every(r => state.techs[r]); }
 
 function newGame(id) {
@@ -187,7 +192,7 @@ function showResearch() {
   const cur = state.research && TECHS.find(t => t.id === state.research);
   let html = `<div class="kicker">Research · ${state.year}</div><h2 class="title">Technology</h2>
   <div class="sub">⚗ ${y.sci.toFixed(1)} science per turn · ${state.sci.toFixed(1)} stored${cur ? ` · researching <b>${esc(cur.n)}</b> (${Math.max(1, Math.ceil((techCost(cur) - state.sci) / Math.max(0.01, y.sci)))} turns)` : ' · <b class="warn">choose a technology</b>'}</div>
-  <p class="note">Research a technology before its real date for a Pioneer bonus and +0.5% economic growth per turn while you stay ahead. Falling more than 25 years behind costs growth. Techs the world already has get cheaper over time.</p>`;
+  <p class="note">Research a technology before its real date for a Pioneer bonus and +0.5% economic growth per turn while you stay ahead. Falling more than 25 years behind costs growth. Techs the world already has get cheaper over time, faster in modern eras; researching far ahead of history costs more.</p>`;
   for (const [, en] of eras) { const ts = byEra[en]; if (!ts) continue; html += `<div class="sec">${en}</div><div class="techs">`;
     for (const t of ts) { const done = state.techs[t.id], av = techAvail(t), c = techCost(t), turns = Math.ceil(Math.max(0, c - (state.research === t.id ? state.sci : 0)) / Math.max(0.01, y.sci));
       const cls = done ? (done.pioneer ? 'done pio' : 'done') : av ? (state.research === t.id ? 'av cur' : 'av') : 'lock';

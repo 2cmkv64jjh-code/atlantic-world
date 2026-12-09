@@ -615,8 +615,7 @@ const PLANS = {
     { k: "blvd", pts: [[19.05364, -98.22243], [19.04654, -98.20849]], w: 26, since: 1901, name: "Avenida Juárez" },
     { k: "park", c: [19.04678, -98.2078], rx: 46, ry: 244, rot: 28, since: 1940, name: "Paseo Bravo" }] },
   'Veracruz': { src: 'wd', items: [
-    { k: "park", c: [19.2002, -96.1385], rx: 26, ry: 32, rot: 56, plaza: 1, since: 1700, name: "Zócalo" },
-    { k: "blvd", pts: [[19.1182, -96.1053], [19.1171, -96.1053]], w: 34, tree: 1, since: 1900, name: "Malecón", ca: 1 }] },
+    { k: "park", c: [19.2002, -96.1385], rx: 26, ry: 32, rot: 56, plaza: 1, since: 1700, name: "Zócalo" }] },
   'Santo Domingo': { src: 'wd', items: [
     { k: "park", c: [18.4735, -69.884], rx: 36, ry: 50, rot: 79, plaza: 1, since: 1700, name: "Parque Colón (Plaza Mayor)" },
     { k: "blvd", pts: [[18.4714, -69.8823], [18.4755, -69.883]], w: 26, since: 1700, name: "Calle Las Damas" },
@@ -990,7 +989,16 @@ const PLANS = {
     { k: "park", c: [33.5127, 36.298], rx: 24, ry: 29, rot: 99, plaza: 1, since: 1866, name: "Marjeh Square", ca: 1 }] },
   'Ruhr (Essen)': { src: 'wd', items: [
     { k: "blvd", pts: [[51.4576, 7.0127], [51.4531, 7.013]], w: 26, since: 1700, name: "Kettwiger Straße" },
-    { k: "park", c: [51.4283, 6.9878], rx: 335, ry: 499, rot: 57, since: 1929, name: "Grugapark" }] }
+    { k: "park", c: [51.4283, 6.9878], rx: 335, ry: 499, rot: 57, since: 1929, name: "Grugapark" }] },
+  'Alexandria': { src: 'wd', items: [
+    { k: 'park', c: [31.1927, 29.9037], rx: 55, ry: 108, rot: 156, plaza: 1, since: 1834, name: 'Mohamed Ali Square (Manshiyya)', ca: 1 },
+    { k: 'park', c: [31.2033, 29.9475], rx: 230, ry: 470, rot: 113, since: 1860, name: 'Antoniadis Garden', ca: 1 },
+    { k: 'blvd', pts: [[31.2099, 29.882], [31.2017, 29.8881], [31.2009, 29.8981], [31.2276, 29.9397]], w: 40, tree: 1, since: 1934, name: 'Corniche' },
+    { k: 'park', c: [31.201, 29.8993], rx: 33, ry: 52, rot: 62, plaza: 1, since: 1938, name: 'Saad Zaghloul Square', ca: 1 }] },
+  'Port-au-Prince': { src: 'wd', items: [
+    { k: 'park', c: [18.5421, -72.3368], rx: 106, ry: 114, rot: 12, plaza: 1, since: 1749, name: "Champ de Mars: Place des Héros de l'Indépendance" },
+    { k: 'park', c: [18.5433, -72.3384], rx: 70, ry: 72, rot: 103, plaza: 1, since: 1749, name: 'Champ de Mars: Place Toussaint Louverture' },
+    { k: 'park', c: [18.5447, -72.3377], rx: 37, ry: 42, rot: 12, plaza: 1, since: 1749, name: 'Champ de Mars: Place des Martyrs', ca: 1 }] }
 };
 // turn a plan into scene geometry through the city's fisheye mapping
 function planShapes(name, y, warp, fd, ll, Rc) {
@@ -1652,6 +1660,8 @@ function streetLamps(lines, era, Rc, r) {
 // 1850s (green, olive drab after WWI, red-white-blue 1955–71, then blue); Berlin's advertising columns from 1855, Paris's
 // Morris columns from 1868; London's red K2 phone kiosks from 1926.
 const COLUMN_SINCE = { DEU: 1855, AUT: 1860, CHE: 1865, CZE: 1870, POL: 1870, HUN: 1870, FRA: 1868, BEL: 1870, NLD: 1880, DNK: 1880, ESP: 1880, ITA: 1880, PRT: 1885 };
+// countries whose game cities have no public bike-share system today
+const NO_BIKESHARE = new Set(['HTI', 'CUB', 'IRQ', 'SYR', 'EGY', 'DZA', 'LBY', 'JAM', 'DOM', 'PAN', 'GTM', 'IRN', 'MAR', 'TUN']);
 const CAFE = new Set(['FRA', 'ITA', 'ESP', 'PRT', 'BEL', 'AUT', 'GRC', 'CHE', 'NLD', 'DEU', 'HUN', 'CZE', 'TUR', 'MAR', 'TUN', 'DZA']);
 function postBoxCol(cc, y) {
   if (cc === 'GBR' || (cc === 'IRL' && y < 1922)) return y < 1853 ? null : y >= 1859 && y < 1874 ? '#2f5a3a' : '#c0231e';
@@ -1682,7 +1692,7 @@ function streetFurniture(lines, era, Rc, r, y, cc, isWater) {
       if (!uk && y >= 1950 && y < 2010 && q < 0.17) { add('booth', x, z, ang); continue; }
       if (y >= 1860 && y < 1990 && era >= 2 && q < 0.22 && cc !== 'USA' && cc !== 'CAN') { add('kiosk', x, z, ang); continue; }
       if (y >= 1950 && q < 0.30) { add('shelter', x, z, ang); continue; }
-      if (y >= 2010 && big && q < 0.38) { add('bikes', x, z, ang); continue; }
+      if (y >= 2010 && big && !NO_BIKESHARE.has(cc) && q < 0.38) { add('bikes', x, z, ang); continue; }
       if (cafe && q < 0.52) { add('cafe', x, z, ang); continue; }
       if (y >= 1850 && q < 0.62) add('bench', x, z, ang);
     }
