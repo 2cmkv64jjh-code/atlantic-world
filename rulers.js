@@ -3,7 +3,7 @@
 // The year is the year the person took office; a change in late December counts from that year.
 const RULERS = {
   GBR: {
-    S: [[1700, 'King William III'], [1702, 'Queen Anne'], [1714, 'King George I'], [1727, 'King George II'], [1760, 'King George III'], [1811, 'King George III (Prince Regent rules)'], [1820, 'King George IV'], [1830, 'King William IV'], [1837, 'Queen Victoria'], [1901, 'King Edward VII'], [1910, 'King George V'], [1936, 'King Edward VIII'], [1937, 'King George VI'], [1952, 'Queen Elizabeth II'], [2022, 'King Charles III']],
+    S: [[1700, 'King William III'], [1702, 'Queen Anne'], [1714, 'King George I'], [1727, 'King George II'], [1760, 'King George III'], [1811, 'Prince Regent George (for King George III)'], [1820, 'King George IV'], [1830, 'King William IV'], [1837, 'Queen Victoria'], [1901, 'King Edward VII'], [1910, 'King George V'], [1936, 'King Edward VIII'], [1937, 'King George VI'], [1952, 'Queen Elizabeth II'], [2022, 'King Charles III']],
     G: [[1700, null], [1721, 'Robert Walpole'], [1742, 'Lord Wilmington'], [1743, 'Henry Pelham'], [1754, 'Duke of Newcastle'], [1756, 'Duke of Devonshire'], [1757, 'Duke of Newcastle'], [1762, 'Lord Bute'], [1763, 'George Grenville'], [1765, 'Lord Rockingham'], [1766, 'William Pitt the Elder'], [1768, 'Duke of Grafton'], [1770, 'Lord North'], [1782, 'Lord Shelburne'], [1783, 'William Pitt the Younger'], [1801, 'Henry Addington'], [1804, 'William Pitt the Younger'], [1806, 'Lord Grenville'], [1807, 'Duke of Portland'], [1809, 'Spencer Perceval'], [1812, 'Lord Liverpool'], [1827, 'George Canning'], [1828, 'Duke of Wellington'], [1830, 'Earl Grey'], [1834, 'Lord Melbourne'], [1834.95, 'Robert Peel'], [1835.3, 'Lord Melbourne'], [1841, 'Robert Peel'], [1846, 'Lord John Russell'], [1852, 'Lord Derby'], [1852.95, 'Lord Aberdeen'], [1855, 'Lord Palmerston'], [1858, 'Lord Derby'], [1859, 'Lord Palmerston'], [1865, 'Lord Russell'], [1866, 'Lord Derby'], [1868, 'Benjamin Disraeli'], [1868.95, 'William Gladstone'], [1874, 'Benjamin Disraeli'], [1880, 'William Gladstone'], [1885, 'Lord Salisbury'], [1892, 'William Gladstone'], [1894, 'Lord Rosebery'], [1895, 'Lord Salisbury'], [1902, 'Arthur Balfour'], [1905, 'Henry Campbell-Bannerman'], [1908, 'H. H. Asquith'], [1916, 'David Lloyd George'], [1922, 'Bonar Law'], [1923, 'Stanley Baldwin'], [1924, 'Ramsay MacDonald'], [1924.85, 'Stanley Baldwin'], [1929, 'Ramsay MacDonald'], [1935, 'Stanley Baldwin'], [1937, 'Neville Chamberlain'], [1940, 'Winston Churchill'], [1945, 'Clement Attlee'], [1951, 'Winston Churchill'], [1955, 'Anthony Eden'], [1957, 'Harold Macmillan'], [1963, 'Alec Douglas-Home'], [1964, 'Harold Wilson'], [1970, 'Edward Heath'], [1974, 'Harold Wilson'], [1976, 'James Callaghan'], [1979, 'Margaret Thatcher'], [1990, 'John Major'], [1997, 'Tony Blair'], [2007, 'Gordon Brown'], [2010, 'David Cameron'], [2016, 'Theresa May'], [2019, 'Boris Johnson'], [2022, 'Rishi Sunak'], [2024, 'Keir Starmer']],
     gt: 'Prime Minister'
   },
@@ -72,4 +72,11 @@ function rulerLine(code, t) {
   const s = rulerAt(R.S, t), g = rulerAt(R.G, t);
   const gt = R.gtOld && t < 1900 ? R.gtOld : R.gt || 'Chief minister';
   return [s, g && g !== s && !(s || '').includes(g) ? gt + ' ' + g : null].filter(Boolean).join(' · ');
+}
+// New real-history rulers who took office after year a and up to year b, for the campaign chronicle.
+function rulerChanges(code, a, b) {
+  const R = RULERS[code]; if (!R) return [];
+  const o = [];
+  for (const k of ['S', 'G']) for (const e of R[k] || []) { const y = Math.floor(e[0]) + (e[0] % 1 ? 1 : 0); if (e[1] && y > a && y <= b && y <= 2026) o.push([Math.floor(e[0]), k === 'G' ? (y < 1900 && R.gtOld ? R.gtOld : R.gt || 'Chief minister') + ' ' + e[1] : e[1]]); }
+  return o.sort((p, q) => p[0] - q[0]);
 }

@@ -143,6 +143,8 @@ function endTurn() {
   // advance
   state.year = Math.min(2060, t + 5); // nations starting off the 5-year grid (1776, 1821, 1867) end exactly on 2060
   diplomacyAdvance(t, state.year);
+  if (window.rulerChanges) { const code = state.nat.codes[state.nat.codes.length > 1 && state.year >= 1871 ? 1 : 0], ch = rulerChanges(code, t, state.year);
+    if (ch.length) logMsg('In real history: ' + ch.map(([yy, n]) => `${esc(n)} (${yy})`).join(', ') + '.'); }
   state.queue = EVENTS.map((e, k) => [e, k]).filter(([e, k]) => e.y > t && e.y <= state.year && !state.evDone[k] && eventApplies(e)).sort((a, b) => a[0].y - b[0].y).map(x => x[1]);
   saveGame(); refreshHUD(); nextEvent();
 }
