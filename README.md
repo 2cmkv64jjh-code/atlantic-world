@@ -164,3 +164,10 @@ python3 tools/look.py "Paris:1890,London:1950" out/look                # aerial 
 
 - The Python scripts that built `grid.json`, `series.json` and `geo/`
 - Real streets for Atlanta
+
+## History audit (December 2026)
+Every technology, wonder and event date was checked against its prerequisites (`tools/anach` scan: nothing may need a technology invented after it).
+- The Encyclopédie (1751) no longer needs the marine chronometer (1761); the Crystal Palace (1851) needs railways, not the Bessemer process (1856).
+- STEP (2040) and the Lunar Base Camp (2045) now need solid-state batteries and robotics, which exist by then, instead of fusion (2050) and orbital industry (2055).
+- Mobile telephony moved from 1983 to 1981 (Tokyo 1979, Nordic NMT 1981, US AMPS 1983).
+- The 1973 EEC card now says what happened that year: Britain, Denmark and Ireland joined on 1 January.
