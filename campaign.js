@@ -21,7 +21,7 @@ function buildFrontier() {
 // Followers: a tech the world already has gets cheaper each year; diffusion speeds up with the era (4.5%/yr for techs
 // before 1900, up to 25%/yr for techs from 2000 on). Leaders: each year before the real date costs 8% more.
 function techCost(t) { let c = TECH_COST[t.id]; const d = state.year - t.y;
-  if (d > 0) { const rate = 0.045 + 0.205 * Math.min(1, Math.max(0, (t.y - 1900) / 100)); c *= Math.max(0.12, 1 - rate * d); }
+  if (d > 0) { const rate = 0.045 + 0.205 * Math.min(1, Math.max(0, (t.y - 1900) / 100)); c *= Math.max(0.12, 1 - rate * d) * (d > 8 ? Math.pow(0.85, d - 8) : 1); } // long-known technology diffuses: followers catch up within about 15 years
   else if (d < 0) c *= 1 + 0.08 * -d;
   return c; }
 function techAvail(t) { return !state.techs[t.id] && t.req.every(r => state.techs[r]); }
@@ -143,7 +143,7 @@ function endTurn() {
   // advance
   state.year = Math.min(2060, t + 5); // nations starting off the 5-year grid (1776, 1821, 1867) end exactly on 2060
   diplomacyAdvance(t, state.year);
-  state.queue = EVENTS.map((e, k) => [e, k]).filter(([e, k]) => e.y > t && e.y <= state.year && !state.evDone[k] && eventApplies(e)).map(x => x[1]);
+  state.queue = EVENTS.map((e, k) => [e, k]).filter(([e, k]) => e.y > t && e.y <= state.year && !state.evDone[k] && eventApplies(e)).sort((a, b) => a[0].y - b[0].y).map(x => x[1]);
   saveGame(); refreshHUD(); nextEvent();
 }
 function completeTech(tk, t) {
@@ -308,7 +308,7 @@ function toast(m) { const box = $('#toasts'); while (box.children.length > 2) bo
 function setLens(l) { view.lens = l; baseKey = ''; document.querySelectorAll('.lens').forEach(b => b.classList.toggle('on', b.dataset.l === l)); $('#legend').dataset.k = ''; draw(); }
 function buildLensBar() { $('#lenses').innerHTML = Object.entries(LENSES).map(([k, v]) => `<button class="lens ${k === view.lens ? 'on' : ''}" data-l="${k}" onclick="setLens('${k}')">${v.n}</button>`).join(''); }
 function setYear(t) { view.year = t; baseKey = baseKey; $('#yearbig').textContent = Math.round(t); $('#yearsub').textContent = yearSub(t); draw(); }
-function yearSub(t) { if (t > 2025) return 'projected'; const e = EVENTS.filter(e => e.y <= t && !e.proj).slice(-1)[0]; return e && t - e.y < 8 ? e.t : ''; }
+function yearSub(t) { if (t > 2025) return 'projected'; const e = EVENTS.filter(e => e.y <= t && !e.proj).sort((a, b) => a.y - b.y).slice(-1)[0]; return e && t - e.y < 8 ? e.t : ''; }
 function enterExplore(t) {
   mode = 'explore'; state = null; rebuildOverride();
   view.player = null; view.playerHexSet = null; view.playerHexes = null; view.highlight = null;

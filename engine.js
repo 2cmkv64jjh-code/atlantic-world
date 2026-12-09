@@ -431,7 +431,7 @@ function showAdvisors() {
   const past = TECHS.filter(x => x.y <= t).slice(-3).reverse(), next = TECHS.find(x => x.y > t);
   const ctry = Object.entries(S.countries).filter(([k, s]) => cval(k, 'pop', t) * s.f > 2e6); const leS = ctry.map(([k, s]) => [s.n, cval(k, 'le', t)]).sort((a, b) => b[1] - a[1]);
   const wonders = WONDERS.filter(w => wonderOwner(w, t)).slice(-4).reverse();
-  const ev = EVENTS.filter(e => e.y <= t && e.y > t - 15 && !e.proj).slice(-4).reverse();
+  const ev = EVENTS.filter(e => e.y <= t && e.y > t - 15 && !e.proj).sort((a, b) => a.y - b.y).slice(-4).reverse();
   const A = (icon, name, body) => `<div class="adv"><div class="adv-i">${icon}</div><div><div class="adv-n">${name}</div>${body}</div></div>`;
   let html = `<div class="kicker">Council of Advisors · ${t}${t > 2025 ? ' (projected)' : ''}</div><h2 class="title">State of the Atlantic World</h2>`;
   if (state && state.nat) html += A('👑', 'Chancellor', `<p>${campaignAdvice().join('<br>')}</p>`);
