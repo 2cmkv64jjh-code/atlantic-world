@@ -406,6 +406,7 @@ function showHex(i) {
     const hexes = []; for (let k = 0; k < N; k++) if (polAt(si, k) === p) hexes.push(k); view.highlight = hexes;
     const series = YRS.map(y => { const sh = polityShares(snapIndex(y))[p]; return sh ? aggShares(sh, y).gdp : null; });
     html += `<h2 class="title" style="color:${pcolor(p)}">${esc(nm)}</h2><div class="sub">${NATIVE.has(p) ? 'Indigenous nation · ' : ''}${mine ? 'Your nation · ' : ''}${hexes.length} tiles · borders as of ${G.years[si]}</div>`;
+    { const r = window.rulerLine ? rulerLine(pcode(p), t) : ''; if (r && !mine) html += `<div class="sub">${t}: <b>${esc(r)}</b></div>`; }
     if (st && st.pop > 0) html += statBlock([[fmtN(st.pop), 'People'], [fmt$(st.gdp), 'GDP'], [fmtPc(st.gdppc), 'Per person'], [st.le.toFixed(0), 'Life exp.'], [st.lit.toFixed(0) + '%', 'Literacy']]) +
       `<div class="sec">GDP of this polity's territory over time</div>${spark(series, YRS, t, { log: true })}`;
     if (NATIVE.has(p)) html += `<div class="note">Population and GDP for Indigenous nations aren't in the country datasets, so none are shown here.</div>`;
