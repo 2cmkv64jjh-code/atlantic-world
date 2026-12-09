@@ -151,6 +151,14 @@ async function loadGeo(c) {
 }
 // real street plans from OpenStreetMap, only for cities listed in geo/streets/index.json
 const STREETS = {}; let STIDX = null;
+let CORE = {}, COREIDX = null;
+async function loadCore(c) { // real building footprints of the centre (OpenStreetMap), used from 2000 on
+  if (CORE[c.n] !== undefined) return CORE[c.n];
+  try { if (!COREIDX) COREIDX = await fetch('geo/core/index.json').then(r => r.ok ? r.json() : []); const slug = GEOIDX && GEOIDX[c.n];
+    CORE[c.n] = slug && COREIDX.includes(slug) ? await fetch('geo/core/' + slug + '.json').then(r => r.json()) : null; }
+  catch (e) { CORE[c.n] = null; }
+  return CORE[c.n];
+}
 async function loadStreets(c) {
   if (STREETS[c.n] !== undefined) return STREETS[c.n];
   try { if (!STIDX) STIDX = await fetch('geo/streets/index.json').then(r => r.ok ? r.json() : []); const slug = GEOIDX && GEOIDX[c.n];
@@ -1340,6 +1348,7 @@ function build(c, y) {
   let cranes = 0; const craneSpots = [], chimneys = [];
   const bw = B - road, streetCol = era >= 3 ? '#45474b' : era === 2 ? '#66635d' : '#86785f', walkCol = era >= 3 ? '#b9b5ad' : era === 2 ? '#a9a398' : '#9e9078';
   const deco = lists.deco;
+  const CR = y >= 2000 && realOK && G0.warp && CORE[c.n] && CORE[c.n].b.length >= 40 ? CORE[c.n] : null, CORE_RC = CR ? Math.hypot(...G0.warp(CR.r * 0.98, 0)) : 0;
   for (const b of blocks) {
     const r = rng(seedOf(c.n) ^ Math.imul(b.i + 999, 73856093) ^ Math.imul(b.j + 999, 19349663)); r(); r();
     const key = b.i + ',' + b.j;
@@ -1355,6 +1364,7 @@ function build(c, y) {
     if (isPark) { const nt = Math.round(bx * bz / 220); for (let k = 0; k < nt; k++) lists.park.push([...sc((r() - 0.5) * bx * 0.9, (r() - 0.5) * bz * 0.9), 0.7 + r() * 0.8]); continue; }
     // street trees on boulevards
     if (era >= 2 && b.d < 0.8 && (b.i % 3 === 0) && bz > 12) for (let k = -1; k <= 1; k++) { const lu = -bx / 2 - road / 2, lv = k * bz / 3; lists.park.push([...sc(lu, lv), 0.55]); }
+    if (CR && Math.hypot(px, pz) < CORE_RC) continue; // real buildings stand here (below)
     const suburb = b.d > 0.72 && era >= 2, lowRise = b.d > 0.5 || era === 0;
     if (towerRank.has(key)) { buildTower(lists, px, pz, RB ? Math.min(bx, bz) : bw, rot, towerRank.get(key), towerBlocks.length, towerCap, era, isNA, r, y, realTowerKeys.has(key) && RB ? Math.min(RB.hmax, era === 4 ? 700 : 560) : 0, RB ? RB.hyear : 0); continue; }
     const historicCore = !isNA && era >= 2 && b.d < 0.45;
@@ -1414,6 +1424,39 @@ function build(c, y) {
   }
   // domestic coal smoke in pre-1940 northern cities
   if (era <= 2 && chimneys.length) { const k = Math.min(60, chimneys.length); for (let i = 0; i < k; i++) { const ch = chimneys[Math.floor(r() * chimneys.length)]; emitters.push({ x: ch[0], z: ch[2], h: ch[1] + 1, small: 1 }); } if (site.reg !== 'med') built.notes.push('Coal smoke from household chimneys'); }
+  if (CR) { // real footprints and heights in the centre (today's buildings)
+    const wonders = built.landmarks.filter(l => l.k === 'WONDER'), known = CR.b.filter(q => q[0]).map(q => q[0] / 10).sort((a, b) => a - b);
+    const medH = known.length >= 20 ? known[Math.floor(known.length / 2)] : (isNA ? 18 : 16);
+    const G = { stone: { p: [], n: [], c: [] }, glass: { p: [], n: [], c: [] } }, col = new THREE.Color(), rr = rng(seedOf(c.n) ^ 0x5eed);
+    const tri = (o, a, b2, cc, nx, ny, nz, cl) => { // push a triangle facing (nx, ny, nz)
+      const ux = b2[0] - a[0], uy = b2[1] - a[1], uz = b2[2] - a[2], vx = cc[0] - a[0], vy = cc[1] - a[1], vz = cc[2] - a[2];
+      const gx = uy * vz - uz * vy, gy = uz * vx - ux * vz, gz = ux * vy - uy * vx; const pts = gx * nx + gy * ny + gz * nz < 0 ? [a, cc, b2] : [a, b2, cc];
+      for (const q of pts) { o.p.push(q[0], q[1], q[2]); o.n.push(nx, ny, nz); o.c.push(cl.r, cl.g, cl.b); } };
+    let nB = 0, nH = 0; const skip = built.coreSkip = {};
+    for (const q of CR.b) {
+      let x = q[2], yy = q[3]; const real = [[x, yy]]; for (let i = 4; i < q.length; i += 2) { x += q[i]; yy += q[i + 1]; real.push([x, yy]); }
+      let mx = 0, my = 0; for (const [a, b2] of real) { mx += a; my += b2; } mx /= real.length; my /= real.length;
+      const [cx, cz] = G0.warp(mx, my), why = Math.hypot(cx, cz) > CORE_RC ? 'far' : isWater(cx, cz) ? 'water' : isRes(cx, cz, 1) ? 'res' : wonders.some(l => Math.hypot(l.x - cx, l.z - cz) < 45) ? 'wonder' : G0.inPark && G0.inPark(cx, cz) === 2 ? 'square' : '';
+      if (why) { skip[why] = (skip[why] || 0) + 1; continue; }
+      const sc2 = real.map(([a, b2]) => G0.warp(a, b2));
+      let A = 0; for (let i = 0; i < sc2.length; i++) { const [x1, z1] = sc2[i], [x2, z2] = sc2[(i + 1) % sc2.length]; A += x1 * z2 - x2 * z1; }
+      if (Math.abs(A) < 0.25) { skip.small = (skip.small || 0) + 1; continue; }
+      const hReal = q[0] / 10, h = Math.min(era === 4 ? 700 : 560, hReal || medH * (0.75 + rr() * 0.5)); if (hReal) nH++;
+      const glassy = (q[1] & 2 && h > 25) || h >= 50, worship = q[1] & 1, o = glassy && !worship ? G.glass : G.stone;
+      col.set(worship ? '#cfc6b2' : glassy ? pickP(['#8fa6b8', '#a9b6bd', '#7d8f8a', '#b9c3c8', '#9fb0bf'], rr) : pickP(walls, rr));
+      const roofCol = glassy || worship || h >= 30 || flatRoofs ? col.clone().multiplyScalar(0.72) : new THREE.Color(mansardCity ? '#5a6068' : pickP(roofs, rr)), sgn = A > 0 ? 1 : -1;
+      for (let i = 0; i < sc2.length; i++) { const [x1, z1] = sc2[i], [x2, z2] = sc2[(i + 1) % sc2.length]; let nx = (z2 - z1) * sgn, nz = -(x2 - x1) * sgn; const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L;
+        const a = [x1, 0.1, z1], b2 = [x2, 0.1, z2], c2 = [x2, h, z2], d2 = [x1, h, z1]; tri(o, a, b2, c2, nx, 0, nz, col); tri(o, a, c2, d2, nx, 0, nz, col); }
+      const faces = THREE.ShapeUtils.triangulateShape(sc2.map(([a, b2]) => new THREE.Vector2(a, b2)), []);
+      for (const [i0, i1, i2] of faces) tri(o, [sc2[i0][0], h, sc2[i0][1]], [sc2[i1][0], h, sc2[i1][1]], [sc2[i2][0], h, sc2[i2][1]], 0, 1, 0, roofCol);
+      nB++;
+    }
+    for (const [k, o] of Object.entries(G)) { if (!o.p.length) continue;
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3));
+      const m = new THREE.Mesh(geo, coreMats()[k]); m.castShadow = !PHONE; m.receiveShadow = true; root.add(m); }
+    built.coreBuildings = nB;
+    if (nB) built.notes.push(`Real buildings in the centre: ${nB} footprints from OpenStreetMap, ${nH} at their mapped height (today's buildings; the rest are estimated)`);
+  }
   if (G0.parkTrees) for (const t of G0.parkTrees) if (!isWater(t[0], t[1]) && Math.hypot(t[0], t[1]) < Rc * 2.4) lists.park.push([t[0], t[1], t[2]]);
   const inst = (geo, mat, arr, fn, shadow = true) => { if (!arr.length) return null; const m = new THREE.InstancedMesh(geo, mat, arr.length); arr.forEach((a, k) => { fn(a, k, m); }); m.castShadow = shadow; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; root.add(m); return m; };
   const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
@@ -1733,6 +1776,12 @@ function streetFurniture(lines, era, Rc, r, y, cc, isWater) {
   if (has('k2')) bits.push('red telephone kiosks'); if (has('booth')) bits.push('phone booths'); if (has('kiosk')) bits.push('newspaper kiosks');
   if (has('shelter')) bits.push('bus shelters'); if (has('bikes')) bits.push('bike-share docks'); if (has('cafe')) bits.push('café terraces'); if (has('bench')) bits.push('benches');
   if (bits.length) built.notes.push('Street furniture: ' + bits.join(', '));
+}
+let _coreMats = null;
+function coreMats() { // facade materials for merged real-building meshes (vertex colours instead of instance colours)
+  if (_coreMats) return _coreMats;
+  const st = facadeMat({ mull: 0.7, floorH: 3.8, colW: 3.4, winW: 0.46, winH: 0.52, glass: '#2b3440', lit: 0.55, warm: '#ffd590', env: 0.8 }), gl = facadeMat({ floorH: 3.9, colW: 2.6, winW: 0.82, winH: 0.66, glass: '#3b5a78', lit: 0.32, warm: '#fff0cc', rough: 0.4, metal: 0.4, env: 1.4, glassy: 1 });
+  st.vertexColors = true; gl.vertexColors = true; return (_coreMats = { stone: st, glass: gl });
 }
 function glowTex() { if (glowTex.t) return glowTex.t; const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (glowTex.t = new THREE.CanvasTexture(cv)); }
 function puffTex() { if (puffTex.t) return puffTex.t; const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); for (let k = 0; k < 7; k++) { const a = k * 0.9, d = k ? 14 : 0, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, rr = k ? 30 : 40, gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(255,255,255,0.5)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); } return (puffTex.t = new THREE.CanvasTexture(cv)); }
@@ -2250,7 +2299,7 @@ function focus(k) { const lm = k.startsWith('W:') ? built.landmarks.find(l => l.
 async function open(c, y) {
   if (!R3) init();
   overlay.classList.add('open'); document.body.classList.add('cv-open'); overlay.querySelector('#cv-card').innerHTML = '<div class="kicker">Loading the city…</div>';
-  await loadGeo(c); await loadStreets(c);
+  await loadGeo(c); await loadStreets(c); await loadCore(c);
   city = c; year = Math.round((y || view.year) / 5) * 5; active = true; overlay.classList.add('open'); document.body.classList.add('cv-open');
   overlay.querySelector('#cv-notes').dataset.focus = ''; resize(); emitters = []; build(c, year);
   const Rc = built.Rc; controls.target.set(0, 0, 0); controls.maxDistance = Math.max(1200, Rc * 7);

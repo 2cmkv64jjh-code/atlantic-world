@@ -114,6 +114,18 @@ year they were made.
   Atlanta's two parks are placed from coordinates, as its OSM extract is empty.
 - `node tools/plan_sanity.mjs` flags oversized parks, features outside the city and future years.
 
+## Real buildings in city centres
+
+From 2000 on, the centre of 143 cities (up to 1 km, or 40% of the city radius) shows today's real
+buildings instead of generated ones: 280,000 OpenStreetMap footprints, about 40% at their mapped height
+(`height`, `building:levels`, or the tallest `building:part`); the rest take the centre's median height.
+Churches and mosques are drawn in stone, offices and anything over 50 m in glass, other buildings in the
+region's wall colours with its roof colours (zinc in Paris and Brussels). Footprints on water, on landmark
+or district sites, near world wonders or in open squares are left out. Built by `tools/build_core.py`
+(`tools/core_run.py` for all cities) into `geo/core/<city>.json`; each city loads only its own file
+(13 MB in all). Atlanta has none: BBBike returns an empty extract for it, and Geofabrik refuses the
+connection from the build machine.
+
 ## Research pace
 
 Each technology costs the science the leading nation produced between its real date and the previous
