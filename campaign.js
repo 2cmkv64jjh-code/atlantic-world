@@ -143,7 +143,7 @@ function endTurn() {
   // advance
   state.year = Math.min(2060, t + 5); // nations starting off the 5-year grid (1776, 1821, 1867) end exactly on 2060
   diplomacyAdvance(t, state.year);
-  if (window.rulerChanges) { const code = state.nat.codes[state.nat.codes.length > 1 && state.year >= 1871 ? 1 : 0], ch = rulerChanges(code, t, state.year);
+  if (window.rulerChanges) { const code = state.nat.codes[0], ch = rulerChanges(code, t, state.year);
     if (ch.length) logMsg('In real history: ' + ch.map(([yy, n]) => `${esc(n)} (${yy})`).join(', ') + '.'); }
   state.queue = EVENTS.map((e, k) => [e, k]).filter(([e, k]) => e.y > t && e.y <= state.year && !state.evDone[k] && eventApplies(e)).sort((a, b) => a[0].y - b[0].y).map(x => x[1]);
   saveGame(); refreshHUD(); nextEvent();
@@ -263,10 +263,10 @@ function showCities() {
 function showNation() {
   const y = yields(), lead = techLead(state.year), st = y.st, H = state.hist;
   const ranks = rankings();
-  let html = `<div class="kicker">${state.year} · ${esc(state.nat.n)}</div><h2 class="title" style="color:${POLITY_COLORS[state.nat.codes[0]]}">${esc(eraName(state.nat.codes[state.nat.codes.length > 1 && state.year >= 1871 ? 1 : 0], state.year))}</h2>
+  let html = `<div class="kicker">${state.year} · ${esc(state.nat.n)}</div><h2 class="title" style="color:${POLITY_COLORS[state.nat.codes[0]]}">${esc(eraName(state.nat.codes[0], state.year))}</h2>
   ${statBlock([[fmtN(st.pop), 'People'], [fmt$(st.gdp), 'GDP'], [fmtPc(st.gdppc), 'Per person'], [st.le.toFixed(1), 'Life exp.'], [st.lit.toFixed(0) + '%', 'Literacy'], [state.stab.toFixed(0), 'Stability']])}
   <div class="sub">Compared with real history: economy <b class="${state.mE >= 1 ? 'up' : 'down'}">${((state.mE - 1) * 100).toFixed(1)}%</b> · population <b class="${state.mP >= 1 ? 'up' : 'down'}">${((state.mP - 1) * 100).toFixed(1)}%</b> · life expectancy <b class="${state.dLE >= 0 ? 'up' : 'down'}">${state.dLE >= 0 ? '+' : ''}${state.dLE.toFixed(1)} yrs</b></div>
-  ${(() => { const r = rulerLine(state.nat.codes[state.nat.codes.length > 1 && state.year >= 1871 ? 1 : 0], state.year); return r ? `<div class="sub">In real history, ${state.year}: <b>${esc(r)}</b></div>` : ''; })()}
+  ${(() => { const r = rulerLine(state.nat.codes[0], state.year); return r ? `<div class="sub">In real history, ${state.year}: <b>${esc(r)}</b></div>` : ''; })()}
   <div class="sub">Technologies ahead of history: <b>${lead.ahead}</b> · more than 25 years behind: <b>${lead.lag}</b> · active districts in your cities: <b>${y.d.n}</b></div>`;
   if (H.length > 1) { const yrs = H.map(h => h.y); html += `<div class="sec">GDP: your timeline <span class="k1">━</span> vs real history <span class="k2">┅</span></div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}`; }
   html += `<div class="sec">Legacy ranking</div><div class="list">${ranks.slice(0, 13).map((r, k) => `<div class="rk ${r.me ? 'me' : ''}"><span>${k + 1}. ${esc(r.n)}</span><span>${r.s.toFixed(0)}</span></div>`).join('')}</div>

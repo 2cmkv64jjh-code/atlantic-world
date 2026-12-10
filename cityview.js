@@ -1272,7 +1272,7 @@ function build(c, y) {
       if (Math.hypot(dx, dz) < Rc * 2.2) { s = [dx, dz]; if (isWater(dx, dz)) { if (w.id === 'liberty') island = true; else if (!['brooklyn', 'golden_gate', 'chunnel', 'ponte25', 'bosphorus', 'oresund', 'maria_pia', 'afsluitdijk', 'delta_works'].includes(w.id)) { let ok = null; for (let rr = 10; rr < 300 && !ok; rr += 10) for (let a2 = 0; a2 < 12 && !ok; a2++) { const qx = dx + Math.cos(a2 * 0.52) * rr, qz = dz + Math.sin(a2 * 0.52) * rr; if (!isWater(qx, qz)) ok = [qx, qz]; } s = ok || s; } } } }
     if (['brooklyn', 'golden_gate', 'ponte25', 'bosphorus', 'oresund', 'maria_pia'].includes(w.id) && s) { const ri = built.riverInfo; ry = ri ? Math.atan2(-ri.ca, -ri.sa) : site.water ? Math.atan2(-site.water.z, site.water.x) : 0; }
     if (!s) s = landSpot(0.1, 0.55) || [Rc * 0.3, 0];
-    reserve(s[0], s[1], ['eiffel', 'empire_state', 'stpauls', 'schonbrunn', 'peterhof', 'crystal_palace', 'un_hq', 'cern', 'lhc', 'hoover', 'apollo', 'british_museum', 'brandenburg', 'capitol', 'winter_palace', 'royal_palace_madrid', 'dolmabahce', 'vienna_opera', 'bellas_artes', 'mexico_cathedral', 'cologne', 'cn_tower', 'guggenheim'].includes(w.id) ? 60 : 24); const g = L.wonder(w, s[0], s[1]); g.rotation.y = ry;
+    reserve(s[0], s[1], ['eiffel', 'empire_state', 'stpauls', 'schonbrunn', 'peterhof', 'crystal_palace', 'un_hq', 'cern', 'lhc', 'hoover', 'apollo', 'british_museum', 'brandenburg', 'capitol', 'winter_palace', 'royal_palace_madrid', 'dolmabahce', 'vienna_opera', 'bellas_artes', 'mexico_cathedral', 'cologne', 'cn_tower', 'guggenheim', 'amalienborg', 'galleria', 'mole', 'vittoriano'].includes(w.id) ? 60 : 24); const g = L.wonder(w, s[0], s[1]); g.rotation.y = ry;
     if (island) g.add(new THREE.Mesh(new THREE.CylinderGeometry(34, 38, 3, 24), new THREE.MeshStandardMaterial({ color: '#7a8a5a' })));
     root.add(g); built.landmarks.push({ k: 'WONDER', w, x: s[0], z: s[1], obj: g }); }
   // rail line
@@ -2034,6 +2034,10 @@ function landmarkKit(era, site, c, y, r) {
       case 'transsib': p = [box(70, 18, 30, '#ece4cf'), box(20, 30, 20, '#ece4cf', 0, 0, 6), prism(20, 16, 20, '#3f7a5a').translate(0, 30, 6), box(80, 7, 40, '#7a7f85', 0, 0, -40)]; break;
       case 'moscow_metro': p = [box(26, 10, 16, '#d8ccb4'), hemiG(6, '#d8ccb4', 0, 10), box(1.4, 9, 1.4, '#c0392b', -4, 12, 9), box(1.4, 9, 1.4, '#c0392b', 4, 12, 9), at(paint(new THREE.BoxGeometry(1.4, 6, 1.4), '#c0392b'), -2, 17.5, 9, 0, 0, 0.6), at(paint(new THREE.BoxGeometry(1.4, 6, 1.4), '#c0392b'), 2, 17.5, 9, 0, 0, -0.6)]; break;
       case 'iter': case 'step': p = [box(90, 60, 70, '#cfd4d8'), box(40, 30, 60, '#b8c0c6', 65, 0), cyl(14, 16, 70, '#e8e8e8', -60, 0, 0, 20)]; break;
+      case 'amalienborg': p = [-1, 1].flatMap(sx => [-1, 1].map(sz => box(46, 18, 24, '#e8dcc4', sx * 48, 0, sz * 40))).concat([box(2, 10, 2, '#5c6b5a', 0, 0, 0)]); break;
+      case 'galleria': p = [box(200, 24, 14, '#d9cbb0'), box(14, 24, 200, '#d9cbb0'), hemiG(18, '#9fb4bf', 0, 26)]; break;
+      case 'mole': p = [box(40, 46, 40, '#c49a6c'), prism(40, 24, 40, '#7a7f85').translate(0, 46, 0), cone(3, 90, '#a8aeb4', 0, 70, 0, 8)]; break;
+      case 'vittoriano': p = [box(135, 50, 40, '#f4f2ec'), box(135, 8, 60, '#f4f2ec', 0, 0, 20)]; for (let k = 0; k < 16; k++) p.push(cyl(1.2, 1.3, 15, '#ffffff', -60 + k * 8, 50, -12, 8)); break;
       case 'cn_tower': p = [cyl(5, 10, 450, '#cfcfcf', 0, 0, 0, 12), cyl(18, 18, 22, '#9a9a9a', 0, 335, 0, 16), cyl(1, 2, 100, '#d8d8d8', 0, 450, 0, 6)]; break;
       case 'guggenheim': p = [sph(26, '#c8ccd0', 0, 10, 0, 1, 12), sph(18, '#b8bec4', 34, 8, 10, 1, 12), box(60, 18, 24, '#d9cfb8', -40, 0), box(14, 50, 14, '#c8ccd0', 60, 0, -10)]; break;
       case 'apollo': p = [box(40, 120, 40, '#f2f2f2'), cyl(4, 4, 90, '#f2f2f2', 40, 0, 0, 12), cone(4, 12, '#f2f2f2', 40, 90, 0, 12)]; break;

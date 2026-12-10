@@ -27,6 +27,9 @@ async function loadData() {
       const nb = neighbors(c.h).filter(j => TER[j] >= 3); TER[c.h] = 3;
       const maj = arr => { const m = {}; nb.forEach(j => { if (arr[j] >= 0) m[arr[j]] = (m[arr[j]] || 0) + 1; }); const e = Object.entries(m).sort((a, b) => b[1] - a[1])[0]; return e ? +e[0] : -1; };
       if (CTY[c.h] < 0) CTY[c.h] = maj(CTY); POL.forEach(arr => { arr[c.h] = maj(arr); }); } });
+  // coarse hexes put a few capitals on the wrong side of a strait: fix them
+  for (const [cn, pc] of [['Copenhagen', 'DNK']]) { const c = CITIES.find(x => x.n === cn), d = G.pnames.indexOf(pc), ci = CTAB.indexOf(pc); if (!c || d < 0) continue;
+    POL.forEach(arr => { if (G.pnames[arr[c.h]] === 'SWE') arr[c.h] = d; }); if (ci >= 0) CTY[c.h] = ci; }
   CINFO = CTAB.map(code => ({ code, n: 0, s: S.countries[code] }));
   for (let i = 0; i < N; i++) if (CTY[i] >= 0) CINFO[CTY[i]].n++;
   // natives: polities mostly in Americas that are not states
@@ -105,6 +108,7 @@ function nationHexes(nat, t) {
   if (nat.id === 'USA' && t < 1783) si = G.years.indexOf(1783);
   if (nat.id === 'PRU' && t < 1783) si = G.years.indexOf(1783); // Brandenburg-Prussia sits inside the Holy Roman Empire polygon in earlier snapshots
   if (nat.id === 'CAN' && t < 1878) si = G.years.indexOf(1878);
+  if (nat.id === 'SAR' && t >= 1861 && G.years[si] < 1878) si = G.years.indexOf(1878); // the Kingdom of Italy (1861) first appears in the 1878 snapshot
   if (nat.id === 'MEX' && t < 1878) {
     if (t >= 1848) si = G.years.indexOf(1878);
     else { const s15 = POL[G.years.indexOf(1815)], esp = G.pnames.indexOf('ESP');
@@ -114,6 +118,7 @@ function nationHexes(nat, t) {
   if (nat.id === 'PRU' && G.years[si] === 1945) si = G.years.indexOf(1960); // occupied Germany has no polygon in the 1945 snapshot: use West Germany
   const scan = s => { const arr = POL[s], o = []; for (let i = 0; i < N; i++) if (pid.has(arr[i])) o.push(i); return o; };
   let res = scan(si);
+  if (nat.id === 'SAR' && t < 1861) res = res.filter(i => llOf(i)[0] < 11.5); // the source map gives Sicily to Savoy; it was Spanish, then Austrian, then Bourbon Naples (Savoy held it only 1713–20)
   for (let d = 1; !res.length && t >= nat.start && d < G.years.length; d++) { if (si + d < G.years.length) res = scan(si + d); if (!res.length && si - d >= 0) res = scan(si - d); } // gap in the data: borrow the nearest snapshot
   return res;
 }
@@ -126,7 +131,7 @@ function llOf(i) { // inverse: approximate via search on cached grid of lon/lat 
   return (llCache[i] = [lon, lat]);
 }
 const natHexCache = {};
-function nationHexesC(nat, t) { const key = nat.id + ':' + (nat.id === 'MEX' && t < 1848 ? 'early' : snapIndex(t)) + (t < 1783 && nat.id === 'USA' ? 'x' : '') + (t < 1878 && nat.id === 'CAN' ? 'x' : '') + (t < 1783 && nat.id === 'PRU' ? 'x' : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
+function nationHexesC(nat, t) { const key = nat.id + ':' + (nat.id === 'MEX' && t < 1848 ? 'early' : snapIndex(t)) + (t < 1783 && nat.id === 'USA' ? 'x' : '') + (t < 1878 && nat.id === 'CAN' ? 'x' : '') + (t >= 1861 && t < 1878 && nat.id === 'SAR' ? 'i' : '') + (t < 1783 && nat.id === 'PRU' ? 'x' : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
 function nationShares(nat, t) {
   const hx = nationHexesC(nat, t), m = {};
   for (const i of hx) { const c = CTY[i]; if (c >= 0) m[c] = (m[c] || 0) + 1; }
