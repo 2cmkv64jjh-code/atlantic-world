@@ -305,6 +305,15 @@ function drawNow() {
   if (hl && hl.length) { g.strokeStyle = 'rgba(255,230,140,0.95)'; g.lineWidth = 2; const r = R * s;
     const set = new Set(hl); for (const i of hl) { const x = HX[i] * s - ox, y = HY[i] * s - oy; if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue;
       for (const j of neighbors(i)) if (!set.has(j)) { const a = Math.atan2(HY[j] - HY[i], HX[j] - HX[i]); g.beginPath(); g.moveTo(x + Math.cos(a - Math.PI / 6) * r, y + Math.sin(a - Math.PI / 6) * r); g.lineTo(x + Math.cos(a + Math.PI / 6) * r, y + Math.sin(a + Math.PI / 6) * r); g.stroke(); } } }
+  // real mines, oilfields, wind and solar farms (the 3D map draws them as models)
+  if (window.siteEntries && R * s >= 8 && (view.lens === 'political' || view.lens === 'terrain')) {
+    const z = Math.min(11, R * s * .42), IC = { coal: '⛏', iron: '⛏', oil: '🛢', rig: '🛢', wind: '🌬', owind: '🌬', solar: '☀' };
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${Math.round(z * 1.15)}px system-ui,"Apple Color Emoji","Segoe UI Emoji"`;
+    for (const [i, v] of siteEntries()) { const [kind, , , , y0, y1] = v.s; if (view.year < y0 || (y1 && view.year > y1)) continue;
+      const x = HX[i] * s - ox, y = HY[i] * s - oy; if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue;
+      g.fillStyle = 'rgba(14,20,32,.78)'; g.strokeStyle = 'rgba(212,175,55,.8)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, z, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#fff'; g.fillText(IC[kind], x, y + 1); }
+    g.textBaseline = 'alphabetic'; }
   // wonders
   const t = view.year, wl = [];
   for (const w of WONDERS) { const own = wonderOwner(w, t); if (!own) continue; const L = wonderXY(w), x = L[0] * s - ox, y = L[1] * s - oy; if (x < -30 || y < -30 || x > VW + 30 || y > VH + 30) continue;
@@ -416,7 +425,7 @@ function dchip(d, fut) { const D = DISTRICTS[d[0]] || [d[0], '#ccc']; return `<s
 function showHex(i) {
   const t = view.year, si = snapIndex(t), p = isLand(i) ? polAt(si, i) : -1, c = CTY[i];
   let html = `<div class="kicker">${TER_NAMES[TER[i]]}${TER_YIELD[TER[i]] ? ' · ' + TER_YIELD[TER[i]] : ''}${isLand(i) ? ' · ~' + (G.elev[i] * 10).toLocaleString('en-US') + ' m' : ''}</div>`;
-  { const sx = window.siteAt && siteAt(i, t); if (sx) html += `<div class="site${sx.off ? ' off' : ''}"><b>${esc(sx.name)}</b><span>${sx.txt} · ${sx.off ? (t < sx.y0 ? 'opens ' + sx.y0 : 'closed ' + sx.y1) : sx.y1 ? sx.y0 + '–' + sx.y1 : 'since ' + sx.y0}</span></div>`; }
+  { const sx = window.siteAt && siteAt(i, t); if (sx) html += `<div class="site${sx.off ? ' off' : ''}"><b>${esc(sx.name)}</b><span>${sx.txt} · ${sx.off ? (t < sx.y0 ? 'opens ' + sx.y0 : 'closed ' + sx.y1) : sx.y1 ? sx.y0 + '–' + sx.y1 : 'since ' + sx.y0}</span>${typeof RES_KIND !== 'undefined' && !sx.off ? `<span>Adds ${(RES_KIND[sx.kind][1] * 100).toFixed(1)}% production per tile to the nation that holds it</span>` : ''}</div>`; }
   if (p >= 0) {
     const mine = window.isPlayerPid && isPlayerPid(p), st = mine ? playerStats(t) : polityStats(p, t), nm = pdisplay(p, t), cities = CITIES.filter(x => polAt(si, x.h) === p && cityPop(x, t) > 0).sort((a, b) => cityPop(b, t) - cityPop(a, t)).slice(0, 6);
     const hexes = []; for (let k = 0; k < N; k++) if (polAt(si, k) === p) hexes.push(k); view.highlight = hexes;

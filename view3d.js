@@ -378,16 +378,24 @@ const SITES = [
   ['solar', 'Agua Caliente solar', 32.95, -113.49, 2014, 0, 1], ['solar', 'Topaz solar farm', 35.38, -120.07, 2014, 0, 1], ['solar', 'Solar Star', 34.83, -118.40, 2015, 0, 1],
   ['solar', 'Cestas solar farm', 44.73, -0.78, 2015, 0, 1], ['solar', 'Núñez de Balboa solar', 38.60, -6.00, 2020, 0, 1],
 ];
+const SITE_ISO = { 'Groningen gas field': 'NLD', 'Ruhr coalfield': 'DEU', 'Saar coalfield': 'DEU', 'Nord-Pas-de-Calais coalfield': 'FRA', 'Borinage & Charleroi coalfields': 'BEL', 'Lorraine iron basin': 'FRA', 'Upper Silesian coalfield': 'POL', 'Schleswig-Holstein wind farms': 'DEU', 'Jutland wind turbines': 'DNK',
+  Ekofisk: 'NOR', Statfjord: 'NOR', Troll: 'NOR', Forties: 'GBR', Brent: 'GBR', 'Hywind Scotland (floating)': 'GBR', Hornsea: 'GBR', 'Dogger Bank': 'GBR', 'London Array': 'GBR', Walney: 'GBR',
+  'Horns Rev': 'DNK', 'Vindeby (first offshore wind farm)': 'DNK', Gemini: 'NLD', 'Gulf of Mexico offshore': 'USA', Cantarell: 'MEX', Hibernia: 'CAN', 'Block Island': 'USA', 'Vineyard Wind': 'USA' };
 const KIND_TXT = { coal: 'Coal mining', iron: 'Iron-ore mining', oil: 'Oil & gas', rig: 'Offshore oil & gas', wind: 'Wind farm', owind: 'Offshore wind farm', solar: 'Solar power' };
 let siteHex = null, impMeshes = {}, bladeMesh = null, sailMesh = null, blades = [], sails = [], kImp = '';
 function placeSites() { // each site claims its own hex and the nearest suitable ones around it
   siteHex = new Map();
   for (const s of SITES) { const [kind, , lat, lon, , , n] = s, [x, y] = projectLL(lon, lat), h = pickHex(x, y); if (h < 0 || Math.hypot(HX[h] - x, HY[h] - y) > R * 2.5) continue;
-    const want = i => kind === 'rig' || kind === 'owind' ? TER[i] <= 1 : TER[i] >= 3 && TER[i] !== 12 && TER[i] !== 10;
+    // a basin on a border keeps to its own country (the hex grid is coarser than the real frontier)
+    const iso = SITE_ISO[s[1]], ci = kind === 'rig' || kind === 'owind' ? -1 : iso ? CTAB.indexOf(iso) : CTY[h];
+    const want = i => kind === 'rig' || kind === 'owind' ? TER[i] <= 1 : TER[i] >= 3 && TER[i] !== 12 && TER[i] !== 10 && (ci < 0 || CTY[i] === ci);
     const seen = new Set([h]), q = [h], got = [];
     while (q.length && got.length < n) { const i = q.shift(); if (want(i) && !CHEX[i] && !siteHex.has(i)) got.push(i); if (seen.size < 60) for (const j of neighbors(i)) if (!seen.has(j)) { seen.add(j); q.push(j); } }
-    got.forEach((i, k) => siteHex.set(i, { s, k })); }
+    // offshore sites count for whoever holds the nearest coast
+    let land = -1; if (kind === 'rig' || kind === 'owind') { const sn = new Set([h]), qq = [h]; while (qq.length && sn.size < 4000) { const i = qq.shift(); if (TER[i] >= 3 && (!iso || CTY[i] === CTAB.indexOf(iso))) { land = i; break; } for (const j of neighbors(i)) if (!sn.has(j)) { sn.add(j); qq.push(j); } } }
+    got.forEach((i, k) => siteHex.set(i, { s, k, land: land >= 0 ? land : i })); }
 }
+window.siteEntries = () => { if (!siteHex) placeSites(); return siteHex; };
 function siteAt(i, t) { if (!siteHex) placeSites(); const v = siteHex.get(i); if (!v) return null; const [kind, name, , , y0, y1] = v.s; return t >= y0 && (!y1 || t <= y1) ? { kind, name, y0, y1, txt: KIND_TXT[kind] } : { kind, name, y0, y1, txt: KIND_TXT[kind], off: true }; }
 window.siteAt = siteAt;
 function buildImprovements() {

@@ -126,12 +126,22 @@ function logMsg(m) { state.log.unshift(`<b>${state.year}</b> ${m}`); state.log =
 function sumEff(list, key) { return list.reduce((a, e) => a + (e && e[key] || 0), 0); }
 function activeCivicEff() { return state.civics.map(id => CIVICS.find(c => c.id === id).eff); }
 function ownWonders() { return WONDERS.filter(w => state.wonders[w.id] && state.wonders[w.id].who === 'player'); }
+// real resources inside your borders: each working tile of a coalfield, oilfield or wind farm adds production
+const RES_KIND = { coal: ['⛏', 0.008], iron: ['⛏', 0.006], oil: ['🛢', 0.008], rig: ['🛢', 0.01], wind: ['🌬', 0.004], owind: ['🌬', 0.005], solar: ['☀', 0.004] };
+function ownedResources(t = state.year) {
+  if (!window.siteEntries || !state) return []; const mine = new Set(effHexes(t)), by = new Map();
+  for (const [i, v] of siteEntries()) { const [kind, name, , , y0, y1] = v.s; if (t < y0 || (y1 && t > y1) || !mine.has(v.land)) continue;
+    const r = by.get(name) || { name, kind, n: 0, y0, y1, land: v.land }; r.n++; by.set(name, r); }
+  return [...by.values()].map(r => Object.assign(r, { prod: r.n * RES_KIND[r.kind][1] })).sort((a, b) => b.prod - a.prod);
+}
+function resourceBonus(t) { return Math.min(0.2, ownedResources(t).reduce((a, r) => a + r.prod, 0)); }
 function districtBonus(t) {
   const cs = playerCities(t); const b = { cul: 0, sci: 0, prod: 0, g: 0, n: 0 };
   for (const c of cs) for (const [d, y] of c.d) { if (y > t) continue; b.n++;
     if (d === 'CULTURE' || d === 'FAITH') b.cul += 0.5; if (d === 'CAMPUS') { b.sci += 0.03; b.cul += 0.2; } if (d === 'TECH') b.sci += 0.04;
     if (d === 'INDUSTRY' || d === 'MOTOR' || d === 'ENERGY' || d === 'MINING') b.prod += 0.03; if (d === 'FINANCE' || d === 'PORT') b.g += 0.04; if (d === 'AERO' || d === 'PHARMA') b.sci += 0.02; }
   b.sci = Math.min(b.sci, 0.4); b.prod = Math.min(b.prod, 0.4); b.g = Math.min(b.g, 0.3); b.cul = Math.min(b.cul, 12);
+  try { b.res = resourceBonus(t); b.prod += b.res; } catch (e) { b.res = 0; }
   return b;
 }
 function playerStats(t = state.year) {
@@ -222,6 +232,9 @@ function endTurn() {
   // advance
   state.year = Math.min(2060, t + 5); // nations starting off the 5-year grid (1776, 1821, 1867) end exactly on 2060
   diplomacyAdvance(t, state.year);
+  { const was = new Map(ownedResources(t).map(r => [r.name, r])), now = ownedResources(state.year);
+    for (const r of now) if (!was.has(r.name)) { toast(`${RES_KIND[r.kind][0]} ${esc(r.name)}: ${r.y0 > t ? 'production begins' : 'now in your territory'} (+${(r.prod * 100).toFixed(1)}% production)`); }
+    for (const [n, r] of was) if (!now.some(x => x.name === n)) { const p = polAt(snapIndex(state.year), r.land), who = p >= 0 ? pdisplay(p, state.year) : ''; toast(`${RES_KIND[r.kind][0]} ${esc(n)}: ${r.y1 && r.y1 <= state.year ? 'the last of it closed in ' + r.y1 : 'passes to ' + (who ? esc(who) : 'another power')}`); } }
   checkAmbitions(state.year);
   if (window.rulerChanges) { const code = state.nat.codes[0], ch = rulerChanges(code, t, state.year);
     if (ch.length) logMsg('In real history: ' + ch.map(([yy, n]) => `${esc(n)} (${yy})`).join(', ') + '.'); }
@@ -397,6 +410,7 @@ function showNation() {
   ${(() => { const r = rulerLine(state.nat.codes[0], state.year); return r ? `<div class="sub">In real history, ${state.year}: <b>${esc(r)}</b></div>` : ''; })()}
   ${state.gpDone && Object.keys(state.gpDone).length ? `<div class="sub">Great people: ${Object.keys(state.gpDone).map(id => { const p = GREAT.find(x => x.id === id); return p ? GREAT_KIND[p.k].i + ' ' + esc(p.n) : ''; }).join(' · ')}</div>` : ''}
   <div class="sub">Technologies ahead of history: <b>${lead.ahead}</b> · more than 25 years behind: <b>${lead.lag}</b> · active districts in your cities: <b>${y.d.n}</b></div>`;
+  { const R = ownedResources(); if (R.length) html += `<div class="sec">Resources in your territory · +${(Math.min(0.2, R.reduce((a, r) => a + r.prod, 0)) * 100).toFixed(1)}% production</div><div class="res">${R.map(r => `<div><i>${RES_KIND[r.kind][0]}</i><b>${esc(r.name)}</b><span>${r.n} tile${r.n > 1 ? 's' : ''} · +${(r.prod * 100).toFixed(1)}%${r.y1 ? ' · until ' + r.y1 : ''}</span></div>`).join('')}</div>`; }
   if (H.length > 1) { const yrs = H.map(h => h.y); html += `<div class="sec">GDP: your timeline <span class="k1">━</span> vs real history <span class="k2">┅</span></div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}`; }
   html += `<div class="sec">Ambitions · +${AMB_PTS} legacy each, your nation's own +${NAT_AMB_PTS}</div>${ambitionsHTML()}`;
   if ((state.marks || []).length) html += `<div class="sec">Your chronicle so far</div>${chronicleSVG(state.marks, state.nat.start, Math.max(state.year, state.nat.start + 40))}`;
@@ -522,7 +536,7 @@ function showHelp(brief) {
   const ps = `<div class="kicker">How to play</div><h2 class="title">Guide your nation from ${state ? state.nat.start : 1700} to 2060</h2>
   <p>Each turn is <b>5 years</b>. Your nation's borders, population and economy follow <b>real history</b>, from 1700 data to UN projections. Your choices bend that timeline.</p>
   <ul class="help"><li><b>⚗ Research</b> real inventions. Beat their historical date for a <i>Pioneer</i> bonus.</li><li><b>⚒ Production</b> builds world wonders before rivals finish them on their real dates, plus national projects.</li>
-  <li><b>♪ Culture</b> adopts civics like Free Trade, Public Schooling or the Welfare State.</li><li><b>⚔ Diplomacy</b>: wage war, buy border land, sign trade deals and alliances, or fight to keep land that history took from you. Won and lost tiles redraw the map and carry their real population and GDP.</li><li><b>Events</b> pause history at real turning points. ★ marks what actually happened. Choose differently to diverge.</li><li><b>Great people</b> (Newton, Curie, Einstein…) arrive in their real year; choose how to use their gift.</li><li><b>🏆 Ambitions</b>: seven goals for every nation and two of your nation's own what-ifs (keep Norway, outlast 1918, il sorpasso…) add legacy. Your <b>chronicle</b> in the nation panel charts where your timeline left the real one.</li>
+  <li><b>♪ Culture</b> adopts civics like Free Trade, Public Schooling or the Welfare State.</li><li><b>⚔ Diplomacy</b>: wage war, buy border land, sign trade deals and alliances, or fight to keep land that history took from you. Won and lost tiles redraw the map and carry their real population and GDP.</li><li><b>Events</b> pause history at real turning points. ★ marks what actually happened. Choose differently to diverge.</li><li><b>⛏ Resources</b>: real coalfields, iron ranges, oilfields, North Sea platforms and wind and solar farms work from the year they opened to the year the last of them closed. Each one inside your borders adds production, so land you win or lose can carry a coalfield with it.</li><li><b>Great people</b> (Newton, Curie, Einstein…) arrive in their real year; choose how to use their gift.</li><li><b>🏆 Ambitions</b>: seven goals for every nation and two of your nation's own what-ifs (keep Norway, outlast 1918, il sorpasso…) add legacy. Your <b>chronicle</b> in the nation panel charts where your timeline left the real one.</li>
   <li><b>☯ Stability</b> boosts or drags everything. <b>🏆 Legacy</b> combines GDP, life expectancy, literacy, culture and wonders. Beat your nation's historical baseline and your rivals.</li>
   <li><b>🏗 City works</b>: open one of <i>your</i> cities in 3D and build there — parks, universities, cathedrals, boulevards, stations, stadiums, skylines, metros, airports, solar cities and green arcologies. Each pays off in yields and changes how that city looks for the rest of the game. A new age? You'll be invited to visit your capital and see what changed.</li><li><b>🏙 City view</b>: tap any city to walk into a living 3D model of it in the current year — its real size, districts and wonders, era-appropriate buildings and traffic, day and night. Coastlines, rivers, lakes, built-up area and major roads come from real map data (Natural Earth), and 20 famous cities carry their real plans — Manhattan's grid and Central Park, Haussmann's Paris, Vienna's Ringstraße, Amsterdam's canal rings, the Berlin Wall (1961–89). In a campaign, <i>your</i> cities follow <i>your</i> research: discover electricity early and their streets light up decades ahead of history. Scrub the years to watch it grow.</li><li>Tap any tile, city or ★ wonder on the map. Pinch or scroll to zoom: hills, forests and rivers appear up close.</li></ul>`;
   const data = `<div class="sec">Data sources</div><ul class="help small">
