@@ -58,15 +58,49 @@ const AMBITIONS = [
   {id:'genius', n:'Patron of genius', d:'Welcome every great person of your nation', chk: t => { if (typeof GREAT === 'undefined') return 0; const mine = GREAT.filter(p => p.y >= state.nat.start && p.who.some(c => state.nat.codes.includes(c)));
     return mine.length && mine.every(p => state.gpDone && state.gpDone[p.id]) ? 1 : t >= 2060 ? -1 : 0; }},
 ];
+// each nation's own what-if goals, judged the first turn on or after their year (+60 legacy)
+const NAT_AMB_PTS = 60;
+const NAT_AMB = {
+  GBR: [{n:'Keep the colonies', d:'Hold more land than history in 1790', y:1790, k:'land', x:1.15}, {n:'Workshop of the world', d:'An economy 15% above history in 1870', y:1870, k:'gdp', x:1.15}],
+  FRA: [{n:'Napoleon\'s dream', d:'Hold more land than history in 1820', y:1820, k:'land', x:1.15}, {n:'Belle Époque', d:'Richer per person than Britain in 1900', y:1900, k:'pcvs', vs:'GBR'}],
+  ESP: [{n:'Hold the empire', d:'Hold more land than history in 1830', y:1830, k:'land', x:1.15}, {n:'Spain is different', d:'Richer per person than France in 1950', y:1950, k:'pcvs', vs:'FRA'}],
+  PRU: [{n:'Unite early', d:'Hold more land than history in 1850', y:1850, k:'land', x:1.15}, {n:'Spared the ruin', d:'An economy 10% above history in 1950', y:1950, k:'gdp', x:1.1}],
+  AUT: [{n:'Outlast 1918', d:'Hold more land than history in 1925', y:1925, k:'land', x:1.3}, {n:'Danubian prosperity', d:'Richer per person than Germany in 1913', y:1913, k:'pcvs', vs:'PRU'}],
+  RUS: [{n:'Catch up with the West', d:'Half Britain\'s income per person in 1913', y:1913, k:'pcvs', vs:'GBR', x:0.5}, {n:'No collapse', d:'An economy 20% above history in 1995', y:1995, k:'gdp', x:1.2}],
+  NLD: [{n:'The Golden Age lasts', d:'The richest people of all nations in 1870', y:1870, k:'richest'}, {n:'Keep Belgium', d:'Hold more land than history in 1840', y:1840, k:'land', x:1.15}],
+  SWE: [{n:'Baltic empire', d:'Hold more land than history in 1730', y:1730, k:'land', x:1.15}, {n:'Late bloomer', d:'Richer per person than the United States in 1970', y:1970, k:'pcvs', vs:'USA'}],
+  PRT: [{n:'Golden age', d:'An economy 10% above history in 1800', y:1800, k:'gdp', x:1.1}, {n:'Overtake Spain', d:'Richer per person than Spain in 1950', y:1950, k:'pcvs', vs:'ESP'}],
+  TUR: [{n:'Hold the Balkans', d:'Hold more land than history in 1880', y:1880, k:'land', x:1.15}, {n:'Survive intact', d:'Hold more land than history in 1925', y:1925, k:'land', x:1.3}],
+  USA: [{n:'Manifest destiny, early', d:'Hold more land than history in 1830', y:1830, k:'land', x:1.15}, {n:'The American century, early', d:'The largest economy of all nations in 1870', y:1870, k:'largest'}],
+  MEX: [{n:'Keep the north', d:'Hold more land than history in 1855', y:1855, k:'land', x:1.3}, {n:'Mexican miracle', d:'Richer per person than Spain in 1970', y:1970, k:'pcvs', vs:'ESP'}],
+  CAN: [{n:'Northern tiger', d:'Richer per person than the United States in 1950', y:1950, k:'pcvs', vs:'USA'}, {n:'Peopling the prairies', d:'Population 10% above history in 1950', y:1950, k:'pop', x:1.1}],
+  SAR: [{n:'Unite Italy early', d:'Hold more land than history in 1850', y:1850, k:'land', x:2}, {n:'Il sorpasso', d:'Richer per person than Britain in 1987', y:1987, k:'pcvs', vs:'GBR'}],
+  DNK: [{n:'Keep Norway', d:'Hold more land than history in 1820', y:1820, k:'land', x:1.3}, {n:'Welfare pioneer', d:'Life expectancy 3 years above history in 1960', y:1960, k:'le', x:3}],
+};
+function natAmbitions() { return (NAT_AMB[state.nat.id] || []).filter(a => a.y >= state.nat.start).map((a, i) => ({ ...a, id: 'n' + i, nat: 1 })); }
+function natAmbCheck(a, t) {
+  if (t < a.y) return 0;
+  const N = id => NATIONS.find(n => n.id === id), real = nationReal(state.nat, a.y), me = playerStats(t);
+  switch (a.k) {
+    case 'land': return effSet().size >= a.x * nationHexesC(state.nat, t).length ? 1 : -1;
+    case 'gdp': return me.gdp >= a.x * real.gdp ? 1 : -1;
+    case 'pop': return me.pop >= a.x * real.pop ? 1 : -1;
+    case 'le': return me.le - real.le >= a.x ? 1 : -1;
+    case 'pcvs': return me.gdppc >= (a.x || 1) * rivalReal(N(a.vs), t).gdppc ? 1 : -1;
+    case 'largest': return NATIONS.every(n => n.id === state.nat.id || t < n.start || rivalReal(n, t).gdp < me.gdp) ? 1 : -1;
+    case 'richest': return NATIONS.every(n => n.id === state.nat.id || t < n.start || rivalReal(n, t).gdppc < me.gdppc) ? 1 : -1;
+  }
+  return 0;
+}
 function checkAmbitions(t) {
   state.amb = state.amb || {};
-  for (const a of AMBITIONS) { if (state.amb[a.id]) continue; const r = a.chk(t);
-    if (r > 0) { state.amb[a.id] = 'ok'; state.score += AMB_PTS; mark(t, 'amb', `${a.n}: ${a.d}`); toast(`🏆 Ambition achieved: ${a.n} (+${AMB_PTS} legacy)`); logMsg(`Ambition achieved: ${a.n}.`); }
+  for (const a of [...natAmbitions(), ...AMBITIONS]) { if (state.amb[a.id]) continue; const r = a.nat ? natAmbCheck(a, t) : a.chk(t), pts = a.nat ? NAT_AMB_PTS : AMB_PTS;
+    if (r > 0) { state.amb[a.id] = 'ok'; state.score += pts; mark(t, 'amb', `${a.n}: ${a.d}`); toast(`🏆 Ambition achieved: ${a.n} (+${pts} legacy)`); logMsg(`Ambition achieved: ${a.n}.`); }
     else if (r < 0) state.amb[a.id] = 'fail'; }
 }
 function ambitionsHTML() {
   const A = state.amb || {};
-  return `<div class="amb">${AMBITIONS.map(a => { const s = A[a.id]; return `<div class="${s || 'open'}"><i>${s === 'ok' ? '✓' : s === 'fail' ? '✗' : '○'}</i><b>${esc(a.n)}</b><span>${esc(a.d)}</span></div>`; }).join('')}</div>`;
+  return `<div class="amb">${[...natAmbitions(), ...AMBITIONS].map(a => { const s = A[a.id]; return `<div class="${s || 'open'}${a.nat ? ' natamb' : ''}"><i>${s === 'ok' ? '✓' : s === 'fail' ? '✗' : '○'}</i><b>${esc(a.n)}${a.nat ? ` <em>+${NAT_AMB_PTS}</em>` : ''}</b><span>${esc(a.d)}</span></div>`; }).join('')}</div>`;
 }
 function mark(y, k, t) { if (!state) return; (state.marks = state.marks || []).push({ y, k, t }); }
 const MARK_K = { amb: ['Ambitions', '#b18cf0'], div: ['History diverges', '#5fa8d3'], war: ['Wars', '#d9534f'], gp: ['Great people', '#d4af37'], won: ['Wonders', '#e8c766'], tech: ['Pioneer inventions', '#5fb38a'] };
@@ -357,7 +391,7 @@ function showNation() {
   ${state.gpDone && Object.keys(state.gpDone).length ? `<div class="sub">Great people: ${Object.keys(state.gpDone).map(id => { const p = GREAT.find(x => x.id === id); return p ? GREAT_KIND[p.k].i + ' ' + esc(p.n) : ''; }).join(' · ')}</div>` : ''}
   <div class="sub">Technologies ahead of history: <b>${lead.ahead}</b> · more than 25 years behind: <b>${lead.lag}</b> · active districts in your cities: <b>${y.d.n}</b></div>`;
   if (H.length > 1) { const yrs = H.map(h => h.y); html += `<div class="sec">GDP: your timeline <span class="k1">━</span> vs real history <span class="k2">┅</span></div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}`; }
-  html += `<div class="sec">Ambitions · +${AMB_PTS} legacy each</div>${ambitionsHTML()}`;
+  html += `<div class="sec">Ambitions · +${AMB_PTS} legacy each, your nation's own +${NAT_AMB_PTS}</div>${ambitionsHTML()}`;
   if ((state.marks || []).length) html += `<div class="sec">Your chronicle so far</div>${chronicleSVG(state.marks, state.nat.start, Math.max(state.year, state.nat.start + 40))}`;
   html += `<div class="sec">Legacy ranking</div><div class="list">${ranks.slice(0, 13).map((r, k) => `<div class="rk ${r.me ? 'me' : ''}"><span>${k + 1}. ${esc(r.n)}</span><span>${r.s.toFixed(0)}</span></div>`).join('')}</div>
   <div class="sec">Chronicle</div><div class="log">${state.log.slice(0, 25).join('<br>')}</div>`;
@@ -464,7 +498,7 @@ function showHelp(brief) {
   const ps = `<div class="kicker">How to play</div><h2 class="title">Guide your nation from ${state ? state.nat.start : 1700} to 2060</h2>
   <p>Each turn is <b>5 years</b>. Your nation's borders, population and economy follow <b>real history</b>, from 1700 data to UN projections. Your choices bend that timeline.</p>
   <ul class="help"><li><b>⚗ Research</b> real inventions. Beat their historical date for a <i>Pioneer</i> bonus.</li><li><b>⚒ Production</b> builds world wonders before rivals finish them on their real dates, plus national projects.</li>
-  <li><b>♪ Culture</b> adopts civics like Free Trade, Public Schooling or the Welfare State.</li><li><b>⚔ Diplomacy</b>: wage war, buy border land, sign trade deals and alliances, or fight to keep land that history took from you. Won and lost tiles redraw the map and carry their real population and GDP.</li><li><b>Events</b> pause history at real turning points. ★ marks what actually happened. Choose differently to diverge.</li>
+  <li><b>♪ Culture</b> adopts civics like Free Trade, Public Schooling or the Welfare State.</li><li><b>⚔ Diplomacy</b>: wage war, buy border land, sign trade deals and alliances, or fight to keep land that history took from you. Won and lost tiles redraw the map and carry their real population and GDP.</li><li><b>Events</b> pause history at real turning points. ★ marks what actually happened. Choose differently to diverge.</li><li><b>Great people</b> (Newton, Curie, Einstein…) arrive in their real year; choose how to use their gift.</li><li><b>🏆 Ambitions</b>: seven goals for every nation and two of your nation's own what-ifs (keep Norway, outlast 1918, il sorpasso…) add legacy. Your <b>chronicle</b> in the nation panel charts where your timeline left the real one.</li>
   <li><b>☯ Stability</b> boosts or drags everything. <b>🏆 Legacy</b> combines GDP, life expectancy, literacy, culture and wonders. Beat your nation's historical baseline and your rivals.</li>
   <li><b>🏗 City works</b>: open one of <i>your</i> cities in 3D and build there — parks, universities, cathedrals, boulevards, stations, stadiums, skylines, metros, airports, solar cities and green arcologies. Each pays off in yields and changes how that city looks for the rest of the game. A new age? You'll be invited to visit your capital and see what changed.</li><li><b>🏙 City view</b>: tap any city to walk into a living 3D model of it in the current year — its real size, districts and wonders, era-appropriate buildings and traffic, day and night. Coastlines, rivers, lakes, built-up area and major roads come from real map data (Natural Earth), and 20 famous cities carry their real plans — Manhattan's grid and Central Park, Haussmann's Paris, Vienna's Ringstraße, Amsterdam's canal rings, the Berlin Wall (1961–89). In a campaign, <i>your</i> cities follow <i>your</i> research: discover electricity early and their streets light up decades ahead of history. Scrub the years to watch it grow.</li><li>Tap any tile, city or ★ wonder on the map. Pinch or scroll to zoom: hills, forests and rivers appear up close.</li></ul>`;
   const data = `<div class="sec">Data sources</div><ul class="help small">
