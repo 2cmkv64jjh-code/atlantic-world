@@ -1275,6 +1275,18 @@ function build(c, y) {
     reserve(s[0], s[1], ['eiffel', 'empire_state', 'stpauls', 'schonbrunn', 'peterhof', 'crystal_palace', 'un_hq', 'cern', 'lhc', 'hoover', 'apollo', 'british_museum', 'brandenburg', 'capitol', 'winter_palace', 'royal_palace_madrid', 'dolmabahce', 'vienna_opera', 'bellas_artes', 'mexico_cathedral', 'cologne', 'cn_tower', 'guggenheim', 'amalienborg', 'galleria', 'mole', 'vittoriano'].includes(w.id) ? 60 : 24); const g = L.wonder(w, s[0], s[1]); g.rotation.y = ry;
     if (island) g.add(new THREE.Mesh(new THREE.CylinderGeometry(34, 38, 3, 24), new THREE.MeshStandardMaterial({ color: '#7a8a5a' })));
     root.add(g); built.landmarks.push({ k: 'WONDER', w, x: s[0], z: s[1], obj: g }); }
+  // statues of the great people you welcomed, around the government square of your capital
+  { const S = typeof state !== 'undefined' && state && state.gpDone && state.nat && typeof GREAT !== 'undefined' ? state : null;
+    const capOk = S && typeof capital === 'function' && (capital() || {}).n === c.n;
+    const ppl = capOk ? GREAT.filter(p => S.gpDone[p.id] && p.y <= y) : [];
+    const hub = built.landmarks.find(l => l.k === 'GOV' || l.k === 'HALL');
+    if (ppl.length && hub) {
+      const parts = [], bronze = '#6d5a3a', base = '#cfc6b2';
+      ppl.slice(0, 16).forEach((p, i) => { const a = i / Math.min(16, ppl.length) * Math.PI * 2, rr = 52 * lmScale + (i % 2) * 8, x = hub.x + Math.cos(a) * rr, z = hub.z + Math.sin(a) * rr;
+        if (isWater(x, z)) return;
+        parts.push(box(6.2, 4.5, 6.2, base, x, 0, z), box(4.8, 0.8, 4.8, '#b9ae96', x, 4.5, z), cyl(1.3, 1.8, 7.3, bronze, x, 5.3, z, 8), sph(1.5, bronze, x, 13.9, z, 1, 10)); });
+      if (parts.length) { const m = new THREE.Mesh(merge(parts), materials().v); m.castShadow = true; root.add(m);
+        built.notes.push('Statues of your great people around the government square: ' + ppl.slice(0, 16).map(p => p.n).join(', ')); } } }
   // rail line
   const hasRail = WK.terminus || WK.metro ? true : PZ ? T('railway') && popK > 40 : y >= 1830 && (ds.has('RAIL') || ds.has('INDUSTRY') && y >= 1840 || popK > 150 && y >= 1855);
   if (hasRail) L.railway(root, Rc, built, systems, isWater, reserve);

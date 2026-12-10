@@ -287,7 +287,7 @@ function showGreat() {
   const K = GREAT_KIND[p.k];
   $('#modal').className = 'modal open';
   $('#modal').innerHTML = `<div class="card ev gp"><div class="gp-head">${gpMedal(p, K)}<div><div class="kind">${K.i} ${K.t} · ${p.y}</div><h2>${esc(p.n)}</h2><div class="work">${esc(p.w)}</div></div></div>
-  <p>A great ${K.t.split(' ')[1].toLowerCase()} has appeared in your nation, in the year they did in real history. How will you use their gift?</p>
+  <p>A great ${K.t.split(' ')[1].toLowerCase()} has appeared in your nation, in the year they did in real history, and a statue will stand on the government square of your capital. How will you use their gift?</p>
   <div class="choices">${K.c.map((c, j) => `<button onclick="chooseGreat('${p.id}',${j})"><b>${esc(c.t)}</b><em>${effText(c.eff)}</em></button>`).join('')}</div></div>`;
 }
 function chooseGreat(id, j) {
