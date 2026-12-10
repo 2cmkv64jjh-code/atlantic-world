@@ -222,3 +222,7 @@ After End Turn, one card sums up the five years: GDP, people, legacy and stabili
 
 ## Resources that matter
 Each working tile of a real site inside your borders adds production: coal 0.8%, iron 0.6%, onshore oil 0.8%, offshore oil 1%, wind 0.4–0.5% and solar 0.4%, with the total capped at 20%. Offshore fields count for the country that really holds them (Ekofisk for Norway, Forties for Britain). Basins on a border stay in their own country. The turn report announces when production begins, when the last mine closes and when a site passes to another power, as the Ruhr did when it left Britain's occupation zone. The nation panel lists your resources, and the 2D map shows them as badges. Dates were checked against sources (Parkside 1993, Bizkaia 1993, Asturias 2018, Prince Mine 2001, Terres Rouges 1997, Knob Lake 1954).
+
+## Your choices move the real dates
+- **Early opening:** each kind of site is tied to an invention (offshore oil to the computer, onshore wind to the PC, iron ranges to the Bessemer process). If you discover it before history did, sites in your territory open up to 15 years early. Example: Forties in 1960 instead of 1975.
+- **Closing-year decision:** when a coalfield, iron mine, oilfield or wind farm in your territory reaches its real closing year, a card asks what to do. You can close it as history did (★), subsidise or drill on for 20 more years, retrain the workers (from 1960), or repower an old wind farm. `siteSpan()` gives each site's dates in your timeline, and the 3D and 2D maps follow it.

@@ -396,7 +396,8 @@ function placeSites() { // each site claims its own hex and the nearest suitable
     got.forEach((i, k) => siteHex.set(i, { s, k, land: land >= 0 ? land : i })); }
 }
 window.siteEntries = () => { if (!siteHex) placeSites(); return siteHex; };
-function siteAt(i, t) { if (!siteHex) placeSites(); const v = siteHex.get(i); if (!v) return null; const [kind, name, , , y0, y1] = v.s; return t >= y0 && (!y1 || t <= y1) ? { kind, name, y0, y1, txt: KIND_TXT[kind] } : { kind, name, y0, y1, txt: KIND_TXT[kind], off: true }; }
+const spanOf = s => typeof siteSpan === 'function' ? siteSpan(s) : [s[4], s[5]];
+function siteAt(i, t) { if (!siteHex) placeSites(); const v = siteHex.get(i); if (!v) return null; const [kind, name] = v.s, [y0, y1] = spanOf(v.s); return t >= y0 && (!y1 || t <= y1) ? { kind, name, y0, y1, txt: KIND_TXT[kind] } : { kind, name, y0, y1, txt: KIND_TXT[kind], off: true }; }
 window.siteAt = siteAt;
 function buildImprovements() {
   placeSites();
@@ -429,7 +430,7 @@ function buildImprovements() {
 }
 function updateImprovements(t) {
   if (!impMeshes.field) return;
-  const show = view.lens === 'political' || view.lens === 'terrain', key = Math.floor(t / 5) + ':' + show + ':' + view.ovVer;
+  const show = view.lens === 'political' || view.lens === 'terrain', key = Math.floor(t / 5) + ':' + show + ':' + view.ovVer + ':' + (typeof siteSpanKey === 'function' ? siteSpanKey() : '');
   Object.values(impMeshes).forEach(m => m.visible = show); sailMesh.visible = bladeMesh.visible = show;
   if (key === kImp) return; kImp = key; if (!show) return;
   const rnd = (i, s) => { const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); };
@@ -450,7 +451,7 @@ function updateImprovements(t) {
       if (!am && t < 1920 && got % 4 === 1) { const x = HX[i] + R * .32, z = HY[i] - R * .1; put('windmill', x, top, z, 0, 1, '#ffffff'); sails.push([x, top + .37 * R, z - .1 * R, rnd(i, 9)]); }
       if (am && t >= 1880 && got % 3 === 1) put('barn', HX[i] - R * .3, top, HY[i] + R * .2, yaw, 1, '#ffffff'); } }
   // real sites
-  for (const [i, { s, k }] of siteHex) { const [kind, , , , y0, y1] = s; if (t < y0 || (y1 && t > y1)) continue; const top = TER[i] <= 1 ? -1.5 : TOP[i], yaw = rnd(i, 2) * Math.PI * 2;
+  for (const [i, { s, k }] of siteHex) { const [kind] = s, [y0, y1] = spanOf(s); if (t < y0 || (y1 && t > y1)) continue; const top = TER[i] <= 1 ? -1.5 : TOP[i], yaw = rnd(i, 2) * Math.PI * 2;
     if (kind === 'coal') put('coal', HX[i], top, HY[i], yaw, 1.3, '#ffffff');
     else if (kind === 'iron') put('iron', HX[i], top, HY[i], yaw, 1.3, '#ffffff');
     else if (kind === 'oil') for (let q = 0; q < 3; q++) put('derrick', HX[i] + (rnd(i, q) - .5) * R * .9, top, HY[i] + (rnd(i, q + 5) - .5) * R * .9, yaw, 1.1, '#ffffff');

@@ -128,9 +128,42 @@ function activeCivicEff() { return state.civics.map(id => CIVICS.find(c => c.id 
 function ownWonders() { return WONDERS.filter(w => state.wonders[w.id] && state.wonders[w.id].who === 'player'); }
 // real resources inside your borders: each working tile of a coalfield, oilfield or wind farm adds production
 const RES_KIND = { coal: ['⛏', 0.008], iron: ['⛏', 0.006], oil: ['🛢', 0.008], rig: ['🛢', 0.01], wind: ['🌬', 0.004], owind: ['🌬', 0.005], solar: ['☀', 0.004] };
+// your choices move the real dates: research ahead of history opens a site early, and when its real closing year comes you decide
+const SITE_TECH = { coal: ['watt_engine', 'railway', 'bessemer'], iron: ['bessemer', 'electricity'], oil: ['automobile', 'assembly', 'jet'], rig: ['jet', 'computer'], wind: ['electricity', 'pc'], owind: ['pc', 'www'], solar: ['transistor', 'solar'] };
+function siteGate(kind, y0) { const T = (SITE_TECH[kind] || []).map(id => TECHS.find(x => x.id === id)).filter(x => x && x.y <= y0 && y0 - x.y <= 30); return T.length ? T[T.length - 1] : null; }
+function siteSpan(s) { // [opens, closes (0 = still working)] in your timeline
+  const [kind, name, , , y0, y1] = s; if (mode !== 'campaign' || !state || !state.techs) return [y0, y1];
+  let a = y0; const g = siteGate(kind, y0), d = g && state.techs[g.id]; if (d && d.y < g.y) a = Math.max(d.y, y0 - Math.min(15, g.y - d.y));
+  let b = y1; if (y1) { if ((state.dq || []).includes(name)) b = 9999; else if (state.siteKeep && state.siteKeep[name] > 0) b = state.siteKeep[name]; }
+  return [a, b];
+}
+function siteSpanKey() { return mode === 'campaign' && state ? Object.keys(state.techs || {}).length + ':' + JSON.stringify(state.siteKeep || {}) + (state.dq || []).join() : 'x'; }
+const SITE_DEC = {
+  coal: [{ t: 'Close the pits, as history did', eff: { stab: -3 }, keep: 0, h: 1 }, { t: 'Subsidise them for twenty more years', eff: { e: -0.5, stab: 2 }, keep: 20 }, { t: 'Close them and retrain the miners', eff: { stab: -1, sm: 0.03 }, keep: 0, from: 1960 }],
+  oil: [{ t: 'Let the field close, as history did', eff: {}, keep: 0, h: 1 }, { t: 'Drill deeper for twenty more years', eff: { prod: -1 }, keep: 20 }],
+  wind: [{ t: 'Decommission it, as history did', eff: {}, keep: 0, h: 1 }, { t: 'Repower it with modern turbines', eff: { prod: -1 }, keep: 35 }] };
+SITE_DEC.iron = SITE_DEC.coal.map(c => Object.assign({}, c, { t: c.t.replace('the pits', 'the mines').replace('miners', 'miners') }));
+SITE_DEC.rig = SITE_DEC.oil; SITE_DEC.owind = SITE_DEC.solar = SITE_DEC.wind;
+function siteByName(n) { if (!window.siteEntries) return null; for (const [, v] of siteEntries()) if (v.s[1] === n) return v.s; return null; }
+function showSiteDecision() {
+  const n = state.dq[0], s = siteByName(n); if (!s) { state.dq.shift(); return nextEvent(); }
+  const [kind, name, , , , y1] = s, r = ownedResources().find(x => x.name === name), opts = SITE_DEC[kind].filter(c => !c.from || state.year >= c.from);
+  sfx('event'); $('#modal').className = 'modal open';
+  $('#modal').innerHTML = `<div class="card ev sited"><div class="kind">${RES_KIND[kind][0]} ${KIND_TXT_C[kind]} · ${y1}</div><h2>${esc(name)}</h2>
+  <p>In real history the last of ${/coalfield|field|mine|range|basin|region|sands|shale|farm|plant|trough|offshore/i.test(name) && !/^the /i.test(name) ? 'the ' : ''}${esc(name)} closed in <b>${y1}</b>. In your timeline it is still working${r ? `, adding <b>+${(r.prod * 100).toFixed(1)}%</b> production` : ''}. What will you do?</p>
+  <div class="choices">${opts.map((c, j) => `<button onclick="chooseSite(${j})"><b>${c.h ? '★ ' : ''}${esc(c.t)}</b><em>${effText(c.eff)}${c.keep ? (state.year + c.keep >= 2060 ? ' · keeps the production to the end of the game' : ' · keeps the production until ' + (state.year + c.keep)) : ' · its production ends'}</em></button>`).join('')}</div></div>`;
+}
+const KIND_TXT_C = { coal: 'Coal mining', iron: 'Iron-ore mining', oil: 'Oil & gas', rig: 'Offshore oil & gas', wind: 'Wind farm', owind: 'Offshore wind farm', solar: 'Solar power' };
+function chooseSite(j) {
+  const n = state.dq.shift(), s = siteByName(n), kind = s[0], c = SITE_DEC[kind].filter(c => !c.from || state.year >= c.from)[j];
+  state.siteKeep = state.siteKeep || {}; state.siteKeep[n] = c.keep ? state.year + c.keep : -1;
+  applyEff(c.eff); logMsg(`${RES_KIND[kind][0]} ${esc(n)}: ${esc(c.t.toLowerCase())}.`);
+  if (c.keep) mark(state.year, 'pol', `Kept ${n} working until ${state.year + c.keep}`);
+  if (typeof draw === 'function') draw(); saveGame(); refreshHUD(); nextEvent();
+}
 function ownedResources(t = state.year) {
   if (!window.siteEntries || !state) return []; const mine = new Set(effHexes(t)), by = new Map();
-  for (const [i, v] of siteEntries()) { const [kind, name, , , y0, y1] = v.s; if (t < y0 || (y1 && t > y1) || !mine.has(v.land)) continue;
+  for (const [i, v] of siteEntries()) { const [kind, name] = v.s, [y0, y1] = siteSpan(v.s); if (t < y0 || (y1 && t > y1) || !mine.has(v.land)) continue;
     const r = by.get(name) || { name, kind, n: 0, y0, y1, land: v.land }; r.n++; by.set(name, r); }
   return [...by.values()].map(r => Object.assign(r, { prod: r.n * RES_KIND[r.kind][1] })).sort((a, b) => b.prod - a.prod);
 }
@@ -232,8 +265,10 @@ function endTurn() {
   // advance
   state.year = Math.min(2060, t + 5); // nations starting off the 5-year grid (1776, 1821, 1867) end exactly on 2060
   diplomacyAdvance(t, state.year);
+  state.dq = state.dq || []; state.siteKeep = state.siteKeep || {};
+  for (const r of ownedResources(t)) { const s = siteByName(r.name); if (s && s[5] && s[5] > t && s[5] <= state.year && !(r.name in state.siteKeep) && !state.dq.includes(r.name)) state.dq.push(r.name); }
   { const was = new Map(ownedResources(t).map(r => [r.name, r])), now = ownedResources(state.year);
-    for (const r of now) if (!was.has(r.name)) { toast(`${RES_KIND[r.kind][0]} ${esc(r.name)}: ${r.y0 > t ? 'production begins' : 'now in your territory'} (+${(r.prod * 100).toFixed(1)}% production)`); }
+    for (const r of now) if (!was.has(r.name)) { { const real = siteByName(r.name)[4]; toast(`${RES_KIND[r.kind][0]} ${esc(r.name)}: ${r.y0 > t ? 'production begins' + (r.y0 < real ? `, ${real - r.y0} years before history` : '') : 'now in your territory'} (+${(r.prod * 100).toFixed(1)}% production)`); if (r.y0 < real && r.y0 > t) mark(r.y0, 'tech', `${r.name} opened ${real - r.y0} years early`); } }
     for (const [n, r] of was) if (!now.some(x => x.name === n)) { const p = polAt(snapIndex(state.year), r.land), who = p >= 0 ? pdisplay(p, state.year) : ''; toast(`${RES_KIND[r.kind][0]} ${esc(n)}: ${r.y1 && r.y1 <= state.year ? 'the last of it closed in ' + r.y1 : 'passes to ' + (who ? esc(who) : 'another power')}`); } }
   checkAmbitions(state.year);
   if (window.rulerChanges) { const code = state.nat.codes[0], ch = rulerChanges(code, t, state.year);
@@ -270,6 +305,7 @@ function nextEvent() {
   if (!state.queue.length && state.eraSeen != null && eraIdx(state.year) > state.eraSeen) return showEraIntro();
   if (state.eraSeen == null) state.eraSeen = eraIdx(state.year);
   if (!state.queue.length && state.gpq && state.gpq.length) return showGreat();
+  if (!state.queue.length && state.dq && state.dq.length) return showSiteDecision();
   if (!state.queue.length) { if (state.squeue && state.squeue.length) return showSpecial(); $('#modal').className = 'modal'; if (state.year >= 2060) return endGame(); return; }
   const k = state.queue[0], e = EVENTS[k];
   { const kk = EV_KINDS.find(([re]) => re.test(e.t)); sfx(kk ? ({ Conflict: 'conflict', Disaster: 'disaster', Society: 'society', Diplomacy: 'diplomacy' })[kk[3]] : 'event'); }
@@ -536,7 +572,7 @@ function showHelp(brief) {
   const ps = `<div class="kicker">How to play</div><h2 class="title">Guide your nation from ${state ? state.nat.start : 1700} to 2060</h2>
   <p>Each turn is <b>5 years</b>. Your nation's borders, population and economy follow <b>real history</b>, from 1700 data to UN projections. Your choices bend that timeline.</p>
   <ul class="help"><li><b>⚗ Research</b> real inventions. Beat their historical date for a <i>Pioneer</i> bonus.</li><li><b>⚒ Production</b> builds world wonders before rivals finish them on their real dates, plus national projects.</li>
-  <li><b>♪ Culture</b> adopts civics like Free Trade, Public Schooling or the Welfare State.</li><li><b>⚔ Diplomacy</b>: wage war, buy border land, sign trade deals and alliances, or fight to keep land that history took from you. Won and lost tiles redraw the map and carry their real population and GDP.</li><li><b>Events</b> pause history at real turning points. ★ marks what actually happened. Choose differently to diverge.</li><li><b>⛏ Resources</b>: real coalfields, iron ranges, oilfields, North Sea platforms and wind and solar farms work from the year they opened to the year the last of them closed. Each one inside your borders adds production, so land you win or lose can carry a coalfield with it.</li><li><b>Great people</b> (Newton, Curie, Einstein…) arrive in their real year; choose how to use their gift.</li><li><b>🏆 Ambitions</b>: seven goals for every nation and two of your nation's own what-ifs (keep Norway, outlast 1918, il sorpasso…) add legacy. Your <b>chronicle</b> in the nation panel charts where your timeline left the real one.</li>
+  <li><b>♪ Culture</b> adopts civics like Free Trade, Public Schooling or the Welfare State.</li><li><b>⚔ Diplomacy</b>: wage war, buy border land, sign trade deals and alliances, or fight to keep land that history took from you. Won and lost tiles redraw the map and carry their real population and GDP.</li><li><b>Events</b> pause history at real turning points. ★ marks what actually happened. Choose differently to diverge.</li><li><b>⛏ Resources</b>: real coalfields, iron ranges, oilfields, North Sea platforms and wind and solar farms work from the year they opened. Each one inside your borders adds production, so land you win or lose can carry a coalfield with it. Research ahead of history opens them early, and when a site reaches its real closing year you decide: close it, subsidise it or retrain its workers.</li><li><b>Great people</b> (Newton, Curie, Einstein…) arrive in their real year; choose how to use their gift.</li><li><b>🏆 Ambitions</b>: seven goals for every nation and two of your nation's own what-ifs (keep Norway, outlast 1918, il sorpasso…) add legacy. Your <b>chronicle</b> in the nation panel charts where your timeline left the real one.</li>
   <li><b>☯ Stability</b> boosts or drags everything. <b>🏆 Legacy</b> combines GDP, life expectancy, literacy, culture and wonders. Beat your nation's historical baseline and your rivals.</li>
   <li><b>🏗 City works</b>: open one of <i>your</i> cities in 3D and build there — parks, universities, cathedrals, boulevards, stations, stadiums, skylines, metros, airports, solar cities and green arcologies. Each pays off in yields and changes how that city looks for the rest of the game. A new age? You'll be invited to visit your capital and see what changed.</li><li><b>🏙 City view</b>: tap any city to walk into a living 3D model of it in the current year — its real size, districts and wonders, era-appropriate buildings and traffic, day and night. Coastlines, rivers, lakes, built-up area and major roads come from real map data (Natural Earth), and 20 famous cities carry their real plans — Manhattan's grid and Central Park, Haussmann's Paris, Vienna's Ringstraße, Amsterdam's canal rings, the Berlin Wall (1961–89). In a campaign, <i>your</i> cities follow <i>your</i> research: discover electricity early and their streets light up decades ahead of history. Scrub the years to watch it grow.</li><li>Tap any tile, city or ★ wonder on the map. Pinch or scroll to zoom: hills, forests and rivers appear up close.</li></ul>`;
   const data = `<div class="sec">Data sources</div><ul class="help small">
