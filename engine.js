@@ -67,11 +67,15 @@ async function loadData() {
     add(1809, (i, v) => CTY[i] === C('FIN') && v >= 0 ? RUS : undefined); // Finland to Russia
     edit(1815, (i, v, l) => fla(CTY[i], l) || wfl(CTY[i], l) ? ESP : undefined);
     add(1821, (i, v, l) => v === ESP && (CTY[i] === mex || (CTY[i] === usa && l[0] < -93.5)) ? MXP : v === ESP && CTY[i] === usa ? USP : undefined); // Mexico independent; Florida to the USA
+    { const ALG = pidAt(1815, 3.06, 36.75), SRB = pidAt(1878, 20.46, 44.82), ROU = pidAt(1878, 26.1, 44.43);
+      add(1830, (i, v, l) => v === ALG && box(l, 1.8, 4.3, 35.8, 37.2) ? FRA(1831) : P78[i] === SRB && CTY[i] === C('SRB') && l[1] > 43.6 ? SRB : undefined); // French Algiers; autonomous Principality of Serbia (Ottoman suzerainty)
+      add(1859, (i, v, l) => P78[i] === ROU && CTY[i] === C('ROU') && !(l[0] > 28.0 && l[1] < 45.3) ? ROU : undefined); } // United Principalities (Romania), without Dobruja
     add(1832, (i, v) => P78[i] === GRE && CTY[i] === C('GRC') ? GRE : undefined); // Greece independent
     let TX = G.pnames.indexOf('Republic of Texas'); if (TX < 0) { G.pnames.push('Republic of Texas'); TX = G.pnames.length - 1; }
     add(1836, (i, v, l) => v === MXP && CTY[i] === usa && box(l, -106.6, -93.5, 25.8, 36.6) ? TX : undefined);
     add(1846, (i, v) => v === TX ? USP : undefined); // Texas joins the Union (Dec 1845)
     add(1848, (i, v) => v === MXP && CTY[i] === usa ? USP : undefined); // the Mexican Cession
+    { const ALG = pidAt(1815, 3.06, 36.75); edit(1848, (i, v) => v === ALG ? FRA(1831) : undefined); } // the Regency of Algiers conquered by 1847
     add(1861, (i, v, l) => P78[i] === ITA && CTY[i] === C('ITA') && !(l[0] > 10.6 && l[1] > 44.9) && !box(l, 11.4, 14.0, 41.2, 42.85) ? ITA : undefined); // Kingdom of Italy, without Venetia and Rome
     add(1867, (i, v, l) => v === ALK && CTY[i] === usa ? USP : CTY[i] === can && v >= 0 && v !== USP ? CANP : P78[i] === ITA && CTY[i] === C('ITA') && l[0] > 10.6 && l[1] > 44.9 ? ITA : undefined); // Alaska, Canada, Venetia
     add(1871, (i, v) => P78[i] === DEU ? DEU : P78[i] === ITA && CTY[i] === C('ITA') ? ITA : undefined); // German Empire; Rome to Italy

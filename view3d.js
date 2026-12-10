@@ -14,7 +14,7 @@ const FOV = 38;
 let renderer, scene, camera, controls, glCanvas, labelBox;
 let hexMesh, instHex = [], hexInst = new Int32Array(0), TOP;
 let mtnMesh, snowMesh, treeMesh, pineMesh, cityMesh, plateMesh, wonderMesh, waterMat, sun;
-let borderLine, hlLine, selLine;
+let borderLine, hlLine, selLine, hemi, nightPts = null, nightKey = '', nightMat = null;
 let keys = {}, active = false, raf = 0, t0 = performance.now();
 const tmpM = new THREE.Matrix4(), tmpC = new THREE.Color(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3();
 
@@ -41,7 +41,7 @@ function init() {
   controls.minDistance = 120; controls.maxDistance = 16000; controls.maxPolarAngle = 1.2; controls.minPolarAngle = 0.12;
   controls.zoomSpeed = 1.2; controls.addEventListener('change', () => { requestRender(); });
 
-  scene.add(new THREE.HemisphereLight('#d8e8ff', '#3b2e1e', 1.1));
+  hemi = new THREE.HemisphereLight('#d8e8ff', '#3b2e1e', 1.1); scene.add(hemi);
   sun = new THREE.DirectionalLight('#fff0d6', 2.2); sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0012; sun.shadow.normalBias = 2.5;
   scene.add(sun); scene.add(sun.target);
@@ -57,7 +57,7 @@ function init() {
   const water = new THREE.Mesh(new THREE.PlaneGeometry(W, Hh, 1, 1), waterMat);
   water.rotation.x = -Math.PI / 2; water.position.set(MAPW / 2, -1.5, MAPH / 2); water.renderOrder = 2; scene.add(water);
 
-  buildHexes(); buildTerrainProps(); buildShips(); buildTransport(); buildImprovements();
+  buildHexes(); buildTerrainProps(); buildShips(); buildTransport(); buildImprovements(); applyNight();
   const lm = (w, c) => { const m = new LineMaterial({ linewidth: w, vertexColors: !c, color: c || 0xffffff, worldUnits: false, transparent: true, depthTest: true }); return m; };
   borderLine = new LineSegments2(new LineSegmentsGeometry(), lm(2.6)); borderLine.renderOrder = 3; scene.add(borderLine);
   hlLine = new LineSegments2(new LineSegmentsGeometry(), lm(3.2, 0xffe08a)); hlLine.renderOrder = 4; scene.add(hlLine);
@@ -313,8 +313,8 @@ function updateRailLines(t) {
   railLines = segs.length ? flowLines(segs, t >= 1950 ? '#ffd27a' : '#e0a060', R * 1.6, R * 10) : null; if (railLines) scene.add(railLines);
 }
 // glowing route lines with light pulses running along them (the layers panel turns them on and off)
-const LAYERS = (() => { try { return Object.assign({ rail: 1, sea: 1, air: 1 }, JSON.parse(localStorage.getItem('aw-layers') || '{}')); } catch (e) { return { rail: 1, sea: 1, air: 1 }; } })();
-window.setLayer = (k, on) => { LAYERS[k] = on ? 1 : 0; try { localStorage.setItem('aw-layers', JSON.stringify(LAYERS)); } catch (e) {} railKey = ''; seaKey = ''; airKey = ''; needs = true; window.drawLayersUI && drawLayersUI(); };
+const LAYERS = (() => { try { return Object.assign({ rail: 1, sea: 1, air: 1, night: 0 }, JSON.parse(localStorage.getItem('aw-layers') || '{}')); } catch (e) { return { rail: 1, sea: 1, air: 1 }; } })();
+window.setLayer = (k, on) => { LAYERS[k] = on ? 1 : 0; try { localStorage.setItem('aw-layers', JSON.stringify(LAYERS)); } catch (e) {} railKey = ''; seaKey = ''; airKey = ''; nightKey = ''; needs = true; if (k === 'night' && scene) { applyNight(); updateNight(view.year); requestRender(); } window.drawLayersUI && drawLayersUI(); };
 window.mapLayers = () => LAYERS;
 window.layerCounts = t => { ensureLanes(); ensureRails(); return { rail: railPaths.filter(r => t >= r.y0).length, sea: lanePaths.filter(l => t >= l.y0 && t <= l.y1).length, air: AIR.filter(a => t >= a[2]).length }; };
 const flowMats = [];
@@ -469,6 +469,43 @@ function updateBlades(time) { // the windmills turn slowly, the turbines faster
   blades.forEach(([x, y, z, ph], k) => { spinQ.setFromAxisAngle(zAx, time * 2.2 + ph * 6); tmpM.compose(tmpP.set(x, y, z), spinQ, tmpS.set(1, 1, 1)); bladeMesh.setMatrixAt(k, tmpM); });
   sailMesh.count = sails.length; bladeMesh.count = blades.length; sailMesh.instanceMatrix.needsUpdate = bladeMesh.instanceMatrix.needsUpdate = true;
 }
+// ---------- night: city lights from real populations and incomes ----------
+// Brightness = city size × how lit a city of that income was in that year: oil lamps and gas before 1880, then electric light
+// spreading with income per person. Colour follows the lamps: warm gas, orange sodium (1950s on), white LED (2010s on). An estimate, not a satellite record.
+function applyNight() {
+  if (!hemi) return; const on = !!LAYERS.night;
+  hemi.intensity = on ? 0.34 : 1.1; hemi.color.set(on ? '#5d73a8' : '#d8e8ff'); sun.intensity = on ? 0.22 : 2.2; sun.color.set(on ? '#8fa8ff' : '#fff0d6');
+  scene.background.set(on ? '#03070e' : '#0d1b2c'); scene.fog.color.set(on ? '#03070e' : '#0d1b2c'); renderer.toneMappingExposure = on ? 1.25 : 1.05; if (borderLine) borderLine.material.opacity = on ? 0.45 : 1;
+  document.body.classList.toggle('night3d', on);
+}
+function litFactor(t, gpc) {
+  const gas = t < 1810 ? 0.16 : Math.min(0.36, 0.16 + (t - 1810) / 70 * 0.2);
+  if (t < 1880) return gas;
+  const rich = 1 / (1 + Math.exp(-(Math.log10(Math.max(gpc, 100)) - 3.55) * 4)), spread = Math.min(1, (t - 1880) / 55);
+  return gas + 1.25 * rich * spread;
+}
+function lampColor(t) { return t < 1880 ? [1, .62, .28] : t < 1950 ? [1, .78, .48] : t < 2010 ? [1, .66, .3] : [.95, .9, .82]; }
+function updateNight(t) {
+  if (!scene) return; const on = !!LAYERS.night;
+  if (nightPts) nightPts.visible = on; if (!on) return;
+  const key = Math.floor(t / 5) + ':' + view.ovVer; if (key === nightKey) return; nightKey = key;
+  if (nightPts) { scene.remove(nightPts); nightPts.geometry.dispose(); }
+  const si = snapIndex(t), inc = {}, pos = [], col = [], sz = [], c0 = lampColor(t);
+  const rnd = (i, k) => { const x = Math.sin(i * 91.7 + k * 13.1) * 43758.5; return x - Math.floor(x); };
+  for (const c of CITIES) { const pk = cityPop(c, t); if (pk < 5) continue;
+    const p = polAt(si, c.h); if (!(p in inc)) { const st = p >= 0 ? polityStats(p, t) : null; inc[p] = st && st.pop ? st.gdp / st.pop : 600; }
+    const L = litFactor(t, inc[p]), lg = Math.log10(pk), top = TOP[c.h] + 1.5, br = 0.55 + 0.45 * Math.min(1, L);
+    const push = (x, z, s, k) => { pos.push(x, top, z); col.push(c0[0] * br * k, c0[1] * br * k, c0[2] * br * k); sz.push(s); };
+    push(c.x, c.y, R * (0.9 + 1.1 * lg) * (0.45 + L), 1);
+    const n = Math.min(40, Math.floor(pk / 60 * L)); for (let k = 0; k < n; k++) { const a = rnd(c.k, k) * 6.283, d = R * (0.3 + rnd(c.k, k + 50) * (0.5 + 0.35 * lg));
+      push(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, R * (0.45 + 0.3 * rnd(c.k, k + 9)) * (0.6 + L), 0.7); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(sz, 1));
+  if (!nightMat) nightMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uScale: { value: 500 } },
+    vertexShader: 'attribute float aS; attribute vec3 color; varying vec3 vC; uniform float uScale; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0); float d = -mv.z; gl_PointSize = clamp(aS * uScale / d * pow(clamp(d / 2500.0, 1.0, 4.0), 0.75), 2.0, 220.0); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying vec3 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float r2 = dot(d,d)*4.0; float a = exp(-r2*3.0)*0.55 + exp(-r2*22.0)*0.9; gl_FragColor = vec4(vC*a, a); }' });
+  nightMat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+  nightPts = new THREE.Points(g, nightMat); nightPts.frustumCulled = false; nightPts.renderOrder = 5; scene.add(nightPts); requestRender();
+}
 function updateTransport(time) {
   if (!trainMesh) return; const t = view.year; updateRailLines(t); updateRouteLines(t); for (const m of flowMats) m.uniforms.uT.value = time;
   trainMesh.visible = !!LAYERS.rail; planeMesh.visible = !!LAYERS.air; [shipSail, shipSteam, shipBox].forEach(m => m && (m.visible = !!LAYERS.sea));
@@ -505,7 +542,7 @@ function frame(now) {
   if (needs) { updateLabels(); needs = false; }
 }
 function resize3d() {
-  const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (nightMat) nightMat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   [borderLine, hlLine, selLine].forEach(l => l.material.resolution.set(w, h)); requestRender();
 }
 function pick(e) {
@@ -522,7 +559,7 @@ function pick(e) {
 }
 
 // ---------- public ----------
-function update() { if (!active) return; updateColors(); updateBorders(); updateCities(); updateImprovements(view.year); updateHL(); requestRender(); drawMiniLegend(); }
+function update() { if (!active) return; updateColors(); updateBorders(); updateCities(); updateImprovements(view.year); updateNight(view.year); updateHL(); requestRender(); drawMiniLegend(); }
 function enter() {
   if (!renderer) init();
   active = true; view.is3D = true; document.body.classList.add('is3d'); resize3d();

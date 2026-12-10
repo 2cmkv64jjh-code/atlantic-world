@@ -617,7 +617,7 @@ window.addEventListener('keydown', e => { if (/input|select|textarea/i.test(e.ta
 })();
 
 // ===================== MAP LAYERS PANEL =====================
-const LAYER_DEF = [['rail', '🛤', 'Railways', n => `${n} historic lines · opening years`], ['sea', '⚓', 'Sea lanes', n => `${n} trade & emigrant routes`], ['air', '✈', 'Air routes', n => n ? `${n} jet routes since 1958` : 'jet age from 1958']];
+const LAYER_DEF = [['rail', '🛤', 'Railways', n => `${n} historic lines · opening years`], ['sea', '⚓', 'Sea lanes', n => `${n} trade & emigrant routes`], ['air', '✈', 'Air routes', n => n ? `${n} jet routes since 1958` : 'jet age from 1958'], ['night', '🌙', 'Night', () => 'city lights from population & income']];
 function drawLayersUI() {
   const box = document.getElementById('layers'); if (!box) return;
   if (!window.V3 || !V3.active || !window.mapLayers || mode === 'start') { box.style.display = 'none'; return; }

@@ -246,3 +246,8 @@ The source border maps are decades apart and miss real changes. Fixes edit a sna
 - 1991: the Soviet Union dissolved and Germany reunited; Czechoslovakia kept until 1993.
 
 `tools/border_audit.py` prints who rules about 50 cities in key years.
+
+## Night view (3D, 🌙 layer)
+A night scene with moonlight, dimmed borders and city lights. Each light's brightness is real city population × a lighting factor: oil lamps and gas before 1880, then electric light spreading with the country's income per person. The colour follows the lamps: warm gas, orange sodium from the 1950s, white LED from the 2010s. Big cities spread suburb glow around them. This is an estimate from the game's data, not a satellite record. `applyNight`, `updateNight` and `litFactor` are in view3d.js.
+
+More border fixes: French Algiers from 1830 and the whole Regency by 1847, Serbia's self-governing principality from 1830, and Romania's United Principalities from 1859 (both under Ottoman overlordship until 1878).
