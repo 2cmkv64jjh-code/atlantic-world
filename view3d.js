@@ -6,6 +6,7 @@ import { MapControls } from './vendor/jsm/controls/MapControls.js';
 import { LineSegments2 } from './vendor/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from './vendor/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from './vendor/jsm/lines/LineMaterial.js';
+import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
 
 const EXAG = 9;           // vertical exaggeration of elevation
 const BASE = -14;         // sea floor / bottom of prisms
@@ -56,7 +57,7 @@ function init() {
   const water = new THREE.Mesh(new THREE.PlaneGeometry(W, Hh, 1, 1), waterMat);
   water.rotation.x = -Math.PI / 2; water.position.set(MAPW / 2, -1.5, MAPH / 2); water.renderOrder = 2; scene.add(water);
 
-  buildHexes(); buildTerrainProps();
+  buildHexes(); buildTerrainProps(); buildShips();
   const lm = (w, c) => { const m = new LineMaterial({ linewidth: w, vertexColors: !c, color: c || 0xffffff, worldUnits: false, transparent: true, depthTest: true }); return m; };
   borderLine = new LineSegments2(new LineSegmentsGeometry(), lm(2.6)); borderLine.renderOrder = 3; scene.add(borderLine);
   hlLine = new LineSegments2(new LineSegmentsGeometry(), lm(3.2, 0xffe08a)); hlLine.renderOrder = 4; scene.add(hlLine);
@@ -196,6 +197,59 @@ function updateLabels() {
 // ---------- frame ----------
 let needs = true;
 function requestRender() { needs = true; }
+
+// ---------- shipping lanes: ships of the age sail real trade and emigrant routes ----------
+// [from, to, first year, last year, ships]
+const LANES = [['London', 'New York', 1700, 2060, 3], ['Liverpool', 'New York', 1700, 2060, 3], ['Liverpool', 'Charleston', 1760, 1870, 2], ['Liverpool', 'New Orleans', 1810, 1910, 2],
+  ['Seville', 'Havana', 1700, 1825, 2], ['Seville', 'Veracruz', 1700, 1825, 2], ['Bordeaux', 'Port-au-Prince', 1700, 1804, 2], ['Amsterdam', 'New York', 1700, 2060, 2],
+  ['Hamburg', 'New York', 1840, 2060, 2], ['Naples', 'New York', 1880, 1960, 2], ['Rotterdam', 'New York', 1960, 2060, 2], ['Liverpool', 'Montreal', 1850, 2060, 2],
+  ['Lisbon', 'London', 1700, 2060, 1], ['St. Petersburg', 'London', 1720, 2060, 2], ['Copenhagen', 'Gdansk', 1700, 2060, 1], ['Marseille', 'Alexandria', 1700, 2060, 2],
+  ['Genoa', 'Istanbul', 1700, 2060, 1], ['Odesa', 'Istanbul', 1800, 2060, 2], ['Barcelona', 'Havana', 1780, 1900, 1], ['Glasgow', 'New York', 1800, 1960, 1]];
+let shipSail, shipSteam, shipBox, lanePaths = null;
+function shipGeoms() {
+  const part = (g, x, y, z, col) => { g.translate(x, y, z); const n = g.attributes.position.count, c = new Float32Array(n * 3), cc = new THREE.Color(col); for (let i = 0; i < n; i++) c.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g; };
+  const hull = (l, w, h, col) => part(new THREE.BoxGeometry(l, h, w), 0, h / 2, 0, col);
+  const sail = mergeGeometries([hull(1, .32, .16, '#5a3e26'), part(new THREE.BoxGeometry(.03, .7, .5), -.2, .5, 0, '#efe6cf'), part(new THREE.BoxGeometry(.03, .85, .55), .15, .58, 0, '#f4ecd8'), part(new THREE.BoxGeometry(.03, .45, .3), .42, .38, 0, '#efe6cf')]);
+  const steam = mergeGeometries([hull(1, .26, .16, '#2b2f36'), part(new THREE.BoxGeometry(.5, .12, .2), -.05, .22, 0, '#e8e2d4'), part(new THREE.CylinderGeometry(.06, .06, .3, 8), 0, .38, 0, '#b3352b')]);
+  const cbox = [hull(1.3, .3, .14, '#2f4b6e')]; const cols = ['#c0392b', '#2e86c1', '#d68910', '#1e8449', '#7d3c98'];
+  for (let k = 0; k < 5; k++) cbox.push(part(new THREE.BoxGeometry(.18, .12, .24), -.4 + k * .2, .2, 0, cols[k]));
+  cbox.push(part(new THREE.BoxGeometry(.14, .24, .26), .55, .26, 0, '#f2f2f2'));
+  return [sail, steam, mergeGeometries(cbox)];
+}
+function waterPath(a, b) { // breadth-first over open sea between the sea tiles next to two ports
+  const A = CITIES.find(c => c.n === a), B = CITIES.find(c => c.n === b); if (!A || !B) return null;
+  const sea = i => TER[i] <= 1, ring = (h, r) => { let s = new Set([h]); for (let k = 0; k < r; k++) s = new Set([...s, ...[...s].flatMap(neighbors)]); return [...s]; };
+  const near = (h) => { for (let r = 1; r <= 6; r++) { const x = ring(h, r).filter(sea); if (x.length) return x; } return []; }, starts = near(A.h), goals = new Set(near(B.h));
+  if (!starts.length || !goals.size) return null;
+  const prev = new Int32Array(N).fill(-2); const q = new Int32Array(N); let qh = 0, qt = 0;
+  for (const s of starts) { prev[s] = -1; q[qt++] = s; }
+  while (qh < qt) { const i = q[qh++]; if (goals.has(i)) { const p = []; for (let k = i; k >= 0; k = prev[k]) p.push(k); p.reverse(); return p; }
+    for (const j of neighbors(i)) if (prev[j] === -2 && sea(j)) { prev[j] = i; q[qt++] = j; } }
+  return null;
+}
+function buildShips() {
+  const [g1, g2, g3] = shipGeoms(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), n = 60;
+  [shipSail, shipSteam, shipBox] = [g1, g2, g3].map(g => { const m = new THREE.InstancedMesh(g, mat, n); m.count = 0; m.castShadow = true; m.frustumCulled = false; scene.add(m); return m; });
+}
+function ensureLanes() {
+  if (lanePaths) return; lanePaths = [];
+  for (const [a, b, y0, y1, k] of LANES) { const p = waterPath(a, b); if (!p || p.length < 4) continue;
+    const pts = p.map(i => [HX[i], HY[i]]), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    lanePaths.push({ pts, cum, len: cum[cum.length - 1], y0, y1, k, seed: lanePaths.length * 0.37 }); }
+}
+function updateShips(time) {
+  if (!shipSail) return; ensureLanes();
+  const t = view.year, mesh = t < 1860 ? shipSail : t < 1965 ? shipSteam : shipBox, size = R * (t < 1860 ? 1.1 : t < 1965 ? 1.3 : 1.5), speed = R * (t < 1860 ? 0.9 : t < 1965 ? 1.6 : 2.2);
+  [shipSail, shipSteam, shipBox].forEach(m => { if (m !== mesh) m.count = 0; });
+  let n = 0;
+  for (const L of lanePaths) { if (t < L.y0 || t > L.y1) continue;
+    for (let s = 0; s < L.k && n < 60; s++) { const back = s % 2 === 1; let d = ((time * speed / L.len + L.seed + s / L.k) % 1) * L.len; if (back) d = L.len - d;
+      let i = 1; while (i < L.cum.length - 1 && L.cum[i] < d) i++;
+      const [x0, z0] = L.pts[i - 1], [x1, z1] = L.pts[i], u = (d - L.cum[i - 1]) / Math.max(1e-6, L.cum[i] - L.cum[i - 1]), x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u;
+      const ang = Math.atan2(-(z1 - z0), x1 - x0) + (back ? Math.PI : 0);
+      tmpM.compose(tmpP.set(x, -1.4 + Math.sin(time * 1.7 + s) * 0.15, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), tmpS.set(size, size, size)); mesh.setMatrixAt(n++, tmpM); } }
+  mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
+}
 function frame(now) {
   if (!active) return; raf = requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
@@ -208,6 +262,7 @@ function frame(now) {
     needs = true; }
   controls.update();
   waterMat.uniforms.uTime.value = now / 1000;
+  updateShips(now / 1000);
   // sun & shadow box follow the view
   const tg = controls.target, dist = camera.position.distanceTo(tg), box = Math.min(9000, Math.max(500, dist * 1.25));
   sun.position.set(tg.x - box * .6, box * 1.1, tg.z - box * .9); sun.target.position.copy(tg);
@@ -253,6 +308,6 @@ function sync() { if (!active) return; const dist = Math.min(controls.maxDistanc
   controls.target.set(cam.x, 0, cam.y); camera.position.copy(controls.target).add(off); controls.update(); requestRender(); }
 function flyTo(x, z) { if (!active) return; const from = controls.target.clone(), to = new THREE.Vector3(x, 0, z), off = camera.position.clone().sub(controls.target), s = performance.now();
   (function st(now) { const u = Math.min(1, (now - s) / 600), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; controls.target.lerpVectors(from, to, e); camera.position.copy(controls.target).add(off); requestRender(); if (u < 1) requestAnimationFrame(st); })(s); }
-window.V3 = { enter, exit, update, sync, flyTo, get active() { return active; } };
+window.V3 = { enter, exit, update, sync, flyTo, get active() { return active; }, _lanes: () => (ensureLanes(), lanePaths.map(l => l.pts.length)), _look: (x, z, d) => { controls.target.set(x, 0, z); camera.position.set(x - d * .3, d * .8, z + d * .6); controls.update(); needs = true; }, _cam: () => [camera.position.toArray(), controls.target.toArray()] };
 window.toggle3D = () => { active ? exit() : enter(); const b = document.getElementById('btn3d'); if (b) b.textContent = active ? '2D' : '3D'; try { localStorage.setItem('atlantic-3d', active ? '1' : '0'); } catch (e) {} };
 document.dispatchEvent(new Event('v3ready'));
