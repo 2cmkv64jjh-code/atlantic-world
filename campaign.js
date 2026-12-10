@@ -45,6 +45,47 @@ function restore(o) {
 }
 function saveGame() { try { const o = { ...state }; delete o.nat; localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (e) {} }
 function loadSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+// the chronicle: the moments where your timeline left the real one, drawn as a strip from 1700 to 2060
+// ambitions: goals every nation can chase; each one met adds legacy
+const AMB_PTS = 40;
+const AMBITIONS = [
+  {id:'steam', n:'Harness steam', d:'Research the Watt Steam Engine by 1780', chk: t => state.techs.watt_engine && state.techs.watt_engine.y <= 1780 ? 1 : t > 1780 ? -1 : 0},
+  {id:'gdp1900', n:'Outgrow history', d:'An economy 10% bigger than the real one in 1900', chk: t => t < 1900 ? 0 : (() => { const s = playerStats(1900); return s.gdp >= 1.1 * s.base.gdp ? 1 : -1; })()},
+  {id:'le1950', n:'A healthier nation', d:'Life expectancy 3 years above history in 1950', chk: t => t < 1950 ? 0 : (() => { const s = playerStats(1950); return s.le - s.base.le >= 3 ? 1 : -1; })()},
+  {id:'stable', n:'Steady hand', d:'Stability at 50 or more every turn from 1900 to 1950', chk: t => t >= 1900 && t <= 1950 && state.stab < 50 ? -1 : t >= 1950 ? 1 : 0},
+  {id:'wonders3', n:'Monument builder', d:'Complete three wonders yourself', chk: t => Object.values(state.wonders).filter(w => w.who === 'player').length >= 3 ? 1 : t >= 2060 ? -1 : 0},
+  {id:'pioneer10', n:'Ahead of its time', d:'Ten inventions before their real date', chk: t => Object.values(state.techs).filter(x => x.pioneer).length >= 10 ? 1 : t >= 2060 ? -1 : 0},
+  {id:'genius', n:'Patron of genius', d:'Welcome every great person of your nation', chk: t => { if (typeof GREAT === 'undefined') return 0; const mine = GREAT.filter(p => p.y >= state.nat.start && p.who.some(c => state.nat.codes.includes(c)));
+    return mine.length && mine.every(p => state.gpDone && state.gpDone[p.id]) ? 1 : t >= 2060 ? -1 : 0; }},
+];
+function checkAmbitions(t) {
+  state.amb = state.amb || {};
+  for (const a of AMBITIONS) { if (state.amb[a.id]) continue; const r = a.chk(t);
+    if (r > 0) { state.amb[a.id] = 'ok'; state.score += AMB_PTS; mark(t, 'amb', `${a.n}: ${a.d}`); toast(`🏆 Ambition achieved: ${a.n} (+${AMB_PTS} legacy)`); logMsg(`Ambition achieved: ${a.n}.`); }
+    else if (r < 0) state.amb[a.id] = 'fail'; }
+}
+function ambitionsHTML() {
+  const A = state.amb || {};
+  return `<div class="amb">${AMBITIONS.map(a => { const s = A[a.id]; return `<div class="${s || 'open'}"><i>${s === 'ok' ? '✓' : s === 'fail' ? '✗' : '○'}</i><b>${esc(a.n)}</b><span>${esc(a.d)}</span></div>`; }).join('')}</div>`;
+}
+function mark(y, k, t) { if (!state) return; (state.marks = state.marks || []).push({ y, k, t }); }
+const MARK_K = { amb: ['Ambitions', '#b18cf0'], div: ['History diverges', '#5fa8d3'], war: ['Wars', '#d9534f'], gp: ['Great people', '#d4af37'], won: ['Wonders', '#e8c766'], tech: ['Pioneer inventions', '#5fb38a'] };
+function chronicleSVG(marks, from, to) {
+  const W = 640, lanes = Object.keys(MARK_K), L = 118, H = 24 + lanes.length * 22, x = y => L + (y - from) / (to - from) * (W - L - 10);
+  const eras = [[1700, 1780, 'Enlightenment'], [1780, 1870, 'Industry'], [1870, 1940, 'Empires & wars'], [1940, 2025, 'Modern'], [2025, 2060, 'Projected']];
+  let s = `<svg class="chron" viewBox="0 0 ${W} ${H}" role="img" aria-label="Your chronicle">`;
+  eras.forEach(([a, b, n], i) => { if (b <= from || a >= to) return; const xa = x(Math.max(a, from)), xb = x(Math.min(b, to));
+    s += `<rect x="${xa}" y="0" width="${xb - xa}" height="${H - 16}" fill="${i % 2 ? 'rgba(255,255,255,.035)' : 'rgba(255,255,255,.015)'}"/><text x="${(xa + xb) / 2}" y="${H - 4}" text-anchor="middle" class="ce">${n}</text>`; });
+  lanes.forEach((k, i) => { const yy = 14 + i * 22, [n, col] = MARK_K[k], ms = marks.filter(m => m.k === k);
+    s += `<text x="4" y="${yy + 4}" class="cl">${n} <tspan fill="${col}">${ms.length || ''}</tspan></text><line x1="${L}" x2="${W - 10}" y1="${yy}" y2="${yy}" stroke="rgba(255,255,255,.08)"/>`;
+    for (const m of ms) { const cx = x(Math.min(to, Math.max(from, m.y))).toFixed(1), t = `<title>${m.y} · ${esc(m.t)}</title>`;
+      s += k === 'won' ? `<path d="M${cx},${yy - 7} l2,5 5,0 -4,3 1.6,5 -4.6,-3 -4.6,3 1.6,-5 -4,-3 5,0z" fill="${col}">${t}</path>`
+        : k === 'div' ? `<rect x="${cx - 4}" y="${yy - 4}" width="8" height="8" transform="rotate(45 ${cx} ${yy})" fill="${col}">${t}</rect>`
+        : k === 'war' ? `<path d="M${cx - 5},${yy - 5} l10,10 M${+cx + 5},${yy - 5} l-10,10" stroke="${col}" stroke-width="2.2">${t}</path>`
+        : k === 'amb' ? `<circle cx="${cx}" cy="${yy}" r="5" fill="${col}">${t}</circle>`
+        : k === 'tech' ? `<path d="M${cx},${yy - 6} l6,10 -12,0z" fill="${col}">${t}</path>` : `<circle cx="${cx}" cy="${yy}" r="5" fill="none" stroke="${col}" stroke-width="2">${t}</circle>`; } });
+  return s + '</svg>';
+}
 function logMsg(m) { state.log.unshift(`<b>${state.year}</b> ${m}`); state.log = state.log.slice(0, 80); }
 
 function sumEff(list, key) { return list.reduce((a, e) => a + (e && e[key] || 0), 0); }
@@ -144,6 +185,7 @@ function endTurn() {
   // advance
   state.year = Math.min(2060, t + 5); // nations starting off the 5-year grid (1776, 1821, 1867) end exactly on 2060
   diplomacyAdvance(t, state.year);
+  checkAmbitions(state.year);
   if (window.rulerChanges) { const code = state.nat.codes[0], ch = rulerChanges(code, t, state.year);
     if (ch.length) logMsg('In real history: ' + ch.map(([yy, n]) => `${esc(n)} (${yy})`).join(', ') + '.'); }
   state.queue = EVENTS.map((e, k) => [e, k]).filter(([e, k]) => e.y > t && e.y <= state.year && !state.evDone[k] && eventApplies(e)).sort((a, b) => a[0].y - b[0].y).map(x => x[1]);
@@ -152,7 +194,7 @@ function endTurn() {
 }
 function completeTech(tk, t) {
   const pioneer = t <= tk.y;
-  state.techs[tk.id] = { y: t, pioneer };
+  state.techs[tk.id] = { y: t, pioneer }; if (pioneer) mark(t, 'tech', `${tk.n} (${tk.y - t} years early)`);
   if (pioneer) { if (tk.t === 'econ') state.mE *= 1.03; if (tk.t === 'health') { state.dLE += 0.8; state.mP *= 1.01; } if (tk.t === 'science') state.sAdd += 0.05; if (tk.t === 'industry') state.pAdd += 0.05; if (tk.t === 'culture') { state.cul += 5; state.culBonus += 1; } }
   toast(`⚗ ${tk.n} discovered${pioneer ? ' — Pioneer bonus! (' + (tk.y - t) + ' yrs early)' : ''}`);
   logMsg(`Discovered ${tk.n}${pioneer ? ` ${tk.y - t} years before history` : ''}.`);
@@ -217,6 +259,7 @@ function showGreat() {
 function chooseGreat(id, j) {
   const p = GREAT.find(x => x.id === id), c = GREAT_KIND[p.k].c[j];
   state.gpDone[id] = 1; state.gpq = state.gpq.filter(x => x !== id);
+  mark(p.y, 'gp', `${p.n}: ${p.w}`);
   applyEff(c.eff); logMsg(`${GREAT_KIND[p.k].i} ${esc(p.n)} (${esc(p.w)}): ${esc(c.t.toLowerCase())}.`);
   saveGame(); refreshHUD(); nextEvent();
 }
@@ -225,6 +268,7 @@ const REL = ['e', 'pop', 'le'];
 function relEff(e, c) { const h = e.c.find(x => x.h); if (!h) return c.eff; const o = { ...c.eff }; for (const k of REL) { const v = (c.eff[k] || 0) - (h.eff[k] || 0); if (v) o[k] = +v.toFixed(2); else delete o[k]; } return o; }
 function chooseEvent(k, j) {
   const e = EVENTS[k], c = e.c[j]; state.evDone[k] = 1; state.queue.shift();
+  if (!c.h && e.c.some(x => x.h)) mark(e.y, 'div', `${e.t}: ${c.t}`);
   applyEff(relEff(e, c), /War|Invade|Revolution|Revolt/.test(e.t)); logMsg(`${e.t}: ${c.t}${c.h ? '' : ' (history diverges)'}.`);
   saveGame(); refreshHUD(); nextEvent();
 }
@@ -275,6 +319,7 @@ function showBuild() {
 }
 function buildWonder(id) { const w = WONDERS.find(x => x.id === id), c = wonderCost(w); if (state.prod < c) return; state.prod -= c; const cap = capital();
   state.wonders[id] = { who: 'player', y: state.year, wx: cap ? cap.x + R * 0.9 : w.x, wy: cap ? cap.y - R * 0.6 : w.yy };
+  mark(state.year, 'won', w.n + (state.year < w.y ? ` (${w.y - state.year} years early)` : ''));
   toast(`★ You completed ${w.n}!`); logMsg(`Completed the ${w.n}${state.year < w.y ? `, ${w.y - state.year} years ahead of history` : ''}.`); saveGame(); showBuild(); refreshHUD(); draw(); }
 function buildProject(id) { const p = PROJECTS.find(x => x.id === id), c = projectCost(p); if (state.prod < c) return; state.prod -= c; state.projects[id] = (state.projects[id] || 0) + 1;
   if (p.eff.ready) { state.ready = 1; state.army = (state.army || 0) + 0.3 * basePow(yields().st.gdp); } else applyEff(p.eff); toast(`⚒ ${p.n} complete`); logMsg(`Completed ${p.n}.`); saveGame(); showBuild(); refreshHUD(); }
@@ -312,6 +357,8 @@ function showNation() {
   ${state.gpDone && Object.keys(state.gpDone).length ? `<div class="sub">Great people: ${Object.keys(state.gpDone).map(id => { const p = GREAT.find(x => x.id === id); return p ? GREAT_KIND[p.k].i + ' ' + esc(p.n) : ''; }).join(' · ')}</div>` : ''}
   <div class="sub">Technologies ahead of history: <b>${lead.ahead}</b> · more than 25 years behind: <b>${lead.lag}</b> · active districts in your cities: <b>${y.d.n}</b></div>`;
   if (H.length > 1) { const yrs = H.map(h => h.y); html += `<div class="sec">GDP: your timeline <span class="k1">━</span> vs real history <span class="k2">┅</span></div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}`; }
+  html += `<div class="sec">Ambitions · +${AMB_PTS} legacy each</div>${ambitionsHTML()}`;
+  if ((state.marks || []).length) html += `<div class="sec">Your chronicle so far</div>${chronicleSVG(state.marks, state.nat.start, Math.max(state.year, state.nat.start + 40))}`;
   html += `<div class="sec">Legacy ranking</div><div class="list">${ranks.slice(0, 13).map((r, k) => `<div class="rk ${r.me ? 'me' : ''}"><span>${k + 1}. ${esc(r.n)}</span><span>${r.s.toFixed(0)}</span></div>`).join('')}</div>
   <div class="sec">Chronicle</div><div class="log">${state.log.slice(0, 25).join('<br>')}</div>`;
   openPanel(html);
@@ -344,6 +391,8 @@ function endGame() {
   <div class="grade">${grade}</div><p>Legacy <b>${state.score.toFixed(0)}</b> vs. historical baseline <b>${state.base.toFixed(0)}</b> (${vs >= 0 ? '+' : ''}${vs.toFixed(1)}%). Rank <b>#${myRank}</b> of ${ranks.length}.</p>
   <div class="vics">${[['Economic', econWin, 'Largest GDP of all nations in 2060'], ['Science', sciWin, 'Every technology researched'], ['Culture', culWin, '8+ wonders built'], ['Legacy', legWin, 'Highest legacy score']].map(([n, ok, d]) => `<div class="vic ${ok ? 'ok' : ''}"><b>${ok ? '🏆' : '·'} ${n}</b><span>${d}</span></div>`).join('')}</div>
   <div class="sec">GDP — your timeline vs real history</div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}
+  <div class="sec">Ambitions</div>${ambitionsHTML()}
+  <div class="sec">Your chronicle</div>${chronicleSVG(state.marks || [], state.nat.start, 2060)}<p class="note">Hover a mark to see what happened.</p>
   <div class="sec">Final standings</div><div class="list">${ranks.map((r, k) => `<div class="rk ${r.me ? 'me' : ''}"><span>${k + 1}. ${esc(r.n)}</span><span>${r.s.toFixed(0)}</span></div>`).join('')}</div>
   <div class="row"><button class="btn gold" onclick="$('#modal').className='modal';enterExplore(2060)">Explore the 2060 map</button><button class="btn" onclick="showStart()">New game</button></div></div>`;
 }

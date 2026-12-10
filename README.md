@@ -190,3 +190,7 @@ Every technology, wonder and event date was checked against its prerequisites (`
 - **Event cards** carry an ornament coloured by kind: red for conflict, orange for disaster, blue for social change, green for diplomacy, gold for other turning points.
 - **The Crystal Palace** now moves from Hyde Park to Sydenham in 1854 and disappears after the 1936 fire (wonders can have `site` moves and an `until` year).
 - **Screen fixes:** a dark gradient behind the top bar keeps the stats readable; on the 3D map, city names no longer sit under the stat chips; the side panel no longer covers the right-hand buttons; discoveries made in the same moment share one notice; on phones the city card's header no longer collides with its open/close hint.
+
+## Ambitions and the chronicle
+- **Seven ambitions** every nation can chase, each worth +40 legacy: harness steam (Watt engine by 1780), outgrow history (economy 10% above the real one in 1900), a healthier nation (life expectancy 3 years above history in 1950), a steady hand (stability 50+ every turn 1900–1950), monument builder (three wonders), ahead of its time (ten inventions early) and patron of genius (welcome all your nation's great people). The nation panel tracks them: ○ open, ✓ met, ✗ missed.
+- **Your chronicle**: a timeline strip from your start year to 2060 with a lane each for ambitions met, choices that diverged from history, wars, great people, wonders and pioneer inventions, over shaded eras. Hover a mark for the detail. It is in the nation panel during play and on the end screen.
