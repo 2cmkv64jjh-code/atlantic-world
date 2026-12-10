@@ -75,7 +75,7 @@ function purchasePlan(pid) {
   const hx = regionOf(pid, 4, effSet()), s = aggShares(sharesOf(hx), state.year);
   return { hx, cost: Math.max(3, s.gdp / 1e9 * 0.05 * 10 + 3), pop: s.pop };
 }
-function regionText(hx) { const t = state.year, c = CITIES.filter(x => hx.includes(x.h) && cityPop(x, t) > 0); return `${hx.length} tiles${c.length ? ' incl. ' + c.map(x => x.n).join(', ') : ''}`; }
+function regionText(hx) { const t = state.year, c = CITIES.filter(x => hx.includes(x.h) && cityPop(x, t) > 0); const rs = typeof regionSites === 'function' ? regionSites(hx) : []; return `${hx.length} tiles${c.length ? ' incl. ' + c.map(x => x.n).join(', ') : ''}${rs.length ? ', with ' + sitesText(rs) : ''}`; }
 
 // ---------- actions ----------
 function giveTiles(hx, toPid, fromPid) { const si = snapIndex(state.year);
@@ -135,6 +135,8 @@ function showDiplomacy() {
     const st = polityStats(pid, state.year), wp = warPlan(pid), pp = purchasePlan(pid), r = rel(pid), ally = (state.allies || []).includes(pid), tr = (state.trade || []).includes(pid);
     html += `<div class="dip" style="--c:${pcolor(pid)}"><div class="dip-h"><b>${esc(pdisplay(pid, state.year))}</b><span>${ally ? '🛡 Ally · ' : ''}${tr ? '🤝 Trade · ' : ''}${relWord(r)} (${Math.round(r)})</span></div>
     <div class="dip-s">${fmtN(st.pop)} people · ${fmt$(st.gdp)} · strength ${wp.ep.toFixed(0)} · ${border} border tiles</div>
+    ${(() => { const ws = typeof regionSites === 'function' ? regionSites(regionOf(pid, wp.n, effSet())) : [], bs = typeof regionSites === 'function' ? regionSites(pp.hx) : [];
+      return ws.length || bs.length ? `<div class="dip-r">${ws.length ? `<span>⚔ A war could take ${sitesText(ws)}</span>` : ''}${bs.length ? `<span>💰 For sale: ${sitesText(bs)}</span>` : ''}</div>` : ''; })()}
     <div class="dip-a">
       <button ${state.warCD > 0 || ally ? 'disabled' : ''} onclick="confirmWar(${pid})">⚔ War · ${Math.round(wp.p * 100)}%</button>
       <button ${state.prod >= pp.cost && r >= 40 && pp.hx.length ? '' : 'disabled'} onclick="buyLand(${pid})" title="${r < 40 ? 'Relations too poor' : ''}">💰 Buy ${pp.hx.length} tiles · ${pp.cost.toFixed(0)}⚒</button>

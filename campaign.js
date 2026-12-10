@@ -167,6 +167,15 @@ function ownedResources(t = state.year) {
     const r = by.get(name) || { name, kind, n: 0, y0, y1, land: v.land }; r.n++; by.set(name, r); }
   return [...by.values()].map(r => Object.assign(r, { prod: r.n * RES_KIND[r.kind][1] })).sort((a, b) => b.prod - a.prod);
 }
+function regionSites(hx, t = state.year) { // working sites a region would bring with it
+  if (!window.siteEntries) return []; const set = new Set(hx), by = new Map();
+  for (const [, v] of siteEntries()) { const [kind, name] = v.s, [y0, y1] = siteSpan(v.s); if (t < y0 || (y1 && t > y1) || !set.has(v.land)) continue;
+    const r = by.get(name) || { name, kind, n: 0 }; r.n++; by.set(name, r); }
+  return [...by.values()].map(r => Object.assign(r, { prod: r.n * RES_KIND[r.kind][1] })).sort((a, b) => b.prod - a.prod);
+}
+function theN(n) { return /^the /i.test(n) ? n : 'the ' + n; }
+function siteThe(n) { return /coalfield|field|mine|range|basin|region|sands|shale|farm|plant|trough|offshore/i.test(n) ? theN(n) : n; }
+function sitesText(list) { return list.map(r => `${RES_KIND[r.kind][0]} ${esc(r.name)} (+${(r.prod * 100).toFixed(1)}%)`).join(' · '); }
 function resourceBonus(t) { return Math.min(0.2, ownedResources(t).reduce((a, r) => a + r.prod, 0)); }
 function districtBonus(t) {
   const cs = playerCities(t); const b = { cul: 0, sci: 0, prod: 0, g: 0, n: 0 };
@@ -410,7 +419,7 @@ function showBuild() {
 function buildWonder(id) { const w = WONDERS.find(x => x.id === id), c = wonderCost(w); if (state.prod < c) return; state.prod -= c; const cap = capital();
   state.wonders[id] = { who: 'player', y: state.year, wx: cap ? cap.x + R * 0.9 : w.x, wy: cap ? cap.y - R * 0.6 : w.yy };
   sfx('wonder'); mark(state.year, 'won', w.n + (state.year < w.y ? ` (${w.y - state.year} years early)` : ''));
-  toast(`★ You completed ${w.n}!`); logMsg(`Completed the ${w.n}${state.year < w.y ? `, ${w.y - state.year} years ahead of history` : ''}.`); saveGame(); showBuild(); refreshHUD(); draw(); }
+  toast(`★ You completed ${w.n}!`); logMsg(`Completed ${theN(w.n)}${state.year < w.y ? `, ${w.y - state.year} years ahead of history` : ''}.`); saveGame(); showBuild(); refreshHUD(); draw(); }
 function buildProject(id) { const p = PROJECTS.find(x => x.id === id), c = projectCost(p); if (state.prod < c) return; state.prod -= c; state.projects[id] = (state.projects[id] || 0) + 1;
   if (p.eff.ready) { state.ready = 1; state.army = (state.army || 0) + 0.3 * basePow(yields().st.gdp); } else applyEff(p.eff); toast(`⚒ ${p.n} complete`); logMsg(`Completed ${p.n}.`); saveGame(); showBuild(); refreshHUD(); }
 // ---------- city works (built from a city's 3D view) ----------
@@ -461,8 +470,10 @@ function campaignAdvice() {
   if (state.stab < 35) o.push('Stability is dangerously low. Festivals, suffrage or social insurance would calm the streets.');
   if (state.civics.length < slots(state.year) && state.cul >= civicCost(state.year)) o.push('A policy slot is free and we can afford a new civic.');
   if (lead.lag > 2) o.push(`We are badly behind on ${lead.lag} technologies the world has had for 25+ years.`);
-  const w = WONDERS.filter(wonderAvail).find(w => state.prod >= wonderCost(w)); if (w) o.push(`We could complete the ${w.n} right now.`);
-  const soon = WONDERS.filter(w => wonderAvail(w) && !w.by.some(c => state.nat.codes.includes(c)) && w.y - state.year <= 15)[0]; if (soon) o.push(`Rivals will finish the ${soon.n} by ${soon.y}.`);
+  const w = WONDERS.filter(wonderAvail).find(w => state.prod >= wonderCost(w)); if (w) o.push(`We could complete ${theN(w.n)} right now.`);
+  const soon = WONDERS.filter(w => wonderAvail(w) && !w.by.some(c => state.nat.codes.includes(c)) && w.y - state.year <= 15)[0]; if (soon) o.push(`Rivals will finish ${theN(soon.n)} by ${soon.y}.`);
+  { const prize = neighbourPids().map(n => { const wp = warPlan(n.pid), rs = regionSites(regionOf(n.pid, wp.n, effSet())); return { n, wp, rs, v: rs.reduce((a, r) => a + r.prod, 0) }; }).filter(x => x.v > 0 && x.wp.p >= 0.55 && !(state.allies || []).includes(x.n.pid)).sort((a, b) => b.v - a.v)[0];
+    if (prize && !state.warCD) o.push(`${pdisplay(prize.n.pid, state.year)} holds ${siteThe(prize.rs[0].name)} on our border. A war we would likely win (${Math.round(prize.wp.p * 100)}%) could add +${(prize.v * 100).toFixed(1)}% production.`); }
   const threat = neighbourPids().find(n => polPower(n.pid) > myPower() * 1.5 && rel(n.pid) < 35); if (threat) o.push(`${pdisplay(threat.pid, state.year)} is far stronger than us and hostile. Raise an army or seek allies.`);
   if (!o.length) o.push('The realm is in good order. Keep pushing research ahead of history.');
   return o;

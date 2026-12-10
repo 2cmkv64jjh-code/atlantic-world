@@ -32,6 +32,13 @@ async function loadData() {
   // coarse hexes put a few capitals on the wrong side of a strait: fix them
   for (const [cn, pc] of [['Copenhagen', 'DNK']]) { const c = CITIES.find(x => x.n === cn), d = G.pnames.indexOf(pc), ci = CTAB.indexOf(pc); if (!c || d < 0) continue;
     POL.forEach(arr => { if (G.pnames[arr[c.h]] === 'SWE') arr[c.h] = d; }); if (ci >= 0) CTY[c.h] = ci; }
+  // Belgium: the source map leaves it Austrian from 1815 to 1878. It was French 1795–1814, Dutch 1815–30 and independent from 1830.
+  { const bel = CTAB.indexOf('BEL'), Y = G.years, s00 = Y.indexOf(1800), s15 = Y.indexOf(1815), s78 = Y.indexOf(1878), at = n => CITIES.find(x => x.n === n);
+    const par = at('Paris'), ams = at('Amsterdam'), bru = at('Brussels');
+    if (bel >= 0 && s00 >= 0 && s15 >= 0 && s78 >= 0 && par && ams && bru && !Y.includes(1831)) {
+      const fra = POL[s00][par.h], nl = POL[s15][ams.h], be = POL[s78][bru.h], b31 = POL[s15].slice();
+      for (let i = 0; i < N; i++) if (CTY[i] === bel) { if (POL[s00][i] >= 0) POL[s00][i] = fra; if (POL[s15][i] >= 0) POL[s15][i] = nl; if (b31[i] >= 0) b31[i] = be; }
+      Y.splice(s15 + 1, 0, 1831); POL.splice(s15 + 1, 0, b31); } }
   CINFO = CTAB.map(code => ({ code, n: 0, s: S.countries[code] }));
   for (let i = 0; i < N; i++) if (CTY[i] >= 0) CINFO[CTY[i]].n++;
   // natives: polities mostly in Americas that are not states

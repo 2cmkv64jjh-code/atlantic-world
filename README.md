@@ -226,3 +226,9 @@ Each working tile of a real site inside your borders adds production: coal 0.8%,
 ## Your choices move the real dates
 - **Early opening:** each kind of site is tied to an invention (offshore oil to the computer, onshore wind to the PC, iron ranges to the Bessemer process). If you discover it before history did, sites in your territory open up to 15 years early. Example: Forties in 1960 instead of 1975.
 - **Closing-year decision:** when a coalfield, iron mine, oilfield or wind farm in your territory reaches its real closing year, a card asks what to do. You can close it as history did (★), subsidise or drill on for 20 more years, retrain the workers (from 1960), or repower an old wind farm. `siteSpan()` gives each site's dates in your timeline, and the 3D and 2D maps follow it.
+
+## Resources at stake in diplomacy
+Each neighbour card in Diplomacy lists the working sites a war could take and any for sale with the purchase land. Victory, defeat and purchase messages name the sites that change hands. The campaign advisor points out a winnable war that would bring a coalfield or oilfield (`regionSites(hx)`).
+
+## Belgium border fix
+The source map leaves Belgium Austrian from 1815 to 1878. engine.js now makes it French in the 1800 snapshot (1795–1814) and Dutch in the 1815 snapshot, and inserts an 1831 snapshot with Belgium independent.
