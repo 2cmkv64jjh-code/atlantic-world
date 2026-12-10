@@ -178,11 +178,13 @@ function updateLabels() {
   list.sort((a, b) => b[1] - a[1]);
   const dist = camera.position.distanceTo(controls.target), maxN = dist > 9000 ? 18 : dist > 5000 ? 35 : dist > 2500 ? 70 : 145;
   const W = glCanvas.clientWidth, H = glCanvas.clientHeight, placed = []; let k = 0;
+  const topEl = document.getElementById('topstats'), hudB = topEl && topEl.offsetParent ? topEl.getBoundingClientRect().bottom + 4 : 0; // keep names out from under the stat chips
   for (const [c, p] of list) { if (k >= maxN) break;
     const lg = Math.log10(p + 1), hh = 4 + lg * lg * (t > 1880 ? 3.4 : 1.6);
     tmpP.set(c.x, TOP[c.h] + hh + 8, c.y).project(camera);
     if (tmpP.z > 1 || tmpP.x < -1.1 || tmpP.x > 1.1 || tmpP.y < -1.1 || tmpP.y > 1.1) continue;
     const sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, bw = (c.n.length * 7.6 + 50), bx = sx - bw / 2, by = sy - 18;
+    if (by < hudB && bx + bw > 0) continue;
     if (placed.some(b => bx < b[0] + b[2] && bx + bw > b[0] && by < b[1] + 17 && by + 17 > b[1])) continue; placed.push([bx, by, bw]);
     let el = pool[k]; if (!el) { el = document.createElement('div'); el.className = 'l3'; el.innerHTML = '<i></i><b></b><span></span>'; labelBox.appendChild(el); pool[k] = el; }
     const pp = polAt(si, c.h); el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`;

@@ -132,7 +132,7 @@ const WONDERS = [
   {id:'capitol', n:'US Capitol', y:1800, lat:38.89, lon:-77.009, tech:null, by:['USA'], b:{stab:4, cul:2}, d:'Seat of Congress.'},
   {id:'erie', n:'Erie Canal', y:1825, lat:43.05, lon:-76.15, tech:'steamboat', by:['USA'], b:{g:0.6}, d:'Links the Great Lakes to New York.'},
   {id:'lmr', n:'Liverpool & Manchester Railway', y:1830, lat:53.45, lon:-2.6, tech:'railway', by:['GBR'], b:{g:0.6, sci:0.05}, d:'The first inter-city railway.'},
-  {id:'crystal_palace', n:'Crystal Palace', y:1851, lat:51.503, lon:-0.165, tech:'railway', by:['GBR'], b:{cul:5, sci:0.05}, d:'The Great Exhibition.'},
+  {id:'crystal_palace', n:'Crystal Palace', y:1851, lat:51.503, lon:-0.165, site:[[1854, 51.4224, -0.0756]], until:1936, tech:'railway', by:['GBR'], b:{cul:5, sci:0.05}, d:'The Great Exhibition in Hyde Park; moved to Sydenham in 1854 and destroyed by fire in 1936.'},
   {id:'suez', n:'Suez Canal', y:1869, lat:30.6, lon:32.3, tech:'dynamite', by:['FRA'], b:{g:0.8}, d:'Europe to Asia without rounding Africa.'},
   {id:'transcon', n:'Transcontinental Railroad', y:1869, lat:41.62, lon:-112.55, tech:'bessemer', by:['USA'], b:{g:0.8}, d:'Golden spike at Promontory Summit.'},
   {id:'brooklyn', n:'Brooklyn Bridge', y:1883, lat:40.706, lon:-73.997, tech:'bessemer', by:['USA'], b:{cul:3, g:0.2}, d:'The longest suspension bridge of its day.'},

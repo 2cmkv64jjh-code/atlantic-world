@@ -110,6 +110,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function effText(e) { const o = [], sg = v => (v > 0 ? '+' : '') + v;
   if (e.e) o.push(`${sg(e.e)}% economy`); if (e.pop) o.push(`${sg(e.pop)}% population`); if (e.le) o.push(`${sg(e.le)} yrs life exp.`); if (e.cul) o.push(`${sg(e.cul)} culture`);
   if (e.stab) o.push(`${sg(e.stab)} stability`); if (e.prod) o.push(e.prod < 0 ? `costs ${-e.prod}× turn production` : `+${e.prod}× turn production`); if (e.sm) o.push(`${sg(Math.round(e.sm * 100))}% science`);
+  if (e.sci) o.push(`+${e.sci}× turn science`);
   return o.join(' · ') || 'no effect'; }
 
 function endTurn() {
@@ -146,6 +147,7 @@ function endTurn() {
   if (window.rulerChanges) { const code = state.nat.codes[0], ch = rulerChanges(code, t, state.year);
     if (ch.length) logMsg('In real history: ' + ch.map(([yy, n]) => `${esc(n)} (${yy})`).join(', ') + '.'); }
   state.queue = EVENTS.map((e, k) => [e, k]).filter(([e, k]) => e.y > t && e.y <= state.year && !state.evDone[k] && eventApplies(e)).sort((a, b) => a[0].y - b[0].y).map(x => x[1]);
+  if (typeof GREAT !== 'undefined') { state.gpDone = state.gpDone || {}; state.gpq = (state.gpq || []).concat(GREAT.filter(p => p.y > t && p.y <= state.year && !state.gpDone[p.id] && p.who.some(c => state.nat.codes.includes(c))).sort((a, b) => a.y - b.y).map(p => p.id)); }
   saveGame(); refreshHUD(); nextEvent();
 }
 function completeTech(tk, t) {
@@ -172,11 +174,51 @@ function showEraIntro() {
 function nextEvent() {
   if (!state.queue.length && state.eraSeen != null && eraIdx(state.year) > state.eraSeen) return showEraIntro();
   if (state.eraSeen == null) state.eraSeen = eraIdx(state.year);
+  if (!state.queue.length && state.gpq && state.gpq.length) return showGreat();
   if (!state.queue.length) { if (state.squeue && state.squeue.length) return showSpecial(); $('#modal').className = 'modal'; if (state.year >= 2060) return endGame(); return; }
   const k = state.queue[0], e = EVENTS[k];
   $('#modal').className = 'modal open';
-  $('#modal').innerHTML = `<div class="card ev"><div class="kicker">${e.y}${e.proj ? ' · projected scenario' : ''}</div><h2>${esc(e.t)}</h2><p>${esc(e.x)}</p>
+  $('#modal').innerHTML = `<div class="card ev">${evBanner(e)}<div class="kicker">${e.y}${e.proj ? ' · projected scenario' : ''}</div><h2>${esc(e.t)}</h2><p>${esc(e.x)}</p>
   <div class="choices">${e.c.map((c, j) => `<button onclick="chooseEvent(${k},${j})"><b>${esc(c.t)}</b>${c.h ? '<span class="hist">★ What really happened</span>' : ''}<em>${effText(relEff(e, c))}</em></button>`).join('')}</div>${e.c.some(c => c.h) ? '<p class="note">Economy, population and life-expectancy effects are shown relative to what really happened, which the data already includes.</p>' : ''}</div>`;
+}
+// A medal with the person's initials and their field's emblem (no likeness: the people are real, the art is not a portrait)
+function gpMedal(p, K) {
+  const ini = p.n.replace(/^(The|Marquis of) /, '').split(/[\s-]+/).filter(w => /^[A-ZÀ-ÖØ-Þİ]/.test(w)).map(w => w[0]);
+  const txt = (ini.length > 2 ? [ini[0], ini[ini.length - 1]] : ini).join('');
+  const hue = { sci: '#5fa8d3', art: '#c77dbb', eng: '#d98b2a', heal: '#5fb38a', idea: '#d4af37' }[p.k];
+  return `<svg class="gp-medal" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="gpg" cx="40%" cy="35%"><stop offset="0" stop-color="#3a4660"/><stop offset="1" stop-color="#141b29"/></radialGradient></defs>
+    <circle cx="50" cy="50" r="47" fill="none" stroke="#d4af37" stroke-width="3"/><circle cx="50" cy="50" r="42" fill="url(#gpg)" stroke="${hue}" stroke-width="2"/>
+    ${Array.from({ length: 24 }, (_, i) => { const a = i / 24 * Math.PI * 2; return `<circle cx="${(50 + 45 * Math.cos(a)).toFixed(1)}" cy="${(50 + 45 * Math.sin(a)).toFixed(1)}" r="1.1" fill="#d4af37"/>`; }).join('')}
+    <text x="50" y="57" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-size="${txt.length > 1 ? 26 : 32}" font-weight="700" fill="#f3e3a6">${esc(txt)}</text>
+    <text x="50" y="80" text-anchor="middle" font-size="13" fill="${hue}">${K.i}</text></svg>`;
+}
+// an ornament across the top of an event card, coloured and marked by what kind of turning point it is
+const EV_KINDS = [
+  [/War|Invasion|Crisis|Bombardment|Intervention|September 11|Poltava|Partition/i, '#d9534f', 'M-7,-7 L7,7 M7,-7 L-7,7 M-9,-3 L-3,-9 M9,-3 L3,-9', 'Conflict'],
+  [/Eruption|Earthquake|Frost|Famine|Plague|Pandemic|Influenza|Flu|Cholera|Summer|Panic|Crash|Depression|Flood|Heat|Drought/i, '#e8913a', 'M0,-9 L8,7 L-8,7 Z M0,-3 L0,2 M0,4.5 L0,5', 'Disaster'],
+  [/Revolution|Republic|Constitution|Rights|Spring|Solidarity|Referendum|Death of|Reform|Tanzimat|Unbound|1968|Abolition|Emancipation|Suffrage/i, '#5fa8d3', 'M-8,6 L8,6 M-6,6 L-6,-2 M-2,6 L-2,-2 M2,6 L2,-2 M6,6 L6,-2 M-8,-2 L0,-8 L8,-2 Z', 'Society'],
+  [/Treaty|Union|Plan|Euro|Act|Statute|Community|NAFTA|Purchase|Accords|Seaway|Kiel/i, '#5fb38a', 'M-8,0 C-4,-6 4,-6 8,0 C4,6 -4,6 -8,0 Z M-3,0 L3,0', 'Diplomacy'],
+];
+function evBanner(e) {
+  const k = EV_KINDS.find(([re]) => re.test(e.t)) || [null, '#d4af37', 'M0,-8 L2.4,-2.4 L8,-2.4 L3.6,1.2 L5.2,7 L0,3.6 L-5.2,7 L-3.6,1.2 L-8,-2.4 L-2.4,-2.4 Z', 'Turning point'];
+  return `<svg class="ev-orn" viewBox="0 0 300 26" aria-label="${k[3]}"><line x1="6" y1="13" x2="128" y2="13" stroke="${k[1]}" stroke-opacity=".55"/><line x1="172" y1="13" x2="294" y2="13" stroke="${k[1]}" stroke-opacity=".55"/>
+    <circle cx="6" cy="13" r="2" fill="${k[1]}"/><circle cx="294" cy="13" r="2" fill="${k[1]}"/><circle cx="150" cy="13" r="12" fill="none" stroke="${k[1]}" stroke-width="1.4"/>
+    <path d="${k[2]}" transform="translate(150 13)" fill="none" stroke="${k[1]}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="150" y="13" dy="0" fill="none"></text></svg>`;
+}
+function showGreat() {
+  const p = GREAT.find(x => x.id === state.gpq[0]); if (!p) { state.gpq.shift(); return nextEvent(); }
+  const K = GREAT_KIND[p.k];
+  $('#modal').className = 'modal open';
+  $('#modal').innerHTML = `<div class="card ev gp"><div class="gp-head">${gpMedal(p, K)}<div><div class="kind">${K.i} ${K.t} · ${p.y}</div><h2>${esc(p.n)}</h2><div class="work">${esc(p.w)}</div></div></div>
+  <p>A great ${K.t.split(' ')[1].toLowerCase()} has appeared in your nation, in the year they did in real history. How will you use their gift?</p>
+  <div class="choices">${K.c.map((c, j) => `<button onclick="chooseGreat('${p.id}',${j})"><b>${esc(c.t)}</b><em>${effText(c.eff)}</em></button>`).join('')}</div></div>`;
+}
+function chooseGreat(id, j) {
+  const p = GREAT.find(x => x.id === id), c = GREAT_KIND[p.k].c[j];
+  state.gpDone[id] = 1; state.gpq = state.gpq.filter(x => x !== id);
+  applyEff(c.eff); logMsg(`${GREAT_KIND[p.k].i} ${esc(p.n)} (${esc(p.w)}): ${esc(c.t.toLowerCase())}.`);
+  saveGame(); refreshHUD(); nextEvent();
 }
 // Real data already contains what happened, so economy/population/life-expectancy effects are applied relative to the historical choice.
 const REL = ['e', 'pop', 'le'];
@@ -267,6 +309,7 @@ function showNation() {
   ${statBlock([[fmtN(st.pop), 'People'], [fmt$(st.gdp), 'GDP'], [fmtPc(st.gdppc), 'Per person'], [st.le.toFixed(1), 'Life exp.'], [st.lit.toFixed(0) + '%', 'Literacy'], [state.stab.toFixed(0), 'Stability']])}
   <div class="sub">Compared with real history: economy <b class="${state.mE >= 1 ? 'up' : 'down'}">${((state.mE - 1) * 100).toFixed(1)}%</b> · population <b class="${state.mP >= 1 ? 'up' : 'down'}">${((state.mP - 1) * 100).toFixed(1)}%</b> · life expectancy <b class="${state.dLE >= 0 ? 'up' : 'down'}">${state.dLE >= 0 ? '+' : ''}${state.dLE.toFixed(1)} yrs</b></div>
   ${(() => { const r = rulerLine(state.nat.codes[0], state.year); return r ? `<div class="sub">In real history, ${state.year}: <b>${esc(r)}</b></div>` : ''; })()}
+  ${state.gpDone && Object.keys(state.gpDone).length ? `<div class="sub">Great people: ${Object.keys(state.gpDone).map(id => { const p = GREAT.find(x => x.id === id); return p ? GREAT_KIND[p.k].i + ' ' + esc(p.n) : ''; }).join(' · ')}</div>` : ''}
   <div class="sub">Technologies ahead of history: <b>${lead.ahead}</b> · more than 25 years behind: <b>${lead.lag}</b> · active districts in your cities: <b>${y.d.n}</b></div>`;
   if (H.length > 1) { const yrs = H.map(h => h.y); html += `<div class="sec">GDP: your timeline <span class="k1">━</span> vs real history <span class="k2">┅</span></div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}`; }
   html += `<div class="sec">Legacy ranking</div><div class="list">${ranks.slice(0, 13).map((r, k) => `<div class="rk ${r.me ? 'me' : ''}"><span>${k + 1}. ${esc(r.n)}</span><span>${r.s.toFixed(0)}</span></div>`).join('')}</div>
@@ -307,7 +350,17 @@ function endGame() {
 
 // ===================== MODES & HUD =====================
 let mode = 'start', playTimer = null;
-function toast(m) { const box = $('#toasts'); while (box.children.length > 2) box.firstChild.remove(); const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = m; $('#toasts').appendChild(el); setTimeout(() => el.classList.add('out'), 3600); setTimeout(() => el.remove(), 4200); }
+let toastBuf = [], toastT = 0;
+// messages raised in the same moment (three discoveries at the end of a turn) share one card
+function toast(m) { toastBuf.push(m); clearTimeout(toastT); toastT = setTimeout(flushToasts, 40); }
+function flushToasts() {
+  const ms = toastBuf; toastBuf = []; if (!ms.length) return;
+  const box = $('#toasts'); while (box.children.length > 1) box.firstChild.remove();
+  const el = document.createElement('div'); el.className = 'toast' + (ms.length > 1 ? ' multi' : '');
+  if (ms.length > 1) { const icon = m => (m.match(/^[^\w<]+/) || [''])[0].trim(), same = ms.every(m => icon(m) === icon(ms[0]) && /discovered$/.test(m));
+    el.innerHTML = same ? `<span class="tk">${icon(ms[0])} ${ms.length} discoveries</span>` + ms.map(m => m.replace(/^[^\w<]+/, '').replace(/ discovered$/, '')).join(' · ') : ms.join('<br>'); }
+  else el.innerHTML = ms[0];
+  box.appendChild(el); const life = 3600 + 900 * (ms.length - 1); setTimeout(() => el.classList.add('out'), life); setTimeout(() => el.remove(), life + 600); }
 function setLens(l) { view.lens = l; baseKey = ''; document.querySelectorAll('.lens').forEach(b => b.classList.toggle('on', b.dataset.l === l)); $('#legend').dataset.k = ''; draw(); }
 function buildLensBar() { $('#lenses').innerHTML = Object.entries(LENSES).map(([k, v]) => `<button class="lens ${k === view.lens ? 'on' : ''}" data-l="${k}" onclick="setLens('${k}')">${v.n}</button>`).join(''); }
 function setYear(t) { view.year = t; baseKey = baseKey; $('#yearbig').textContent = Math.round(t); $('#yearsub').textContent = yearSub(t); draw(); }

@@ -1266,7 +1266,7 @@ function build(c, y) {
   built.haze = (era === 1 || era === 2) && (ds.has('INDUSTRY') || ds.has('ENERGY')) && site.reg !== 'med';
   if ((era === 0 || y < 1815) && popK > 30 && !site.water && site.reg !== 'na' && site.reg !== 'latam') { L.walls(root, Rc * 0.9, inside, isWater); built.notes.push('City walls and gates (pre-industrial fortifications)'); }
   // wonders in this city
-  for (const w of WONDERS) { const own = wonderOwner(w, y); if (!own) continue; const [wx, wy] = wonderXY(w); const dkm = Math.hypot(wx - c.x, wy - c.y); if (dkm > R * 1.9) continue;
+  for (const w0 of WONDERS) { const own = wonderOwner(w0, y); if (!own || (w0.until && y >= w0.until)) continue; const mv = (w0.site || []).filter(m => y >= m[0]).pop(), w = mv ? { ...w0, lat: mv[1], lon: mv[2] } : w0; const [wx, wy] = wonderXY(w); const dkm = Math.hypot(wx - c.x, wy - c.y); if (dkm > R * 1.9) continue;
     let s = null, ry = 0, island = false;
     { const [dx, dz] = G0.ll ? G0.ll(w.lat, w.lon) : [Rc * 0.3, 0]; // real offset from the centre
       if (Math.hypot(dx, dz) < Rc * 2.2) { s = [dx, dz]; if (isWater(dx, dz)) { if (w.id === 'liberty') island = true; else if (!['brooklyn', 'golden_gate', 'chunnel', 'ponte25', 'bosphorus', 'oresund', 'maria_pia', 'afsluitdijk', 'delta_works'].includes(w.id)) { let ok = null; for (let rr = 10; rr < 300 && !ok; rr += 10) for (let a2 = 0; a2 < 12 && !ok; a2++) { const qx = dx + Math.cos(a2 * 0.52) * rr, qz = dz + Math.sin(a2 * 0.52) * rr; if (!isWater(qx, qz)) ok = [qx, qz]; } s = ok || s; } } } }

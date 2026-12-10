@@ -20,6 +20,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* top bar */
 #top{position:fixed;top:0;left:0;right:0;display:flex;align-items:flex-start;gap:8px;padding:10px 10px 0;pointer-events:none;z-index:5}
 #top>*{pointer-events:auto}
+#top::before{content:'';position:fixed;left:0;right:0;top:0;height:110px;background:linear-gradient(rgba(8,12,20,.72),rgba(8,12,20,.35) 55%,transparent);pointer-events:none;z-index:-1}
 .plate{background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 #yearbox{padding:6px 14px;text-align:center;min-width:96px}
 #yearbig{font-size:26px;font-weight:700;color:var(--gold);line-height:1.05}
@@ -53,7 +54,7 @@ select{background:#16233a;color:var(--ink);border:1px solid var(--line);border-r
 .lg-t{font-size:10.5px;color:var(--dim);margin-bottom:4px}.lg-bar{height:8px;border-radius:4px}.lg-l{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);margin-top:2px}
 /* panel */
 .panel{position:fixed;z-index:8;background:var(--card);border:1px solid var(--line);box-shadow:0 10px 40px rgba(0,0,0,.6);overflow-y:auto;transition:transform .25s ease;padding:16px 16px 22px;-webkit-overflow-scrolling:touch}
-@media (min-width:760px){.panel{top:70px;right:10px;bottom:120px;width:380px;border-radius:12px;transform:translateX(420px)}.panel.wide{width:520px;transform:translateX(560px)}.panel.open{transform:none}}
+@media (min-width:760px){.panel{top:70px;right:58px;bottom:120px;width:380px;border-radius:12px;transform:translateX(420px)}.panel.wide{width:520px;transform:translateX(560px)}.panel.open{transform:none}}
 @media (max-width:759px){.panel{left:0;right:0;bottom:0;max-height:66vh;border-radius:16px 16px 0 0;transform:translateY(105%);padding-bottom:calc(22px + env(safe-area-inset-bottom))}.panel.open{transform:none}
  #topstats .chip span{display:none}#yearbig{font-size:21px}#yearbox{min-width:76px;padding:4px 10px}#title-n{font-size:11.5px}.btn.big{min-width:0;width:100%}#legend{width:170px;bottom:calc(118px + env(safe-area-inset-bottom))}.lbl{display:none}#hud-c{gap:6px;padding:7px}#hud-c .btn{padding:9px 11px}#endturn{padding:10px 12px;font-size:13px}#focus{max-width:110px}.zoom{display:none}#topstats{gap:4px}.chip{padding:3px 7px;font-size:11px}}
 .panel .x{position:sticky;top:-8px;float:right;margin:-6px -6px 0 0;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:#16233a;font-size:18px;z-index:2}
@@ -115,6 +116,7 @@ ul.help{padding-left:18px;margin:8px 0}ul.help li{margin:5px 0}ul.help.small{fon
 #toasts{position:fixed;top:120px;left:50%;transform:translateX(-50%);z-index:11;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:90%;max-width:420px}
 .toast{background:var(--card);border:1px solid var(--gold2);padding:8px 14px;border-radius:999px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.5);transition:opacity .5s,transform .5s;text-align:center}
 .toast.out{opacity:0;transform:translateY(-10px)}
+.toast.multi{border-radius:14px;text-align:left;line-height:1.45}.toast.multi .tk{display:block;font:600 10.5px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:2px}
 .b3d{font:700 12px Inter,system-ui;color:var(--gold)}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:none;cursor:grab}
 body.is3d #gl{display:block}body.is3d #map{display:none}body.is3d .zoom{display:none}
@@ -164,7 +166,7 @@ body.cv-open #top,body.cv-open #bottom,body.cv-open #legend,body.cv-open .zoom,b
 /* phones: the city card folds to its header, notes and settings open on demand, the bar wraps */
 .cv.phone .cv-ph{display:inline-block}
 .cv.phone .cv-card{left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));width:auto;max-height:76px;overflow:hidden;padding:10px 14px;cursor:pointer}
-.cv.phone .cv-card::after{content:'▾ tap for details';position:absolute;right:12px;top:12px;font-size:11px;color:var(--dim)}
+.cv.phone .cv-card::after{content:'▾';position:absolute;right:12px;top:10px;font-size:15px;color:var(--gold)}.cv.phone .cv-card .kicker{padding-right:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cv.phone .cv-card.open{max-height:calc(100vh - 230px);overflow:auto}.cv.phone .cv-card.open::after{content:'▴'}
 .cv.phone .cv-card .title{font-size:20px}
 .cv.phone .cv-notes{display:none;left:8px;right:8px;top:calc(92px + env(safe-area-inset-top));width:auto;max-height:calc(100vh - 260px);overflow:auto}.cv.phone .cv-notes.show{display:block}
@@ -175,6 +177,14 @@ body.cv-open #top,body.cv-open #bottom,body.cv-open #legend,body.cv-open .zoom,b
 .cv.phone .cv-cmpcap{bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;max-height:46vh;overflow:auto}
 .cv.phone .cv-tag{font-size:20px}
 @media (max-width:759px){.zoom{bottom:calc(178px + env(safe-area-inset-bottom))}}
+@media (max-width:759px){#top::before{height:150px}}
+.card.gp{border-color:var(--gold);background:radial-gradient(120% 80% at 50% 0%,rgba(212,175,55,.16),transparent 60%),var(--card)}
+.gp-head{display:flex;gap:16px;align-items:center;margin-bottom:6px}
+.gp-medal{flex:none;width:86px;height:86px}
+.gp .kind{font:600 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.gp h2{margin:2px 0 0}
+.gp .work{font-style:italic;color:var(--ink);opacity:.9}
+.ev-orn{display:block;width:100%;max-width:340px;height:26px;margin:-4px auto 6px}
 </style>
 </head>
 <body>
@@ -217,7 +227,7 @@ body.cv-open #top,body.cv-open #bottom,body.cv-open #legend,body.cv-open .zoom,b
 <div id="start" class="overlay"></div>
 <div id="modal" class="modal"></div>
 <div id="toasts"></div>
-<script src="content.js"></script><script src="rulers.js"></script>
+<script src="content.js"></script><script src="rulers.js"></script><script src="greatpeople.js"></script>
 <script src="engine.js"></script>
 <script src="campaign.js"></script>
 <script src="diplomacy.js"></script>
