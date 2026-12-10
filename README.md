@@ -251,3 +251,9 @@ The source border maps are decades apart and miss real changes. Fixes edit a sna
 A night scene with moonlight, dimmed borders and city lights. Each light's brightness is real city population × a lighting factor: oil lamps and gas before 1880, then electric light spreading with the country's income per person. The colour follows the lamps: warm gas, orange sodium from the 1950s, white LED from the 2010s. Big cities spread suburb glow around them. This is an estimate from the game's data, not a satellite record. `applyNight`, `updateNight` and `litFactor` are in view3d.js.
 
 More border fixes: French Algiers from 1830 and the whole Regency by 1847, Serbia's self-governing principality from 1830, and Romania's United Principalities from 1859 (both under Ottoman overlordship until 1878).
+
+## Playtest round
+- `tools/playtest.py` plays Canada for 14 turns through the real interface, making varied choices and screenshotting the cards and panels.
+- It found that visiting a city from an era card dropped the rest of the turn's events. Closing the city view now resumes the queue (`cityview-close`). The city view also opens on the game's exact year instead of rounding to 5.
+- 35 real events now fill the quiet decades (1873–1914, 1947–73, 1973–99), including the Congress of Berlin, the Berlin Conference, Bismarck's social insurance, the Dreyfus Affair, Adwa, the Entente Cordiale, 1905 in Russia and Norway, the Portuguese Republic, the Balkan Wars, NATO, Suez, Chernobyl and Maastricht, plus seven for Canada. There are 129 events in all.
+- Newfoundland and Labrador are British until 1949 (the source map had them Canadian from 1867 and British again in the 1920s).

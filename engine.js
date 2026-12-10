@@ -79,6 +79,10 @@ async function loadData() {
     add(1861, (i, v, l) => P78[i] === ITA && CTY[i] === C('ITA') && !(l[0] > 10.6 && l[1] > 44.9) && !box(l, 11.4, 14.0, 41.2, 42.85) ? ITA : undefined); // Kingdom of Italy, without Venetia and Rome
     add(1867, (i, v, l) => v === ALK && CTY[i] === usa ? USP : CTY[i] === can && v >= 0 && v !== USP ? CANP : P78[i] === ITA && CTY[i] === C('ITA') && l[0] > 10.6 && l[1] > 44.9 ? ITA : undefined); // Alaska, Canada, Venetia
     add(1871, (i, v) => P78[i] === DEU ? DEU : P78[i] === ITA && CTY[i] === C('ITA') ? ITA : undefined); // German Empire; Rome to Italy
+    { // Newfoundland and Labrador stayed a separate British colony (a dominion from 1907) until 1949
+      const UKP = pidAt(1920, -52.7, 47.56), nfl = (c, l) => c === can && (box(l, -59.6, -52.4, 46.6, 51.7) || (l[1] > 52 && l[0] > -66.5) || (l[1] > 51.4 && l[0] > -64)) && l[1] < 60.5;
+      for (const y of Y.filter(y => y >= 1867 && y <= 1945)) edit(y, (i, v, l) => v >= 0 && nfl(CTY[i], l) ? UKP : undefined);
+      add(1949, (i, v, l) => v >= 0 && nfl(CTY[i], l) ? CANP : undefined); }
     edit(1900, (i, v) => CTY[i] === C('CUB') && v >= 0 ? USP : undefined); add(1902, (i, v) => CTY[i] === C('CUB') && v >= 0 ? CUB : undefined); // US occupation, then Cuba
     add(1905, (i, v) => CTY[i] === C('NOR') && v >= 0 ? NOR : undefined); // Norway independent
     add(1991, (i) => (CTY[i] === C('CZE') || CTY[i] === C('SVK')) && P94[i] >= 0 ? CSK : P94[i]); // USSR gone, Germany reunited; Czechoslovakia until 1993

@@ -102,6 +102,8 @@ function ambitionsHTML() {
   const A = state.amb || {};
   return `<div class="amb">${[...natAmbitions(), ...AMBITIONS].map(a => { const s = A[a.id]; return `<div class="${s || 'open'}${a.nat ? ' natamb' : ''}"><i>${s === 'ok' ? '✓' : s === 'fail' ? '✗' : '○'}</i><b>${esc(a.n)}${a.nat ? ` <em>+${NAT_AMB_PTS}</em>` : ''}</b><span>${esc(a.d)}</span></div>`; }).join('')}</div>`;
 }
+// after a visit from an era card, carry on with the turn's events, great people and decisions
+window.addEventListener('cityview-close', () => { if (window._resumeQueue && mode === 'campaign' && state) { window._resumeQueue = false; nextEvent(); } });
 function sfx(n) { try { if (window.Sound) Sound.fx(n); } catch (e) {} }
 function mark(y, k, t) { if (!state) return; (state.marks = state.marks || []).push({ y, k, t }); }
 const MARK_K = { amb: ['Ambitions', '#b18cf0'], div: ['History diverges', '#5fa8d3'], war: ['Wars', '#d9534f'], gp: ['Great people', '#d4af37'], won: ['Wonders', '#e8c766'], tech: ['Pioneer inventions', '#5fb38a'] };
@@ -308,7 +310,7 @@ function showEraIntro() {
   sfx('wonder'); if (window.Sound) Sound.year(state.year);
   $('#modal').className = 'modal open';
   $('#modal').innerHTML = `<div class="card ev era"><div class="kicker">${state.year} · a new age</div><h2>${esc(t)}</h2><p>${esc(x)}</p>${cap ? `<p class="note">Your capital, ${esc(cap.n)}, now has ${fmtPop(cityPop(cap, state.year))} people. Go and see how it has changed — your own research and city works shape what you'll find.</p>` : ''}
-  <div class="choices">${cap ? `<button onclick="$('#modal').className='modal';CityView.open(capital(),state.year)"><b>🏙 Visit ${esc(cap.n)}</b><em>walk the streets of ${state.year}</em></button>` : ''}<button onclick="nextEvent()"><b>Continue</b></button></div></div>`;
+  <div class="choices">${cap ? `<button onclick="$('#modal').className='modal';window._resumeQueue=true;CityView.open(capital(),state.year)"><b>🏙 Visit ${esc(cap.n)}</b><em>walk the streets of ${state.year}</em></button>` : ''}<button onclick="nextEvent()"><b>Continue</b></button></div></div>`;
 }
 function nextEvent() {
   if (!state.queue.length && state.eraSeen != null && eraIdx(state.year) > state.eraSeen) return showEraIntro();

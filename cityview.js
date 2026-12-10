@@ -2073,7 +2073,7 @@ function init() {
     <button class="ib" id="cv-play" title="Play through the decades" aria-label="Play through the decades">▶</button>
     <button class="btn" id="cv-street" title="Fly down to street level" style="white-space:nowrap">🚶<span class="t"> Street</span></button><button class="btn" id="cv-over" title="Back to the overview" style="white-space:nowrap">🛩<span class="t"> Overview</span></button><button class="btn" id="cv-cmp" title="Then &amp; Now: compare this exact view with an earlier year" style="white-space:nowrap">⇆<span class="t"> Then &amp; Now</span></button>
     <button class="btn cv-ph" id="cv-info" title="What you're seeing" aria-label="What you're seeing">ⓘ</button><button class="btn cv-ph" id="cv-more" title="More settings" aria-label="More settings">⚙</button>
-    <div class="cv-yr"><b id="cv-year">1900</b><input id="cv-slider" type="range" min="1700" max="2060" step="5" aria-label="Year"></div>
+    <div class="cv-yr"><b id="cv-year">1900</b><input id="cv-slider" type="range" min="1700" max="2060" step="1" aria-label="Year"></div>
     <span class="cv-sep cv-x"></span>
     <span class="cv-x" title="Time of day">☀</span><input class="cv-x" id="cv-tod" type="range" min="0" max="1" step="0.001" style="width:120px" aria-label="Time of day">
     <label class="cv-chk cv-x"><input type="checkbox" id="cv-auto" checked> day cycle</label>
@@ -2337,14 +2337,14 @@ function focus(k) { const lm = k.startsWith('W:') ? built.landmarks.find(l => l.
 async function open(c, y) {
   try { window.Sound && Sound.fx('whoosh'); } catch (e) {}
   if (!R3) init();
-  overlay.classList.add('open'); document.body.classList.add('cv-open'); overlay.querySelector('#cv-card').innerHTML = '<div class="kicker">Loading the city…</div>';
+  overlay.classList.add('open'); document.body.classList.add('cv-open'); overlay.querySelector('#cv-card').innerHTML = '<div class="kicker">Loading the city…</div>'; { const yy = Math.round(y || view.year); overlay.querySelector('#cv-year').textContent = yy; overlay.querySelector('#cv-slider').value = yy; }
   await loadGeo(c); await loadStreets(c); await loadCore(c);
-  city = c; year = Math.round((y || view.year) / 5) * 5; active = true; overlay.classList.add('open'); document.body.classList.add('cv-open');
+  city = c; year = Math.round(y || view.year); active = true; overlay.classList.add('open'); document.body.classList.add('cv-open');
   overlay.querySelector('#cv-notes').dataset.focus = ''; resize(); emitters = []; build(c, year);
   const Rc = built.Rc; controls.target.set(0, 0, 0); controls.maxDistance = Math.max(1200, Rc * 7);
   const away = built.site.water ? Math.atan2(-built.site.water.z, -built.site.water.x) : 0.8; // look from land towards the water
   camera.position.set(Math.cos(away) * Rc * 1.5, Rc * 0.8 + 70, Math.sin(away) * Rc * 1.5);
   tod = 0.36; autoTime = overlay.querySelector('#cv-auto').checked; sunUpdate(true); hud(); last = performance.now(); raf = requestAnimationFrame(frame);
 }
-function close() { if (!overlay) return; const cw = overlay.querySelector('#cv-cmpw'); if (cw._stopLapse) cw._stopLapse(); cw.className = 'cv-cmpw'; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
+function close() { if (!overlay) return; setTimeout(() => window.dispatchEvent(new Event('cityview-close')), 0); const cw = overlay.querySelector('#cv-cmpw'); if (cw._stopLapse) cw._stopLapse(); cw.className = 'cv-cmpw'; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
 window.CityView = { buildHere, thenNow, _built: () => built, _top: (h = 1900) => { controls.target.set(0, 0, 0); camera.position.set(0, h, 1); controls.update(); },  open, close, focus, get active() { return active; } };
