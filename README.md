@@ -180,7 +180,7 @@ Every technology, wonder and event date was checked against its prerequisites (`
 
 ## Two new nations: Savoy → Italy and Denmark–Norway (15 playable)
 - **Savoy → Italy** (from 1700, Hard): the Alpine duchy becomes the Kingdom of Sardinia (1720) and unites Italy (1861). Its borders follow the Kingdom of Italy from 1861. Sicily is removed from pre-1861 Savoy because the source map wrongly gives it to Savoy.
-- **Denmark–Norway** (from 1700, Normal): it loses Norway in 1814 and Schleswig-Holstein in 1864. Copenhagen's coarse map hex had been given to Sweden; it is now Danish.
+- **Denmark–Norway** (from 1700, Normal): it loses Norway in 1814 and Schleswig-Holstein in 1864. Copenhagen's coarse map hex had been given to Sweden; it is now Danish. Switzerland, missing from the source map's 1994–2010 snapshots, keeps its 1960 borders there.
 - 12 new events: King of Sardinia (1720), Denmark's peasants freed (1788), the bombardment of Copenhagen (1807), the Treaty of Kiel (1814), the June Constitution (1849), the war with Austria (1859), the Kingdom of Italy (1861), the Second Schleswig War (1864), Rome becomes the capital (1870), the March on Rome (1922), the German invasion (1940) and the 1946 referendum.
 - 5 new wonders with city models: Amalienborg (1760), Galleria Vittorio Emanuele II (1877), Mole Antonelliana (1889), the Vittoriano (1911) and the Great Belt Fixed Link (1998).
 - Real rulers for both: the Savoy kings, Italian presidents and prime ministers (Cavour, Mussolini, and every post-war PM), the Danish kings and Danish prime ministers since 1924. The Italian and Danish prime ministers and presidents were cross-checked with Wikidata (`tools/rulers_check2.js`): no differences.

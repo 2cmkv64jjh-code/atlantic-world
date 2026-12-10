@@ -27,6 +27,8 @@ async function loadData() {
       const nb = neighbors(c.h).filter(j => TER[j] >= 3); TER[c.h] = 3;
       const maj = arr => { const m = {}; nb.forEach(j => { if (arr[j] >= 0) m[arr[j]] = (m[arr[j]] || 0) + 1; }); const e = Object.entries(m).sort((a, b) => b[1] - a[1])[0]; return e ? +e[0] : -1; };
       if (CTY[c.h] < 0) CTY[c.h] = maj(CTY); POL.forEach(arr => { arr[c.h] = maj(arr); }); } });
+  { const che = G.pnames.indexOf('CHE'), s60 = G.years.indexOf(1960); // the source map drops Switzerland from its 1994–2010 snapshots: carry the 1960 borders forward
+    if (che >= 0 && s60 >= 0) G.years.forEach((y, s) => { if (y > 1960 && !POL[s].includes(che)) for (let i = 0; i < N; i++) if (POL[s60][i] === che && POL[s][i] < 0) POL[s][i] = che; }); }
   // coarse hexes put a few capitals on the wrong side of a strait: fix them
   for (const [cn, pc] of [['Copenhagen', 'DNK']]) { const c = CITIES.find(x => x.n === cn), d = G.pnames.indexOf(pc), ci = CTAB.indexOf(pc); if (!c || d < 0) continue;
     POL.forEach(arr => { if (G.pnames[arr[c.h]] === 'SWE') arr[c.h] = d; }); if (ci >= 0) CTY[c.h] = ci; }
