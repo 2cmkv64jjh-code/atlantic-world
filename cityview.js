@@ -2335,6 +2335,7 @@ function focus(k) { const lm = k.startsWith('W:') ? built.landmarks.find(l => l.
 
 // ---------- open / close ----------
 async function open(c, y) {
+  try { window.Sound && Sound.fx('whoosh'); } catch (e) {}
   if (!R3) init();
   overlay.classList.add('open'); document.body.classList.add('cv-open'); overlay.querySelector('#cv-card').innerHTML = '<div class="kicker">Loading the city…</div>';
   await loadGeo(c); await loadStreets(c); await loadCore(c);

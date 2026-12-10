@@ -57,7 +57,7 @@ function init() {
   const water = new THREE.Mesh(new THREE.PlaneGeometry(W, Hh, 1, 1), waterMat);
   water.rotation.x = -Math.PI / 2; water.position.set(MAPW / 2, -1.5, MAPH / 2); water.renderOrder = 2; scene.add(water);
 
-  buildHexes(); buildTerrainProps(); buildShips(); buildTransport();
+  buildHexes(); buildTerrainProps(); buildShips(); buildTransport(); buildImprovements();
   const lm = (w, c) => { const m = new LineMaterial({ linewidth: w, vertexColors: !c, color: c || 0xffffff, worldUnits: false, transparent: true, depthTest: true }); return m; };
   borderLine = new LineSegments2(new LineSegmentsGeometry(), lm(2.6)); borderLine.renderOrder = 3; scene.add(borderLine);
   hlLine = new LineSegments2(new LineSegmentsGeometry(), lm(3.2, 0xffe08a)); hlLine.renderOrder = 4; scene.add(hlLine);
@@ -340,6 +340,126 @@ function updateRouteLines(t) {
       let prev = null; for (let k = 0; k <= 48; k++) { const s2 = k / 48, p = [A.x + (B.x - A.x) * s2, 60 + Math.sin(Math.PI * s2) * (L * .08 + 40), A.y + (B.y - A.y) * s2, s2 * L]; if (prev) s.push([prev, p]); prev = p; } }
     return s.length ? flowLines(s, '#ffe2a6', R * 6, R * 30) : null; }); }
 }
+// ---------- improvements: farms, mines, oil, wind and sun ----------
+// Real places and dates: coalfields, iron ranges, oilfields, North Sea platforms and the first wind and solar farms appear
+// when they opened and go when the last mine closed. Farmland spreads round every city, in the style of its age.
+// [kind, name, lat, lon, from, until (0 = still working), hexes]
+const SITES = [
+  ['coal', 'South Wales coalfield', 51.70, -3.40, 1750, 2008, 4], ['coal', 'Durham & Northumberland coalfield', 54.85, -1.60, 1700, 2005, 3],
+  ['coal', 'Yorkshire coalfield', 53.60, -1.40, 1750, 2015, 3], ['coal', 'Lancashire coalfield', 53.55, -2.60, 1750, 1993, 2],
+  ['coal', 'Nord-Pas-de-Calais coalfield', 50.45, 2.80, 1734, 1990, 3], ['coal', 'Borinage & Charleroi coalfields', 50.43, 4.20, 1700, 1984, 2],
+  ['coal', 'Ruhr coalfield', 51.50, 7.20, 1840, 2018, 4], ['coal', 'Saar coalfield', 49.35, 7.00, 1850, 2012, 2],
+  ['coal', 'Upper Silesian coalfield', 50.25, 18.90, 1790, 0, 3], ['coal', 'Donbas coalfield', 48.00, 38.00, 1870, 0, 4],
+  ['coal', 'Asturias coalfield', 43.30, -5.70, 1850, 2018, 2], ['coal', 'Cape Breton coalfield', 46.15, -60.20, 1830, 2001, 2],
+  ['coal', 'Pennsylvania anthracite', 40.85, -76.10, 1820, 0, 3], ['coal', 'Appalachian coalfield', 37.90, -81.50, 1880, 0, 4],
+  ['coal', 'Illinois coal basin', 38.40, -89.00, 1870, 0, 3], ['coal', 'Powder River Basin', 43.80, -105.50, 1970, 0, 3],
+  ['iron', 'Mesabi Range', 47.50, -92.50, 1892, 0, 3], ['iron', 'Kiruna iron mine', 67.85, 20.20, 1900, 0, 1],
+  ['iron', 'Lorraine iron basin', 49.30, 6.00, 1870, 1997, 2], ['iron', 'Biscay iron mines', 43.25, -2.95, 1860, 1993, 1],
+  ['iron', 'Kryvyi Rih iron basin', 47.90, 33.40, 1881, 0, 2], ['iron', 'Labrador Trough', 54.80, -66.80, 1954, 0, 2],
+  ['oil', 'Pennsylvania oil region (Drake Well)', 41.63, -79.67, 1859, 1930, 2], ['oil', 'Ploiești oilfields', 44.95, 26.00, 1857, 0, 2],
+  ['oil', 'Kern County oilfields', 35.40, -119.00, 1899, 0, 2], ['oil', 'Spindletop', 30.00, -94.10, 1901, 0, 1],
+  ['oil', 'Oklahoma oilfields', 36.00, -96.00, 1905, 0, 2], ['oil', 'Golden Lane (Tampico)', 21.50, -97.60, 1910, 0, 2],
+  ['oil', 'Permian Basin', 31.90, -102.10, 1921, 0, 4], ['oil', 'East Texas oilfield', 32.40, -94.90, 1930, 0, 2],
+  ['oil', 'Leduc oilfield', 53.30, -113.60, 1947, 0, 2], ['oil', 'Groningen gas field', 53.25, 6.75, 1963, 2024, 2],
+  ['oil', 'Athabasca oil sands', 57.00, -111.50, 1967, 0, 3], ['oil', 'Bakken shale', 47.90, -103.30, 2008, 0, 3],
+  ['rig', 'Gulf of Mexico offshore', 28.60, -90.50, 1947, 0, 4], ['rig', 'Ekofisk', 56.55, 3.20, 1971, 0, 1], ['rig', 'Forties', 57.70, 0.97, 1975, 0, 1],
+  ['rig', 'Brent', 61.10, 1.70, 1976, 0, 1], ['rig', 'Statfjord', 61.25, 1.85, 1979, 0, 1], ['rig', 'Cantarell', 19.40, -92.20, 1979, 0, 2],
+  ['rig', 'Troll', 60.65, 3.70, 1996, 0, 1], ['rig', 'Hibernia', 46.75, -48.78, 1997, 0, 1],
+  ['wind', 'Altamont Pass wind farm', 37.73, -121.65, 1981, 0, 1], ['wind', 'Tehachapi wind farms', 35.05, -118.30, 1982, 0, 2],
+  ['wind', 'Jutland wind turbines', 56.30, 8.50, 1990, 0, 2], ['wind', 'Schleswig-Holstein wind farms', 54.40, 9.30, 1995, 0, 2],
+  ['wind', 'Navarre wind farms', 42.70, -1.60, 2000, 0, 1], ['wind', 'Horse Hollow wind farm', 32.20, -100.00, 2006, 0, 2],
+  ['wind', 'Iowa wind farms', 42.50, -94.50, 2008, 0, 2], ['wind', 'Whitelee wind farm', 55.68, -4.27, 2009, 0, 1],
+  ['wind', 'Fântânele-Cogealac wind farm', 44.60, 28.60, 2012, 0, 1],
+  ['owind', 'Vindeby (first offshore wind farm)', 54.97, 11.13, 1991, 2017, 1], ['owind', 'Horns Rev', 55.50, 7.85, 2002, 0, 1],
+  ['owind', 'Walney', 54.05, -3.50, 2011, 0, 1], ['owind', 'London Array', 51.63, 1.50, 2013, 0, 1], ['owind', 'Block Island', 41.12, -71.50, 2016, 0, 1],
+  ['owind', 'Gemini', 54.00, 6.00, 2017, 0, 1], ['owind', 'Hywind Scotland (floating)', 57.48, -1.35, 2017, 0, 1], ['owind', 'Hornsea', 53.90, 1.80, 2019, 0, 2],
+  ['owind', 'Dogger Bank', 54.75, 2.00, 2023, 0, 3], ['owind', 'Vineyard Wind', 41.00, -70.50, 2024, 0, 1],
+  ['solar', 'Andasol solar plant', 37.23, -3.07, 2008, 0, 1], ['solar', 'Gemasolar', 37.56, -5.33, 2011, 0, 1], ['solar', 'Ivanpah solar plant', 35.57, -115.47, 2014, 0, 1],
+  ['solar', 'Agua Caliente solar', 32.95, -113.49, 2014, 0, 1], ['solar', 'Topaz solar farm', 35.38, -120.07, 2014, 0, 1], ['solar', 'Solar Star', 34.83, -118.40, 2015, 0, 1],
+  ['solar', 'Cestas solar farm', 44.73, -0.78, 2015, 0, 1], ['solar', 'Núñez de Balboa solar', 38.60, -6.00, 2020, 0, 1],
+];
+const KIND_TXT = { coal: 'Coal mining', iron: 'Iron-ore mining', oil: 'Oil & gas', rig: 'Offshore oil & gas', wind: 'Wind farm', owind: 'Offshore wind farm', solar: 'Solar power' };
+let siteHex = null, impMeshes = {}, bladeMesh = null, sailMesh = null, blades = [], sails = [], kImp = '';
+function placeSites() { // each site claims its own hex and the nearest suitable ones around it
+  siteHex = new Map();
+  for (const s of SITES) { const [kind, , lat, lon, , , n] = s, [x, y] = projectLL(lon, lat), h = pickHex(x, y); if (h < 0 || Math.hypot(HX[h] - x, HY[h] - y) > R * 2.5) continue;
+    const want = i => kind === 'rig' || kind === 'owind' ? TER[i] <= 1 : TER[i] >= 3 && TER[i] !== 12 && TER[i] !== 10;
+    const seen = new Set([h]), q = [h], got = [];
+    while (q.length && got.length < n) { const i = q.shift(); if (want(i) && !CHEX[i] && !siteHex.has(i)) got.push(i); if (seen.size < 60) for (const j of neighbors(i)) if (!seen.has(j)) { seen.add(j); q.push(j); } }
+    got.forEach((i, k) => siteHex.set(i, { s, k })); }
+}
+function siteAt(i, t) { if (!siteHex) placeSites(); const v = siteHex.get(i); if (!v) return null; const [kind, name, , , y0, y1] = v.s; return t >= y0 && (!y1 || t <= y1) ? { kind, name, y0, y1, txt: KIND_TXT[kind] } : { kind, name, y0, y1, txt: KIND_TXT[kind], off: true }; }
+window.siteAt = siteAt;
+function buildImprovements() {
+  placeSites();
+  const part = (g, x, y, z, col) => { g.translate(x, y, z); const n = g.attributes.position.count, c = new Float32Array(n * 3), cc = new THREE.Color(col); for (let i = 0; i < n; i++) c.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); if (g.attributes.uv) g.deleteAttribute('uv'); if (g.index) g = g.toNonIndexed(); return g; };
+  const box = (w, h, d, x, y, z, c) => part(new THREE.BoxGeometry(w, h, d), x, y, z, c), cyl = (r1, r2, h, s, x, y, z, c) => part(new THREE.CylinderGeometry(r1, r2, h, s), x, y, z, c);
+  const lean = (g, ax, a) => { g.applyMatrix4(new THREE.Matrix4().makeRotationAxis(ax, a)); return g; };
+  const r = R, G_ = {
+    field: mergeGeometries([box(.46 * r, .04, .3 * r, 0, .02, 0, '#ffffff')]),
+    windmill: mergeGeometries([cyl(.07 * r, .1 * r, .34 * r, 8, 0, .17 * r, 0, '#cbb894'), part(new THREE.ConeGeometry(.085 * r, .1 * r, 8), 0, .39 * r, 0, '#6b4a33')]),
+    barn: mergeGeometries([box(.18 * r, .1 * r, .12 * r, 0, .05 * r, 0, '#9b2f24'), lean(box(.13 * r, .015 * r, .13 * r, 0, 0, 0, '#4a3a33'), new THREE.Vector3(1, 0, 0), 0).translate(0, .115 * r, 0), cyl(.045 * r, .045 * r, .22 * r, 10, .15 * r, .11 * r, 0, '#c9ccd0'), part(new THREE.SphereGeometry(.045 * r, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), .15 * r, .22 * r, 0, '#aab0b6')]),
+    pivot: mergeGeometries([cyl(.4 * r, .4 * r, .03, 24, 0, .02, 0, '#5f9a3c'), cyl(.04 * r, .04 * r, .05, 8, 0, .04, 0, '#c9ccd0'), box(.38 * r, .015 * r, .015 * r, .19 * r, .05 * r, 0, '#d9dde2')]),
+    coal: mergeGeometries([lean(box(.02 * r, .36 * r, .02 * r, 0, 0, 0, '#2b2b2b'), new THREE.Vector3(0, 0, 1), .32).translate(-.05 * r, .17 * r, 0), lean(box(.02 * r, .36 * r, .02 * r, 0, 0, 0, '#2b2b2b'), new THREE.Vector3(0, 0, 1), -.32).translate(.05 * r, .17 * r, 0),
+      cyl(.05 * r, .05 * r, .02 * r, 10, 0, .34 * r, 0, '#3a3a3a'), box(.16 * r, .1 * r, .12 * r, .1 * r, .05 * r, .06 * r, '#6e4b3a'), part(new THREE.ConeGeometry(.2 * r, .16 * r, 7), -.2 * r, .08 * r, -.14 * r, '#262626')]),
+    iron: mergeGeometries([part(new THREE.ConeGeometry(.26 * r, .12 * r, 8), 0, .06 * r, 0, '#9a4a2a'), part(new THREE.ConeGeometry(.15 * r, .1 * r, 8), .05 * r, .17 * r, .02 * r, '#7c3a22'), box(.1 * r, .08 * r, .08 * r, .26 * r, .04 * r, .1 * r, '#5b5b5b')]),
+    derrick: mergeGeometries([part(new THREE.ConeGeometry(.07 * r, .42 * r, 4, 1, true), 0, .21 * r, 0, '#3d3a36'), box(.03 * r, .03 * r, .03 * r, 0, .43 * r, 0, '#3d3a36'), cyl(.07 * r, .07 * r, .1 * r, 12, .18 * r, .05 * r, .08 * r, '#d8d2c4')]),
+    rig: mergeGeometries([...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => cyl(.015 * r, .015 * r, .5 * r, 6, a * .1 * r, -.08 * r, b * .1 * r, '#c9b26a')), box(.3 * r, .04 * r, .3 * r, 0, .18 * r, 0, '#d5d7da'),
+      box(.12 * r, .08 * r, .1 * r, -.07 * r, .24 * r, .05 * r, '#e0a83a'), part(new THREE.ConeGeometry(.04 * r, .26 * r, 4, 1, true), .06 * r, .33 * r, -.05 * r, '#8a8f96'), lean(cyl(.008 * r, .008 * r, .22 * r, 4, 0, 0, 0, '#9aa0a6'), new THREE.Vector3(0, 0, 1), -.7).translate(.2 * r, .26 * r, 0)]),
+    tower: mergeGeometries([cyl(.012 * r, .022 * r, .8 * r, 8, 0, .4 * r, 0, '#f3f5f7'), box(.07 * r, .035 * r, .035 * r, -.015 * r, .8 * r, 0, '#f3f5f7')]),
+    otower: mergeGeometries([cyl(.03 * r, .03 * r, .14 * r, 8, 0, -.03 * r, 0, '#f2c230'), cyl(.012 * r, .02 * r, .76 * r, 8, 0, .42 * r, 0, '#f3f5f7'), box(.07 * r, .035 * r, .035 * r, -.015 * r, .8 * r, 0, '#f3f5f7')]),
+    solar: mergeGeometries([...[-.2, -.07, .06, .19].map(z => lean(box(.46 * r, .01 * r, .09 * r, 0, 0, 0, '#1f3e6e'), new THREE.Vector3(1, 0, 0), -.45).translate(0, .05 * r, z * r))]),
+    csp: mergeGeometries([cyl(.025 * r, .035 * r, .5 * r, 8, 0, .25 * r, 0, '#d9d9d9'), cyl(.05 * r, .05 * r, .06 * r, 10, 0, .5 * r, 0, '#ffd36b'), ...Array.from({ length: 14 }, (_, k) => { const a = k / 14 * Math.PI * 2; return lean(box(.06 * r, .006 * r, .04 * r, 0, 0, 0, '#9fc3e6'), new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)), .35).translate(Math.cos(a) * .3 * r, .02 * r, Math.sin(a) * .3 * r); })]),
+  };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, metalness: .05, flatShading: true });
+  for (const [k, g] of Object.entries(G_)) { const m = new THREE.InstancedMesh(g, mat, k === 'field' ? 9000 : k === 'barn' || k === 'pivot' || k === 'windmill' ? 1200 : 400); m.count = 0; m.castShadow = k !== 'field' && k !== 'pivot' && k !== 'solar'; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); impMeshes[k] = m; }
+  // turning parts: a windmill's four sails and a turbine's three blades, both facing the prevailing westerly wind
+  const sailG = mergeGeometries([0, 1, 2, 3].map(k => lean(box(.035 * r, .3 * r, .006 * r, 0, .15 * r, 0, '#eee3c7'), new THREE.Vector3(0, 0, 1), k * Math.PI / 2)));
+  const bladeG = mergeGeometries([0, 1, 2].map(k => lean(box(.018 * r, .38 * r, .006 * r, 0, .19 * r, 0, '#ffffff'), new THREE.Vector3(0, 0, 1), k * Math.PI * 2 / 3)));
+  sailMesh = new THREE.InstancedMesh(sailG, mat, 1200); bladeMesh = new THREE.InstancedMesh(bladeG, mat, 800);
+  [sailMesh, bladeMesh].forEach(m => { m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); });
+}
+function updateImprovements(t) {
+  if (!impMeshes.field) return;
+  const show = view.lens === 'political' || view.lens === 'terrain', key = Math.floor(t / 5) + ':' + show + ':' + view.ovVer;
+  Object.values(impMeshes).forEach(m => m.visible = show); sailMesh.visible = bladeMesh.visible = show;
+  if (key === kImp) return; kImp = key; if (!show) return;
+  const rnd = (i, s) => { const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); };
+  const cnt = {}; for (const k in impMeshes) cnt[k] = 0; blades = []; sails = [];
+  const put = (k, x, y, z, yaw = 0, s = 1, col) => { const m = impMeshes[k]; if (cnt[k] >= m.instanceMatrix.count) return; tmpM.compose(tmpP.set(x, y, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), tmpS.set(s, s, s)); m.setMatrixAt(cnt[k], tmpM); if (col) m.setColorAt(cnt[k], tmpC.setStyle(col)); cnt[k]++; };
+  const FIELD = t < 1880 ? ['#b8a45a', '#7d8c45', '#9b7b4d', '#c7b46a'] : t < 1950 ? ['#c9b057', '#6f9440', '#a88a4f', '#d4c070'] : ['#d6bd5a', '#5f9a3c', '#b39252', '#88b04b'];
+  const used = new Set();
+  // farmland: ring 1 and 2 around each city, more of it for bigger places
+  for (const c of CITIES) { const pk = cityPop(c, t); if (pk < 4) continue;
+    const want = Math.min(16, Math.round(Math.log10(pk) * (t < 1850 ? 3 : 4.5))); let got = 0;
+    const ring = [...neighbors(c.h)], seen = new Set([c.h, ...ring]); for (const j of neighbors(c.h)) for (const q of neighbors(j)) if (!seen.has(q)) { seen.add(q); ring.push(q); }
+    const am = c.x < projectLL(-30, 50)[0], plains = am && (() => { const [lx, ly] = [c.x, c.y], [ax] = projectLL(-105, 40), [bx] = projectLL(-95, 40); return lx > ax && lx < bx; })();
+    for (const i of ring) { if (got >= want) break; if ((TER[i] !== 3 && TER[i] !== 4) || CHEX[i] || used.has(i) || (siteHex && siteHex.has(i))) continue; used.add(i); got++;
+      const top = TOP[i], yaw = rnd(i, 7) * Math.PI;
+      if (plains && t >= 1960 && rnd(i, 3) < .7) { put('pivot', HX[i], top, HY[i], 0, 1, rnd(i, 5) < .5 ? '#6aa443' : '#8fb04e'); continue; }
+      const big = t >= 1950 ? 1 : 0; for (let q = 0; q < (big ? 2 : 4); q++) { const ox = ((q & 1) - .5) * R * (big ? .02 : .5), oz = (((q >> 1) & 1) - .5) * R * (big ? .62 : .34) + (big ? (q - .5) * R * .62 : 0);
+        const ca = Math.cos(yaw), sa = Math.sin(yaw); put('field', HX[i] + ox * ca - oz * sa, top, HY[i] + ox * sa + oz * ca, yaw, big ? 1.7 : 1, FIELD[(q + Math.floor(rnd(i, 1) * 4)) % 4]); }
+      if (!am && t < 1920 && got % 4 === 1) { const x = HX[i] + R * .32, z = HY[i] - R * .1; put('windmill', x, top, z, 0, 1, '#ffffff'); sails.push([x, top + .37 * R, z - .1 * R, rnd(i, 9)]); }
+      if (am && t >= 1880 && got % 3 === 1) put('barn', HX[i] - R * .3, top, HY[i] + R * .2, yaw, 1, '#ffffff'); } }
+  // real sites
+  for (const [i, { s, k }] of siteHex) { const [kind, , , , y0, y1] = s; if (t < y0 || (y1 && t > y1)) continue; const top = TER[i] <= 1 ? -1.5 : TOP[i], yaw = rnd(i, 2) * Math.PI * 2;
+    if (kind === 'coal') put('coal', HX[i], top, HY[i], yaw, 1.3, '#ffffff');
+    else if (kind === 'iron') put('iron', HX[i], top, HY[i], yaw, 1.3, '#ffffff');
+    else if (kind === 'oil') for (let q = 0; q < 3; q++) put('derrick', HX[i] + (rnd(i, q) - .5) * R * .9, top, HY[i] + (rnd(i, q + 5) - .5) * R * .9, yaw, 1.1, '#ffffff');
+    else if (kind === 'rig') put('rig', HX[i], top, HY[i], yaw, 1.4, '#ffffff');
+    else if (kind === 'solar') { if (/Andasol|Gemasolar|Ivanpah/.test(s[1])) put('csp', HX[i], top, HY[i], 0, 1.4, '#ffffff'); else for (let q = 0; q < 3; q++) put('solar', HX[i] + (q - 1) * R * .05, top, HY[i] + (q - 1) * R * .5, 0, 1, '#ffffff'); }
+    else { const off = kind === 'owind', n = off ? 5 : 4; for (let q = 0; q < n; q++) { const a = q / n * Math.PI * 2 + rnd(i, 4), d = q ? R * .5 : 0, x = HX[i] + Math.cos(a) * d, z = HY[i] + Math.sin(a) * d;
+      put(off ? 'otower' : 'tower', x, top, z, 0, 1, '#ffffff'); blades.push([x, top + .8 * R, z - .035 * R, rnd(i, q + 11)]); } } }
+  for (const k in impMeshes) { const m = impMeshes[k]; m.count = cnt[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  requestRender();
+}
+const spinQ = new THREE.Quaternion(), zAx = new THREE.Vector3(0, 0, 1);
+function updateBlades(time) { // the windmills turn slowly, the turbines faster
+  if (!sailMesh || !sailMesh.visible) return;
+  sails.forEach(([x, y, z, ph], k) => { spinQ.setFromAxisAngle(zAx, time * .9 + ph * 6); tmpM.compose(tmpP.set(x, y, z), spinQ, tmpS.set(1, 1, 1)); sailMesh.setMatrixAt(k, tmpM); });
+  blades.forEach(([x, y, z, ph], k) => { spinQ.setFromAxisAngle(zAx, time * 2.2 + ph * 6); tmpM.compose(tmpP.set(x, y, z), spinQ, tmpS.set(1, 1, 1)); bladeMesh.setMatrixAt(k, tmpM); });
+  sailMesh.count = sails.length; bladeMesh.count = blades.length; sailMesh.instanceMatrix.needsUpdate = bladeMesh.instanceMatrix.needsUpdate = true;
+}
 function updateTransport(time) {
   if (!trainMesh) return; const t = view.year; updateRailLines(t); updateRouteLines(t); for (const m of flowMats) m.uniforms.uT.value = time;
   trainMesh.visible = !!LAYERS.rail; planeMesh.visible = !!LAYERS.air; [shipSail, shipSteam, shipBox].forEach(m => m && (m.visible = !!LAYERS.sea));
@@ -366,7 +486,7 @@ function frame(now) {
     needs = true; }
   controls.update();
   waterMat.uniforms.uTime.value = now / 1000;
-  updateShips(now / 1000); updateTransport(now / 1000);
+  updateShips(now / 1000); updateTransport(now / 1000); updateBlades(now / 1000);
   // sun & shadow box follow the view
   const tg = controls.target, dist = camera.position.distanceTo(tg), box = Math.min(9000, Math.max(500, dist * 1.25));
   sun.position.set(tg.x - box * .6, box * 1.1, tg.z - box * .9); sun.target.position.copy(tg);
@@ -393,7 +513,7 @@ function pick(e) {
 }
 
 // ---------- public ----------
-function update() { if (!active) return; updateColors(); updateBorders(); updateCities(); updateHL(); requestRender(); drawMiniLegend(); }
+function update() { if (!active) return; updateColors(); updateBorders(); updateCities(); updateImprovements(view.year); updateHL(); requestRender(); drawMiniLegend(); }
 function enter() {
   if (!renderer) init();
   active = true; view.is3D = true; document.body.classList.add('is3d'); resize3d();

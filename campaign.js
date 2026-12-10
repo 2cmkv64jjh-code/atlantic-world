@@ -95,13 +95,14 @@ function natAmbCheck(a, t) {
 function checkAmbitions(t) {
   state.amb = state.amb || {};
   for (const a of [...natAmbitions(), ...AMBITIONS]) { if (state.amb[a.id]) continue; const r = a.nat ? natAmbCheck(a, t) : a.chk(t), pts = a.nat ? NAT_AMB_PTS : AMB_PTS;
-    if (r > 0) { state.amb[a.id] = 'ok'; state.score += pts; mark(t, 'amb', `${a.n}: ${a.d}`); toast(`🏆 Ambition achieved: ${a.n} (+${pts} legacy)`); logMsg(`Ambition achieved: ${a.n}.`); }
+    if (r > 0) { state.amb[a.id] = 'ok'; state.score += pts; mark(t, 'amb', `${a.n}: ${a.d}`); toast(`🏆 Ambition achieved: ${a.n} (+${pts} legacy)`); sfx('ambition'); logMsg(`Ambition achieved: ${a.n}.`); }
     else if (r < 0) state.amb[a.id] = 'fail'; }
 }
 function ambitionsHTML() {
   const A = state.amb || {};
   return `<div class="amb">${[...natAmbitions(), ...AMBITIONS].map(a => { const s = A[a.id]; return `<div class="${s || 'open'}${a.nat ? ' natamb' : ''}"><i>${s === 'ok' ? '✓' : s === 'fail' ? '✗' : '○'}</i><b>${esc(a.n)}${a.nat ? ` <em>+${NAT_AMB_PTS}</em>` : ''}</b><span>${esc(a.d)}</span></div>`; }).join('')}</div>`;
 }
+function sfx(n) { try { if (window.Sound) Sound.fx(n); } catch (e) {} }
 function mark(y, k, t) { if (!state) return; (state.marks = state.marks || []).push({ y, k, t }); }
 const MARK_K = { amb: ['Ambitions', '#b18cf0'], div: ['History diverges', '#5fa8d3'], war: ['Wars', '#d9534f'], gp: ['Great people', '#d4af37'], won: ['Wonders', '#e8c766'], tech: ['Pioneer inventions', '#5fb38a'] };
 function chronicleSVG(marks, from, to) {
@@ -191,6 +192,8 @@ function effText(e) { const o = [], sg = v => (v > 0 ? '+' : '') + v;
 function endTurn() {
   if (!state || state.queue.length || state.over) return;
   const t = state.year, y = yields(t), lead = techLead(t), civ = activeCivicEff(), won = ownWonders().map(w => w.b), F = FOCUS[state.focus];
+  turnBuf = []; const before = { gdp: y.st.gdp, pop: y.st.pop, score: state.score, stab: state.stab };
+  try {
   // accumulate
   state.sci += y.sci; state.prod += y.prod; state.cul += y.cul;
   // research
@@ -224,13 +227,15 @@ function endTurn() {
     if (ch.length) logMsg('In real history: ' + ch.map(([yy, n]) => `${esc(n)} (${yy})`).join(', ') + '.'); }
   state.queue = EVENTS.map((e, k) => [e, k]).filter(([e, k]) => e.y > t && e.y <= state.year && !state.evDone[k] && eventApplies(e)).sort((a, b) => a[0].y - b[0].y).map(x => x[1]);
   if (typeof GREAT !== 'undefined') { state.gpDone = state.gpDone || {}; state.gpq = (state.gpq || []).concat(GREAT.filter(p => p.y > t && p.y <= state.year && !state.gpDone[p.id] && p.who.some(c => state.nat.codes.includes(c))).sort((a, b) => a.y - b.y).map(p => p.id)); }
+  } finally { const msgs = turnBuf; turnBuf = null; if (msgs && state.year !== t) try { turnReport(t, state.year, before, msgs); } catch (e) { msgs.forEach(toast); } }
+  if (window.Sound) Sound.year(state.year); sfx('turn');
   saveGame(); refreshHUD(); nextEvent();
 }
 function completeTech(tk, t) {
   const pioneer = t <= tk.y;
   state.techs[tk.id] = { y: t, pioneer }; if (pioneer) mark(t, 'tech', `${tk.n} (${tk.y - t} years early)`);
   if (pioneer) { if (tk.t === 'econ') state.mE *= 1.03; if (tk.t === 'health') { state.dLE += 0.8; state.mP *= 1.01; } if (tk.t === 'science') state.sAdd += 0.05; if (tk.t === 'industry') state.pAdd += 0.05; if (tk.t === 'culture') { state.cul += 5; state.culBonus += 1; } }
-  toast(`⚗ ${tk.n} discovered${pioneer ? ' — Pioneer bonus! (' + (tk.y - t) + ' yrs early)' : ''}`);
+  sfx('discover'); toast(`⚗ ${tk.n} discovered${pioneer ? ' — Pioneer bonus! (' + (tk.y - t) + ' yrs early)' : ''}`);
   logMsg(`Discovered ${tk.n}${pioneer ? ` ${tk.y - t} years before history` : ''}.`);
 }
 const ERA_INTRO = [
@@ -243,6 +248,7 @@ const ERA_INTRO = [
 function eraIdx(y) { return y < 1780 ? 0 : y < 1870 ? 1 : y < 1940 ? 2 : y <= 2025 ? 3 : 4; }
 function showEraIntro() {
   const e = eraIdx(state.year), [t, x] = ERA_INTRO[e], cap = capital(); state.eraSeen = e; saveGame();
+  sfx('wonder'); if (window.Sound) Sound.year(state.year);
   $('#modal').className = 'modal open';
   $('#modal').innerHTML = `<div class="card ev era"><div class="kicker">${state.year} · a new age</div><h2>${esc(t)}</h2><p>${esc(x)}</p>${cap ? `<p class="note">Your capital, ${esc(cap.n)}, now has ${fmtPop(cityPop(cap, state.year))} people. Go and see how it has changed — your own research and city works shape what you'll find.</p>` : ''}
   <div class="choices">${cap ? `<button onclick="$('#modal').className='modal';CityView.open(capital(),state.year)"><b>🏙 Visit ${esc(cap.n)}</b><em>walk the streets of ${state.year}</em></button>` : ''}<button onclick="nextEvent()"><b>Continue</b></button></div></div>`;
@@ -253,6 +259,7 @@ function nextEvent() {
   if (!state.queue.length && state.gpq && state.gpq.length) return showGreat();
   if (!state.queue.length) { if (state.squeue && state.squeue.length) return showSpecial(); $('#modal').className = 'modal'; if (state.year >= 2060) return endGame(); return; }
   const k = state.queue[0], e = EVENTS[k];
+  { const kk = EV_KINDS.find(([re]) => re.test(e.t)); sfx(kk ? ({ Conflict: 'conflict', Disaster: 'disaster', Society: 'society', Diplomacy: 'diplomacy' })[kk[3]] : 'event'); }
   $('#modal').className = 'modal open';
   $('#modal').innerHTML = `<div class="card ev">${evBanner(e)}<div class="kicker">${e.y}${e.proj ? ' · projected scenario' : ''}</div><h2>${esc(e.t)}</h2><p>${esc(e.x)}</p>
   <div class="choices">${e.c.map((c, j) => `<button onclick="chooseEvent(${k},${j})"><b>${esc(c.t)}</b>${c.h ? '<span class="hist">★ What really happened</span>' : ''}<em>${effText(relEff(e, c))}</em></button>`).join('')}</div>${e.c.some(c => c.h) ? '<p class="note">Economy, population and life-expectancy effects are shown relative to what really happened, which the data already includes.</p>' : ''}</div>`;
@@ -284,7 +291,7 @@ function evBanner(e) {
 }
 function showGreat() {
   const p = GREAT.find(x => x.id === state.gpq[0]); if (!p) { state.gpq.shift(); return nextEvent(); }
-  const K = GREAT_KIND[p.k];
+  const K = GREAT_KIND[p.k]; sfx('great');
   $('#modal').className = 'modal open';
   $('#modal').innerHTML = `<div class="card ev gp"><div class="gp-head">${gpMedal(p, K)}<div><div class="kind">${K.i} ${K.t} · ${p.y}</div><h2>${esc(p.n)}</h2><div class="work">${esc(p.w)}</div></div></div>
   <p>A great ${K.t.split(' ')[1].toLowerCase()} has appeared in your nation, in the year they did in real history, and a statue will stand on the government square of your capital. How will you use their gift?</p>
@@ -353,7 +360,7 @@ function showBuild() {
 }
 function buildWonder(id) { const w = WONDERS.find(x => x.id === id), c = wonderCost(w); if (state.prod < c) return; state.prod -= c; const cap = capital();
   state.wonders[id] = { who: 'player', y: state.year, wx: cap ? cap.x + R * 0.9 : w.x, wy: cap ? cap.y - R * 0.6 : w.yy };
-  mark(state.year, 'won', w.n + (state.year < w.y ? ` (${w.y - state.year} years early)` : ''));
+  sfx('wonder'); mark(state.year, 'won', w.n + (state.year < w.y ? ` (${w.y - state.year} years early)` : ''));
   toast(`★ You completed ${w.n}!`); logMsg(`Completed the ${w.n}${state.year < w.y ? `, ${w.y - state.year} years ahead of history` : ''}.`); saveGame(); showBuild(); refreshHUD(); draw(); }
 function buildProject(id) { const p = PROJECTS.find(x => x.id === id), c = projectCost(p); if (state.prod < c) return; state.prod -= c; state.projects[id] = (state.projects[id] || 0) + 1;
   if (p.eff.ready) { state.ready = 1; state.army = (state.army || 0) + 0.3 * basePow(yields().st.gdp); } else applyEff(p.eff); toast(`⚒ ${p.n} complete`); logMsg(`Completed ${p.n}.`); saveGame(); showBuild(); refreshHUD(); }
@@ -435,13 +442,29 @@ function endGame() {
 let mode = 'start', playTimer = null;
 let toastBuf = [], toastT = 0;
 // messages raised in the same moment (three discoveries at the end of a turn) share one card
-function toast(m) { toastBuf.push(m); clearTimeout(toastT); toastT = setTimeout(flushToasts, 40); }
+let turnBuf = null; // while a turn resolves, its news is gathered into one report card
+function toast(m) { if (turnBuf) { turnBuf.push(m); return; } toastBuf.push(m); clearTimeout(toastT); toastT = setTimeout(flushToasts, 40); }
+function groupNews(ms) { // discoveries merge into one line; everything else keeps its own line
+  const disc = ms.filter(m => /^⚗/.test(m)), rest = ms.filter(m => !/^⚗/.test(m)), out = [];
+  if (disc.length === 1) out.push(disc[0]); else if (disc.length) out.push(`⚗ <b>${disc.length} discoveries</b>: ` + disc.map(m => m.replace(/^⚗\s*/, '').replace(/ discovered.*$/, '') + (/Pioneer/.test(m) ? ' ★' : '')).join(' · '));
+  return out.concat(rest); }
+function turnReport(t0, t1, before, msgs) {
+  const now = yields(t1).st, d = (a, b) => b && a ? (a / b - 1) * 100 : 0, sg = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1);
+  const cells = [['GDP', fmt$(now.gdp), sg(d(now.gdp, before.gdp)) + '%', now.gdp >= before.gdp],
+    ['People', fmtN(now.pop), sg(d(now.pop, before.pop)) + '%', now.pop >= before.pop],
+    ['Legacy', Math.round(state.score).toLocaleString('en-US'), '+' + Math.round(state.score - before.score), true],
+    ['Stability', Math.round(state.stab), sg(state.stab - before.stab), state.stab >= before.stab - 0.05]];
+  const news = groupNews(msgs), shown = news.slice(0, 4);
+  const box = $('#toasts'); while (box.children.length) box.firstChild.remove();
+  const el = document.createElement('div'); el.className = 'toast report'; el.setAttribute('role', 'status'); el.title = 'Click to dismiss';
+  el.innerHTML = `<div class="rp-h"><b>${t0} → ${t1}</b><span>Turn report</span></div><div class="rp-s">${cells.map(([k, v, dv, up]) => `<div><em>${k}</em><b>${v}</b><i class="${up ? 'up' : 'dn'}">${dv}</i></div>`).join('')}</div>${shown.length ? `<div class="rp-n">${shown.map(m => `<p>${m}</p>`).join('')}${news.length > 4 ? `<p class="more">+${news.length - 4} more in the log</p>` : ''}</div>` : ''}`;
+  el.onclick = () => { el.classList.add('out'); setTimeout(() => el.remove(), 500); };
+  box.appendChild(el); const life = 5200 + 900 * shown.length; setTimeout(() => el.classList.add('out'), life); setTimeout(() => el.remove(), life + 600); }
 function flushToasts() {
   const ms = toastBuf; toastBuf = []; if (!ms.length) return;
   const box = $('#toasts'); while (box.children.length > 1) box.firstChild.remove();
   const el = document.createElement('div'); el.className = 'toast' + (ms.length > 1 ? ' multi' : '');
-  if (ms.length > 1) { const icon = m => (m.match(/^[^\w<]+/) || [''])[0].trim(), same = ms.every(m => icon(m) === icon(ms[0]) && /discovered$/.test(m));
-    el.innerHTML = same ? `<span class="tk">${icon(ms[0])} ${ms.length} discoveries</span>` + ms.map(m => m.replace(/^[^\w<]+/, '').replace(/ discovered$/, '')).join(' · ') : ms.join('<br>'); }
+  if (ms.length > 1) { const g = groupNews(ms); el.innerHTML = g.slice(0, 5).join('<br>') + (g.length > 5 ? `<br><span class="tk">+${g.length - 5} more in the log</span>` : ''); }
   else el.innerHTML = ms[0];
   box.appendChild(el); const life = 3600 + 900 * (ms.length - 1); setTimeout(() => el.classList.add('out'), life); setTimeout(() => el.remove(), life + 600); }
 function setLens(l) { view.lens = l; baseKey = ''; document.querySelectorAll('.lens').forEach(b => b.classList.toggle('on', b.dataset.l === l)); $('#legend').dataset.k = ''; draw(); }
@@ -517,7 +540,7 @@ function showHelp(brief) {
 function menu() {
   openPanel(`<div class="kicker">Menu</div><h2 class="title">The Atlantic World</h2><div class="list">
   ${mode === 'campaign' ? '<button onclick="showNation()">Nation overview<span>stats, ranking, chronicle</span></button><button onclick="toggleAuto()">Auto-research next tech<span>' + (state.autoResearch === false ? 'off' : 'on') + '</span></button>' : ''}
-  <button onclick="showHelp()">How it works & sources<span></span></button><button onclick="showStart()">Main menu<span>${mode === 'campaign' ? 'game is saved' : ''}</span></button></div>`);
+  <button onclick="Sound.setMusic(!Sound.music);menu()">Music<span>${window.Sound && Sound.music ? 'on · ' + Sound.eraName(state ? state.year : view.year) : 'off'}</span></button><button onclick="Sound.setSfx(!Sound.sfx);menu()">Sound effects<span>${window.Sound && Sound.sfx ? 'on' : 'off'}</span></button><button onclick="showHelp()">How it works & sources<span></span></button><button onclick="showStart()">Main menu<span>${mode === 'campaign' ? 'game is saved' : ''}</span></button></div>`);
 }
 function toggleAuto() { state.autoResearch = state.autoResearch === false ? true : false; saveGame(); menu(); }
 

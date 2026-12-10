@@ -210,3 +210,12 @@ Ships of the age sail 20 real trade and emigrant routes across the 3D map: Londo
 - **City card**: a coloured badge for the city's speciality and a citizens pictogram showing how many of the nation's people live there (Paris 2020: 1 in 6 of France's people).
 - **Opening shot**: on first load the camera drops from high above through clouds to the map while the title fades in (skipped if the device asks for reduced motion).
 - On phones, layer buttons sit under the right-hand buttons and the keyboard hint is hidden.
+
+## Sound and music (sound.js)
+Everything is synthesized live with the Web Audio API; there are no audio files. Each age has its own generative score: harpsichord minuets for the Enlightenment, Romantic piano and strings for Industry, brass and timpani for Empires & Wars, electric piano for the Modern era and ambient bells for the projected future. Each age crossfades into the next. Effects mark turns, discoveries, each kind of event, great people, ambitions, wonders, wars and city visits. Sound starts on the first tap or click. 🔊 in the side column (desktop) mutes everything, and the ☰ menu has separate Music and Sound effects toggles. Settings are saved in localStorage `aw-sound`.
+
+## Turn report
+After End Turn, one card sums up the five years: GDP, people, legacy and stability with their changes, then the turn's news. The discoveries are merged into one line, with ★ marking pioneer inventions. Click the card to dismiss it.
+
+## Real mines, oil, wind, solar and farmland (3D)
+`SITES` in view3d.js lists 69 real places, each shown from the year it opened until the year it closed: coalfields (South Wales until 2008, Ruhr 1840–2018…), iron ranges (Mesabi, Kiruna, Lorraine), oilfields (Drake Well 1859, Spindletop, Permian, Athabasca, Bakken), offshore platforms (Gulf of Mexico 1947, Ekofisk, Brent, Hibernia), wind farms (Altamont 1981, Vindeby 1991, Horns Rev, Dogger Bank) and solar plants (Andasol, Ivanpah). Click a tile to see its site and dates. Farmland spreads around each city in the style of its age: patchwork fields and turning windmills in pre-1920 Europe, barns and silos in North America from 1880, centre-pivot circles on the Great Plains from 1960. Windmill sails and turbine blades turn.

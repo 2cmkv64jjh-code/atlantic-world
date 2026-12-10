@@ -116,6 +116,13 @@ ul.help{padding-left:18px;margin:8px 0}ul.help li{margin:5px 0}ul.help.small{fon
 #toasts{position:fixed;top:120px;left:50%;transform:translateX(-50%);z-index:11;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:90%;max-width:420px}
 .toast{background:var(--card);border:1px solid var(--gold2);padding:8px 14px;border-radius:999px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.5);transition:opacity .5s,transform .5s;text-align:center}
 .toast.out{opacity:0;transform:translateY(-10px)}
+.site{margin:6px 0 8px;padding:7px 10px;border-left:3px solid var(--gold);background:rgba(212,175,55,.07);border-radius:6px;display:flex;flex-direction:column;gap:1px}.site b{font-size:14px}.site span{font-size:12px;color:var(--mut,#9aa6bd)}.site.off{opacity:.65;border-left-color:#6b7385}
+.toast.report{pointer-events:auto;cursor:pointer;border-radius:14px;text-align:left;padding:10px 14px 9px;width:100%;max-width:420px;background:linear-gradient(180deg,rgba(28,36,54,.97),rgba(16,22,34,.97))}
+.rp-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}.rp-h b{font:700 15px Cinzel,Georgia,serif;color:var(--gold)}.rp-h span{font:600 10px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--mut,#9aa6bd)}
+.rp-s{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:4px}.rp-s div{background:rgba(255,255,255,.04);border-radius:8px;padding:4px 6px;display:flex;flex-direction:column;line-height:1.2}
+.rp-s em{font:600 9.5px Inter,sans-serif;font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--mut,#9aa6bd)}.rp-s b{font-size:13px}.rp-s i{font-style:normal;font-size:11px}.rp-s i.up{color:#6fcf97}.rp-s i.dn{color:#eb7b6f}
+.rp-n{border-top:1px solid rgba(212,175,55,.18);padding-top:5px;margin-top:5px;font-size:12px;line-height:1.45}.rp-n p{margin:2px 0}.rp-n .more{color:var(--mut,#9aa6bd);font-size:11px}
+@media (max-width:640px){#btnSound{display:none}#toasts{left:10px;transform:none;width:calc(100% - 70px)}.toast.report{max-width:none}.rp-s b{font-size:12px}}
 .toast.multi{border-radius:14px;text-align:left;line-height:1.45}.toast.multi .tk{display:block;font:600 10.5px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:2px}
 .b3d{font:700 12px Inter,system-ui;color:var(--gold)}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:none;cursor:grab}
@@ -233,6 +240,7 @@ body.cv-open #layers,body.mode-start #layers{display:none}
     <button class="ib b3d" id="btn3d" onclick="toggle3D&&toggle3D()" title="Toggle 3D view (T)" aria-label="Toggle 3D view">3D</button>
     <button class="ib" onclick="state ? showWorld() : showAdvisors()" title="World powers (campaign) / Advisors" aria-label="World">🌍</button>
     <button class="ib" onclick="showAdvisors()" title="Advisors" aria-label="Advisors">🎓</button>
+    <button class="ib" id="btnSound" onclick="Sound.toggleAll()" aria-label="Turn sound off" title="Sound">🔊</button>
     <button class="ib" onclick="showExplorer()" title="Explorer" aria-label="Explorer">📊</button>
   </div>
 </div>
@@ -259,7 +267,7 @@ body.cv-open #layers,body.mode-start #layers{display:none}
 <div id="start" class="overlay"></div>
 <div id="modal" class="modal"></div>
 <div id="toasts"></div><div id="layers"></div>
-<script src="content.js"></script><script src="rulers.js"></script><script src="greatpeople.js"></script>
+<script src="content.js"></script><script src="rulers.js"></script><script src="greatpeople.js"></script><script src="sound.js"></script>
 <script src="engine.js"></script>
 <script src="campaign.js"></script>
 <script src="diplomacy.js"></script>

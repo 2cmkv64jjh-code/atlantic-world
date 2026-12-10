@@ -416,6 +416,7 @@ function dchip(d, fut) { const D = DISTRICTS[d[0]] || [d[0], '#ccc']; return `<s
 function showHex(i) {
   const t = view.year, si = snapIndex(t), p = isLand(i) ? polAt(si, i) : -1, c = CTY[i];
   let html = `<div class="kicker">${TER_NAMES[TER[i]]}${TER_YIELD[TER[i]] ? ' · ' + TER_YIELD[TER[i]] : ''}${isLand(i) ? ' · ~' + (G.elev[i] * 10).toLocaleString('en-US') + ' m' : ''}</div>`;
+  { const sx = window.siteAt && siteAt(i, t); if (sx) html += `<div class="site${sx.off ? ' off' : ''}"><b>${esc(sx.name)}</b><span>${sx.txt} · ${sx.off ? (t < sx.y0 ? 'opens ' + sx.y0 : 'closed ' + sx.y1) : sx.y1 ? sx.y0 + '–' + sx.y1 : 'since ' + sx.y0}</span></div>`; }
   if (p >= 0) {
     const mine = window.isPlayerPid && isPlayerPid(p), st = mine ? playerStats(t) : polityStats(p, t), nm = pdisplay(p, t), cities = CITIES.filter(x => polAt(si, x.h) === p && cityPop(x, t) > 0).sort((a, b) => cityPop(b, t) - cityPop(a, t)).slice(0, 6);
     const hexes = []; for (let k = 0; k < N; k++) if (polAt(si, k) === p) hexes.push(k); view.highlight = hexes;

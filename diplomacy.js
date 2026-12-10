@@ -89,11 +89,13 @@ function declareWar(pid) {
   if (win) { const hx = wp.annex ? (() => { const si = snapIndex(state.year), o = []; for (let i = 0; i < N; i++) if (polAt(si, i) === pid) o.push(i); return o; })() : regionOf(pid, wp.n, effSet());
     giveTiles(hx, 'me'); state.army = (state.army || 0) * 0.6; state.mE *= 0.98; state.stab = Math.max(0, state.stab - 4); state.wars = (state.wars || 0) + 1;
     msg = `<b>Victory.</b> ${wp.annex ? `${esc(name)} is annexed` : `You take ${regionText(hx)}`}. War costs: −2% economy, −4 stability. Neighbours grow wary and trade partners impose sanctions for 3 turns.`;
+    if (typeof sfx === 'function') sfx('war');
     mark(state.year, 'war', `War with ${name}: won ${hx.length} tiles`);
     logMsg(`War with ${name}: won ${hx.length} tiles${wp.annex ? ' (annexed)' : ''}.`); view.highlight = hx;
   } else { const lossHx = (() => { const si = snapIndex(state.year), theirs = new Set(); for (let i = 0; i < N; i++) if (polAt(si, i) === pid) theirs.add(i); const mine = effSet(), q = []; for (const i of mine) if (neighbors(i).some(j => theirs.has(j))) q.push(i); return q.slice(0, Math.min(4, Math.max(0, q.length - 1))); })();
     if (lossHx.length) giveTiles(lossHx, pid); state.army = 0; state.mE *= 0.96; state.stab = Math.max(0, state.stab - 10);
     msg = `<b>Defeat.</b> Your army is broken${lossHx.length ? ` and you cede ${regionText(lossHx)}` : ''}. −4% economy, −10 stability.`;
+    if (typeof sfx === 'function') sfx('war');
     mark(state.year, 'war', `War with ${name}: defeated`);
     logMsg(`War with ${name}: defeated${lossHx.length ? `, lost ${lossHx.length} tiles` : ''}.`); }
   afterAction(`⚔ War with ${esc(name)}`, msg);
