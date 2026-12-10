@@ -276,6 +276,8 @@ function endTurn() {
   // advance
   state.year = Math.min(2060, t + 5); // nations starting off the 5-year grid (1776, 1821, 1867) end exactly on 2060
   diplomacyAdvance(t, state.year);
+  { const hs = new Set(effHexes(state.year)); // cities that appear inside your borders this turn
+    for (const cc of CITIES) if (hs.has(cc.h) && cityPop(cc, t) < 1 && cityPop(cc, state.year) >= 1) toast(`🏙 A new city: <b>${esc(cc.n)}</b>${cc.f ? ', founded ' + cc.f : ''}`); }
   state.dq = state.dq || []; state.siteKeep = state.siteKeep || {};
   for (const r of ownedResources(t)) { const s = siteByName(r.name); if (s && s[5] && s[5] > t && s[5] <= state.year && !(r.name in state.siteKeep) && !state.dq.includes(r.name)) state.dq.push(r.name); }
   { const was = new Map(ownedResources(t).map(r => [r.name, r])), now = ownedResources(state.year);
@@ -619,7 +621,7 @@ window.addEventListener('keydown', e => { if (/input|select|textarea/i.test(e.ta
 })();
 
 // ===================== MAP LAYERS PANEL =====================
-const LAYER_DEF = [['rail', '🛤', 'Railways', n => `${n} historic lines · opening years`], ['sea', '⚓', 'Sea lanes', n => `${n} trade & emigrant routes`], ['air', '✈', 'Air routes', n => n ? `${n} jet routes since 1958` : 'jet age from 1958'], ['night', '🌙', 'Night', () => 'city lights from population & income']];
+const LAYER_DEF = [['rail', '🛤', 'Railways', n => n ? `${n} lines · trains running` : "first lines 1830"], ['sea', '⚓', 'Sea lanes', n => `${n} trade & emigrant routes`], ['road', '🛣', 'Roads', n => n ? `${n} roads, trails & motorways` : 'roads and trails'], ['air', '✈', 'Air routes', n => n ? `${n} air routes` : 'first airline 1919'], ['night', '🌙', 'Night', () => 'city lights from population & income']];
 function drawLayersUI() {
   const box = document.getElementById('layers'); if (!box) return;
   if (!window.V3 || !V3.active || !window.mapLayers || mode === 'start') { box.style.display = 'none'; return; }

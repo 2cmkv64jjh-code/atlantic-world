@@ -260,3 +260,31 @@ More border fixes: French Algiers from 1830 and the whole Regency by 1847, Serbi
 
 ## Events: 185 in all
 53 more real events fill the 1700s and mid-1800s gaps. Examples: the Peace of Utrecht, Prussia's Soldier King, the Pragmatic Sanction, the Nueva Planta decrees, the Tulip Era, Sweden's Age of Liberty and Gustav III's coup, Brazilian gold and Mafra, Pombal, Struensee, Küçük Kaynarca, the Fourth Anglo-Dutch War, the Liberal and Carlist wars, the end of Dutch slavery, the Seven Weeks' War, the Austro-Hungarian Compromise, the Boer War, neutrality in the Great War and Spain's 1959 Stabilisation Plan. `tools/event_check.py` renders every event card and reports errors.
+
+## The Americas fill in (Dec 2026)
+- **135 more cities** (`EXTRA_CITIES` in content.js; there are 281 cities in all). The Americas go from 48 cities in 1700 to 173 in 1900 and 190 today. They include colonial towns (Santa Fe, St. Augustine, Newport, Louisbourg, Guanajuato, Zacatecas), the 20th-century boom (the Sun Belt, oil towns, aerospace) and the atomic cities of 1943 (Oak Ridge, Los Alamos, Richland). Populations are census counts and, from 1950, urban areas; colonial Latin American figures are estimates.
+- **Founding years** (`FOUNDED`): boomtowns appear in their real year and grow fast (Gary 1906, Las Vegas 1905, Cancún 1970, Dawson City 1896). A gold "New city" tag marks them on the map for 15 years, and the campaign turn report announces new cities in your territory.
+- **Colonial borders:** the seaboard colonies between the coast and the Appalachians are British in the 1700 and 1715 maps.
+
+## Railways, roads and traffic (transport.js)
+- **Railways:** 198 real lines with opening years, from Liverpool–Manchester (1830) through the transcontinentals, the Canadian Pacific, the Mexican Central and the Orient Express route, plus high-speed lines (TGV 1981, AVE, Eurostar, ICE, Acela, Sapsan; HS2 and California projected).
+- **Roads:** 122, in three kinds:
+  - trails and post roads: El Camino Real, the Boston Post Road, the King's Highway, the National Road, the Oregon, Santa Fe, Mormon and California trails, Europe's post roads
+  - highways: the Lincoln Highway, Route 66, the Dixie and Alaska highways, the Trans-Canada
+  - motorways: the Autobahn, the autostrade, the Interstates, the 401, the autoroutes, Spain's autovías
+- **Air:** 76 routes from London–Paris in 1919.
+- **Sea:** 50 more sea lanes: coastal, Great Lakes, Caribbean, Panama, Pacific, Baltic and Mediterranean, plus container routes.
+- **Routing:** routes run over the cheapest terrain (`routePath`) and are smoothed (Chaikin). Rails and roads lie on the ground as ribbons, and the 2D map draws them as lines.
+- **Traffic changes with the era:**
+  - trains: steam, then diesel and electric liveries, then white high-speed trains
+  - roads: wagons, then cars and lorries
+  - air: biplanes and propeller airliners, then jets
+  - sea: more ships each era
+- **Numbers:** about 2,000 moving vehicles in 2020 for about 1.3 ms per frame. Road traffic is drawn only when zoomed in, and aircraft and ships shrink as you zoom in.
+
+## Smoother zoom
+- The 3D wheel zoom eases toward the point under the cursor.
+- The shadow map moves in whole texels and steps its size, so shadows no longer crawl.
+- The near and far planes follow the zoom to stop flickering surfaces.
+- The number of city labels changes gradually, and labels already showing keep their place.
+- The 2D wheel zoom eases too.

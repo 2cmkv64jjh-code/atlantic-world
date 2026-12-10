@@ -14,6 +14,7 @@ const FOV = 38;
 let renderer, scene, camera, controls, glCanvas, labelBox;
 let hexMesh, instHex = [], hexInst = new Int32Array(0), TOP;
 let mtnMesh, snowMesh, treeMesh, pineMesh, cityMesh, plateMesh, wonderMesh, waterMat, sun;
+let zoomTo = null, labelPrev = new Set(), depthKey = '';
 let borderLine, hlLine, selLine, hemi, nightPts = null, nightKey = '', nightMat = null;
 let keys = {}, active = false, raf = 0, t0 = performance.now();
 const tmpM = new THREE.Matrix4(), tmpC = new THREE.Color(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3();
@@ -72,7 +73,13 @@ function init() {
 
   // picking
   let down = null;
-  glCanvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  // smooth wheel zoom toward the cursor (the controls' own wheel zoom jumps a notch at a time)
+  window.addEventListener('wheel', e => { if (!active || e.target !== glCanvas) return; e.preventDefault(); e.stopImmediatePropagation();
+    const r = glCanvas.getBoundingClientRect(), m = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(m, camera);
+    const hit = new THREE.Vector3(); if (!rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) hit.copy(controls.target);
+    const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY, cur = zoomTo ? zoomTo.d : camera.position.distanceTo(controls.target);
+    zoomTo = { d: Math.min(controls.maxDistance, Math.max(controls.minDistance, cur * Math.exp(Math.max(-300, Math.min(300, dy)) * 0.0016))), a: hit }; requestRender(); }, { capture: true, passive: false });
+  glCanvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; zoomTo = null; });
   glCanvas.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; pick(e); });
   window.addEventListener('resize', () => { if (active) resize3d(); });
   window.addEventListener('keydown', e => { if (!active) return; if (['w', 'a', 's', 'd', 'q', 'e', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && !/input|select|textarea/i.test(e.target.tagName)) { keys[e.key] = 1; requestRender(); } });
@@ -176,33 +183,35 @@ const pool = [];
 // what a city is known for in a given year, from its real districts
 const SPEC = [['TECH', 'Tech city'], ['FINANCE', 'Finance'], ['MOTOR', 'Motor city'], ['PHARMA', 'Biotech city'], ['MEDIA', 'Media city'], ['ENT', 'Entertainment city'], ['INDUSTRY', 'Industrial city'],
   ['MINING', 'Mining town'], ['MIL', 'Military town'], ['PORT', 'Port city'], ['CAMPUS', 'University city'], ['FAITH', 'Holy city'], ['CULTURE', 'City of the arts'], ['RAIL', 'Rail hub'], ['GOV', 'Capital']];
-function cityTag(c, t) { const has = new Set((c.d || []).filter(d => d[1] <= t).map(d => d[0])); for (const [k, n] of SPEC) if (has.has(k)) return k === 'FINANCE' ? (has.has('GOV') ? 'Finance capital' : 'Finance city') : n; return ''; }
+function cityFirst(c) { if (c._f0 === undefined) { c._f0 = 0; for (let y = 1700; y <= 2060; y++) if (cityPop(c, y) >= 1) { c._f0 = y; break; } } return c._f0; }
+window.cityFirst = cityFirst;
+function cityTag(c, t) { const f0 = cityFirst(c); if (f0 > 1700 && t >= f0 && t - f0 < 15) return 'New city · ' + (c.f || f0); const has = new Set((c.d || []).filter(d => d[1] <= t).map(d => d[0])); for (const [k, n] of SPEC) if (has.has(k)) return k === 'FINANCE' ? (has.has('GOV') ? 'Finance capital' : 'Finance city') : n; return ''; }
 function cityGrowth(c, t) { const a = cityPop(c, Math.max(1700, t - 10)), b = cityPop(c, t); return a > 0 && t - 10 >= 1700 ? (Math.pow(b / a, 1 / 10) - 1) * 100 : null; }
 window.cityTag = cityTag; window.cityGrowth = cityGrowth;
 function updateLabels() {
   const t = view.year, si = snapIndex(t), list = [];
   for (const c of CITIES) { const p = cityPop(c, t); if (p >= 1) list.push([c, p]); }
-  list.sort((a, b) => b[1] - a[1]);
-  const dist = camera.position.distanceTo(controls.target), maxN = dist > 9000 ? 18 : dist > 5000 ? 35 : dist > 2500 ? 70 : 145;
+  list.sort((a, b) => b[1] * (labelPrev.has(b[0]) ? 1.6 : 1) - a[1] * (labelPrev.has(a[0]) ? 1.6 : 1)); const shown = new Set();
+  const dist = camera.position.distanceTo(controls.target), maxN = Math.round(Math.max(16, Math.min(220, 150 * Math.pow(2500 / dist, 0.85))));
   const W = glCanvas.clientWidth, H = glCanvas.clientHeight, placed = []; let k = 0;
   const topEl = document.getElementById('topstats'), hudB = topEl && topEl.offsetParent ? topEl.getBoundingClientRect().bottom + 4 : 0; // keep names out from under the stat chips
   for (const [c, p] of list) { if (k >= maxN) break;
     const lg = Math.log10(p + 1), hh = 4 + lg * lg * (t > 1880 ? 3.4 : 1.6);
     tmpP.set(c.x, TOP[c.h] + hh + 8, c.y).project(camera);
     if (tmpP.z > 1 || tmpP.x < -1.1 || tmpP.x > 1.1 || tmpP.y < -1.1 || tmpP.y > 1.1) continue;
-    const tag = k < 30 && dist < 6500 ? cityTag(c, t) : '', gr = dist < 6500 ? cityGrowth(c, t) : null;
+    const tag0 = dist < 6500 ? cityTag(c, t) : '', tag = k < 30 || tag0.startsWith('New city') ? tag0 : '', gr = dist < 6500 ? cityGrowth(c, t) : null;
     const sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, bw = (c.n.length * 7.6 + 58 + (gr != null ? 38 : 0)), bx = sx - bw / 2, by = sy - 18;
     if (by < hudB && bx + bw > 0) continue;
     const bt = tag ? 11 : 0; // a tag sits above the banner
-    if (placed.some(b => bx < b[0] + b[2] && bx + bw > b[0] && by - bt < b[1] + 17 && by + 17 > b[1] - b[3])) continue; placed.push([bx, by, bw, bt]);
+    if (placed.some(b => bx < b[0] + b[2] && bx + bw > b[0] && by - bt < b[1] + 17 && by + 17 > b[1] - b[3])) continue; placed.push([bx, by, bw, bt]); shown.add(c);
     let el = pool[k]; if (!el) { el = document.createElement('div'); el.className = 'l3'; el.innerHTML = '<i></i><b></b><span></span><em></em><u></u>'; labelBox.appendChild(el); pool[k] = el; }
     const pp = polAt(si, c.h); el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`;
     const col = pp >= 0 ? pcolor(pp) : '#888'; el.style.setProperty('--oc', col);
     el.children[0].textContent = fmtN(p * 1000); el.children[1].textContent = c.n.toUpperCase(); el.children[2].textContent = '';
     el.children[3].textContent = gr == null ? '' : (gr >= 0 ? '+' : '') + gr.toFixed(1) + '%'; el.children[3].className = gr != null && gr < 0 ? 'dn' : '';
-    el.children[4].textContent = tag; el.children[4].style.display = tag ? '' : 'none';
+    el.children[4].textContent = tag; el.children[4].style.display = tag ? '' : 'none'; el.classList.toggle('newc', tag.startsWith('New city'));
     el.onclick = () => { view.sel = c.h; showCity(c); requestRender(); }; k++; }
-  for (let j = k; j < pool.length; j++) pool[j].style.display = 'none';
+  for (let j = k; j < pool.length; j++) pool[j].style.display = 'none'; labelPrev = shown;
 }
 
 // ---------- frame ----------
@@ -253,22 +262,23 @@ function waterPath1(a, b, sea) { // breadth-first over open sea between the sea 
   return null;
 }
 function buildShips() {
-  const [g1, g2, g3] = shipGeoms(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), n = 60;
+  const [g1, g2, g3] = shipGeoms(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), n = 400;
   [shipSail, shipSteam, shipBox] = [g1, g2, g3].map(g => { const m = new THREE.InstancedMesh(g, mat, n); m.count = 0; m.castShadow = true; m.frustumCulled = false; scene.add(m); return m; });
 }
 function ensureLanes() {
   if (lanePaths) return; lanePaths = [];
-  for (const [a, b, y0, y1, k] of LANES) { const p = waterPath(a, b); if (!p || p.length < 4) continue;
+  for (const [a, b, y0, y1, k] of LANES.concat(typeof SEA_LANES !== 'undefined' ? SEA_LANES : [])) { const p = waterPath(a, b); if (!p || p.length < 4) continue;
     const pts = p.map(i => [HX[i], HY[i]]), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     lanePaths.push({ pts, cum, len: cum[cum.length - 1], y0, y1, k, seed: lanePaths.length * 0.37 }); }
 }
 function updateShips(time) {
   if (!shipSail) return; ensureLanes();
-  const t = view.year, mesh = t < 1860 ? shipSail : t < 1965 ? shipSteam : shipBox, size = R * (t < 1860 ? 1.1 : t < 1965 ? 1.3 : 1.5), speed = R * (t < 1860 ? 0.9 : t < 1965 ? 1.6 : 2.2);
+  const t = view.year, mesh = t < 1860 ? shipSail : t < 1965 ? shipSteam : shipBox, zs = Math.max(0.5, Math.min(1, camera.position.distanceTo(controls.target) / 3000)), size = R * (t < 1860 ? 1.1 : t < 1965 ? 1.3 : 1.5) * zs, speed = R * (t < 1860 ? 0.9 : t < 1965 ? 1.6 : 2.2);
   [shipSail, shipSteam, shipBox].forEach(m => { if (m !== mesh) m.count = 0; });
   let n = 0;
   for (const L of lanePaths) { if (t < L.y0 || t > L.y1) continue;
-    for (let s = 0; s < L.k && n < 60; s++) { const back = s % 2 === 1; let d = ((time * speed / L.len + L.seed + s / L.k) % 1) * L.len; if (back) d = L.len - d;
+    const kk = Math.max(1, Math.round(L.k * (t < 1830 ? 1 : t < 1900 ? 1.5 : t < 1960 ? 2 : 2.5)));
+    for (let s = 0; s < kk && n < 400; s++) { const back = s % 2 === 1; let d = ((time * speed / L.len + L.seed + s / kk) % 1) * L.len; if (back) d = L.len - d;
       let i = 1; while (i < L.cum.length - 1 && L.cum[i] < d) i++;
       const [x0, z0] = L.pts[i - 1], [x1, z1] = L.pts[i], u = (d - L.cum[i - 1]) / Math.max(1e-6, L.cum[i] - L.cum[i - 1]), x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u;
       const ang = Math.atan2(-(z1 - z0), x1 - x0) + (back ? Math.PI : 0);
@@ -276,54 +286,97 @@ function updateShips(time) {
   mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
 }
 
-// ---------- railways and airliners ----------
-const RAILS = [['Liverpool', 'Manchester', 1830], ['Baltimore', 'Washington', 1835], ['Brussels', 'Antwerp', 1835], ['London', 'Birmingham', 1838], ['Philadelphia', 'Baltimore', 1838],
-  ['Leipzig', 'Dresden', 1839], ['Vienna', 'Prague', 1845], ['Berlin', 'Hamburg', 1846], ['Paris', 'Brussels', 1846], ['Moscow', 'St. Petersburg', 1851], ['New York', 'Chicago', 1853],
-  ['Turin', 'Genoa', 1853], ['Paris', 'Lyon', 1856], ['Montreal', 'Toronto', 1856], ['Milan', 'Venice', 1857], ['Stockholm', 'Gothenburg', 1862], ['Lisbon', 'Porto', 1864],
-  ['Chicago', 'San Francisco', 1869], ['Mexico City', 'Veracruz', 1873], ['Montreal', 'Vancouver', 1886], ['Paris', 'Istanbul', 1889]];
-const AIR = [['London', 'New York', 1958], ['Paris', 'New York', 1959], ['New York', 'Los Angeles', 1959], ['Amsterdam', 'New York', 1960], ['Madrid', 'Mexico City', 1962],
-  ['London', 'Moscow', 1959], ['Moscow', 'New York', 1968], ['Toronto', 'London', 1960], ['Frankfurt', 'Chicago', 1961], ['Rome', 'New York', 1960]];
-let railLines = null, railPaths = null, trainMesh, planeMesh, railKey = '';
-function landPath(a, b) {
-  const A = CITIES.find(c => c.n === a), B = CITIES.find(c => c.n === b); if (!A || !B) return null;
-  const land = i => TER[i] >= 3, prev = new Int32Array(N).fill(-2), q = new Int32Array(N); let qh = 0, qt = 0; prev[A.h] = -1; q[qt++] = A.h;
-  while (qh < qt) { const i = q[qh++]; if (i === B.h) { const p = []; for (let k = i; k >= 0; k = prev[k]) p.push(k); p.reverse(); return p; }
-    for (const j of neighbors(i)) if (prev[j] === -2 && land(j)) { prev[j] = i; q[qt++] = j; } }
-  return null;
+// ---------- railways, roads and airliners (data in transport.js) ----------
+const RAILS = typeof RAIL_LINES !== 'undefined' ? RAIL_LINES : [];
+const ROADW = typeof ROADS !== 'undefined' ? ROADS : [];
+const AIR = typeof AIR_ROUTES !== 'undefined' ? AIR_ROUTES : [];
+let railLines = null, railPaths = null, roadPaths = null, trainMesh, hsrMesh, planeMesh, propMesh, wagonMesh, carMesh, truckMesh, railKey = '', groundKey = '', railRib = null, roadRib = null;
+const cityByName = n => CITIES.find(c => c.n === n), pathCache = new Map();
+// cheapest overland route: plains are cheap, hills and mountains dear, short water crossings (bridges, ferries, tunnels) possible
+const TCOST = [30, 14, 10, 2, 2, 3, 3, 4, 3, 3, 12, 4, 9, 4];
+function routePath(a, b) {
+  const key = a < b ? a + '|' + b : b + '|' + a; if (pathCache.has(key)) { const p = pathCache.get(key); return p && (a < b ? p : p.slice().reverse()); }
+  const A = cityByName(a), B = cityByName(b); if (!A || !B) { pathCache.set(key, null); return null; }
+  const [S, T] = a < b ? [A.h, B.h] : [B.h, A.h], dist = new Int32Array(N).fill(1e9), prev = new Int32Array(N).fill(-1), buckets = [];
+  const maxD = Math.ceil(Math.hypot(A.x - B.x, A.y - B.y) / (HW) * 8) + 200; dist[S] = 0; buckets[0] = [S]; let found = false;
+  for (let d = 0; d < buckets.length && d <= maxD && !found; d++) { const bk = buckets[d]; if (!bk) continue;
+    for (const i of bk) { if (dist[i] !== d) continue; if (i === T) { found = true; break; }
+      for (const j of neighbors(i)) { const c = j === T ? 1 : TCOST[TER[j]] || 3, nd = d + c; if (nd < dist[j]) { dist[j] = nd; prev[j] = i; (buckets[nd] = buckets[nd] || []).push(j); } } } }
+  let p = null; if (found) { p = []; for (let k = T; k >= 0; k = prev[k]) p.push(k); p.reverse(); }
+  pathCache.set(key, p); return p && (a < b ? p : p.slice().reverse());
 }
+// smooth the hex-to-hex zigzag (Chaikin) and sit the line on the tiles beneath
+function smoothPath(hexes, side = 0) {
+  let pts = hexes.map(i => [HX[i], HY[i]]);
+  for (let it = 0; it < 2; it++) { const q = [pts[0]]; for (let k = 0; k < pts.length - 1; k++) { const [x0, z0] = pts[k], [x1, z1] = pts[k + 1]; q.push([x0 * .75 + x1 * .25, z0 * .75 + z1 * .25], [x0 * .25 + x1 * .75, z0 * .25 + z1 * .75]); } q.push(pts[pts.length - 1]); pts = q; }
+  if (side) pts = pts.map((p, k) => { const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * side, p[1] + dx / l * side]; });
+  const P = pathObj(pts.map(([x, z]) => [x, z, 0])); liftPath(P); return P;
+}
+function liftPath(P) { if (!TOP || P.lifted) return; for (const p of P.pts) { const h = pickHex(p[0], p[1]); p[2] = (h >= 0 ? (TER[h] < 3 ? -1.2 : TOP[h]) : 0) + 0.45; } P.lifted = true; }
 function pathObj(pts) { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, cum, len: cum[cum.length - 1] }; }
-function along(P, d) { let i = 1; while (i < P.cum.length - 1 && P.cum[i] < d) i++; const a = P.pts[i - 1], b = P.pts[i], u = (d - P.cum[i - 1]) / Math.max(1e-6, P.cum[i] - P.cum[i - 1]);
+function along(P, d) { let lo = 1, hi = P.cum.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (P.cum[m] < d) lo = m + 1; else hi = m; } const i = Math.max(1, lo), a = P.pts[i - 1], b = P.pts[i], u = (d - P.cum[i - 1]) / Math.max(1e-6, P.cum[i] - P.cum[i - 1]);
   return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * u, Math.atan2(-(b[1] - a[1]), b[0] - a[0])]; }
 function buildTransport() {
-  const part = (g, x, y, z, col) => { g.translate(x, y, z); const n = g.attributes.position.count, c = new Float32Array(n * 3), cc = new THREE.Color(col); for (let i = 0; i < n; i++) c.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g; };
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 });
-  trainMesh = new THREE.InstancedMesh(mergeGeometries([part(new THREE.BoxGeometry(.34, .2, .16), .34, .1, 0, '#cfd3d8'), part(new THREE.BoxGeometry(.3, .2, .16), 0, .1, 0, '#cfd3d8'), part(new THREE.BoxGeometry(.3, .2, .16), -.34, .1, 0, '#cfd3d8')]), mat, 40);
-  planeMesh = new THREE.InstancedMesh(mergeGeometries([part(new THREE.CylinderGeometry(.05, .06, 1, 8).rotateZ(Math.PI / 2), 0, 0, 0, '#f2f4f6'), part(new THREE.BoxGeometry(.24, .02, .9), -.02, 0, 0, '#dfe3e8'), part(new THREE.BoxGeometry(.12, .02, .32), -.42, .02, 0, '#dfe3e8'), part(new THREE.BoxGeometry(.1, .2, .02), -.44, .1, 0, '#c0392b')]), mat, 30);
-  [trainMesh, planeMesh].forEach(m => { m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); });
+  const part = (g, x, y, z, col) => { g.translate(x, y, z); const n = g.attributes.position.count, c = new Float32Array(n * 3), cc = new THREE.Color(col); for (let i = 0; i < n; i++) c.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); if (g.attributes.uv) g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
+  const B = (w, h, d, x, y, z, c) => part(new THREE.BoxGeometry(w, h, d), x, y, z, c), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 });
+  // a locomotive and three coaches (white parts take the era's livery from the instance colour)
+  trainMesh = new THREE.InstancedMesh(mergeGeometries([B(.3, .2, .15, .5, .1, 0, '#ffffff'), B(.1, .12, .1, .62, .24, 0, '#333333'), B(.28, .18, .15, .17, .09, 0, '#ffffff'), B(.28, .18, .15, -.13, .09, 0, '#ffffff'), B(.28, .18, .15, -.43, .09, 0, '#ffffff'),
+    B(.02, .04, .155, .17, .14, 0, '#e8d9a8'), B(.02, .04, .155, -.13, .14, 0, '#e8d9a8'), B(.02, .04, .155, -.43, .14, 0, '#e8d9a8')]), mat, 700);
+  hsrMesh = new THREE.InstancedMesh(mergeGeometries([part(new THREE.CylinderGeometry(.075, .075, 1.3, 8).rotateZ(Math.PI / 2), 0, .08, 0, '#f4f6f8'), part(new THREE.ConeGeometry(.075, .25, 8).rotateZ(-Math.PI / 2), .77, .08, 0, '#f4f6f8'),
+    B(1.3, .025, .152, 0, .1, 0, '#c0392b')]), mat, 200);
+  wagonMesh = new THREE.InstancedMesh(mergeGeometries([B(.2, .06, .1, 0, .06, 0, '#6b4a2e'), part(new THREE.CylinderGeometry(.055, .055, .2, 8, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), 0, .09, 0, '#efe6d2'), B(.08, .06, .05, .2, .05, 0, '#3b2b1d')]), mat, 600);
+  carMesh = new THREE.InstancedMesh(mergeGeometries([B(.16, .05, .08, 0, .04, 0, '#ffffff'), B(.08, .04, .07, -.01, .085, 0, '#cfd8e3')]), mat, 1600);
+  truckMesh = new THREE.InstancedMesh(mergeGeometries([B(.07, .08, .09, .13, .06, 0, '#ffffff'), B(.22, .09, .09, -.04, .065, 0, '#e9e9e9')]), mat, 700);
+  planeMesh = new THREE.InstancedMesh(mergeGeometries([part(new THREE.CylinderGeometry(.05, .06, 1, 8).rotateZ(Math.PI / 2), 0, 0, 0, '#f2f4f6'), B(.24, .02, .9, -.02, 0, 0, '#dfe3e8'), B(.12, .02, .32, -.42, .02, 0, '#dfe3e8'), B(.1, .2, .02, -.44, .1, 0, '#c0392b')]), mat, 400);
+  propMesh = new THREE.InstancedMesh(mergeGeometries([part(new THREE.CylinderGeometry(.045, .04, .7, 8).rotateZ(Math.PI / 2), 0, 0, 0, '#c9c3b5'), B(.14, .015, .8, .05, .02, 0, '#b8b0a0'), B(.1, .015, .26, -.3, .03, 0, '#b8b0a0'), B(.08, .14, .015, -.32, .08, 0, '#8b2a1e')]), mat, 200);
+  [trainMesh, hsrMesh, wagonMesh, carMesh, truckMesh, planeMesh, propMesh].forEach(m => { m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); });
+  const pal = ['#c0392b', '#2e86c1', '#f4f4f4', '#1f2a36', '#d4ac0d', '#7f8c8d', '#117864', '#e67e22', '#6c3483', '#b3b6b7'];
+  for (let k = 0; k < carMesh.count || k < 1600; k++) carMesh.setColorAt(k, tmpC.set(pal[(k * 7) % pal.length]));
+  for (let k = 0; k < 700; k++) truckMesh.setColorAt(k, tmpC.set(['#d35400', '#2c3e50', '#f4f4f4', '#1a5276', '#922b21'][k % 5]));
 }
 function ensureRails() {
-  if (railPaths) return; railPaths = [];
-  for (const [a, b, y0] of RAILS) { const p = landPath(a, b); if (p && p.length > 1) railPaths.push({ ...pathObj(p.map(i => [HX[i], HY[i], TOP[i]])), y0 }); }
+  if (railPaths) { if (TOP && !railPaths.lifted) { railPaths.concat(roadPaths).forEach(liftPath); railPaths.lifted = true; } return; } railPaths = []; roadPaths = [];
+  for (const [a, b, y0, kind] of RAILS) { const p = routePath(a, b); if (p && p.length > 1) railPaths.push({ ...smoothPath(p, kind === 'hsr' ? R * .16 : 0), y0, hsr: kind === 'hsr', a, b }); }
+  for (const [a, b, y0, y1, kind] of ROADW) { const p = routePath(a, b); if (p && p.length > 1) roadPaths.push({ ...smoothPath(p, kind === 'motorway' ? -R * .34 : -R * .24), y0, y1, kind, a, b }); }
+}
+// rails and roads laid on the ground as thin ribbons
+function ribbon(list) { // list of [path, width, colour]
+  const pos = [], col = [], c = new THREE.Color();
+  for (const [P, w, color] of list) { c.set(color); const p = P.pts;
+    for (let k = 1; k < p.length; k++) { const [x0, z0, y0] = p[k - 1], [x1, z1, y1] = p[k], dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, nx = -dz / l * w / 2, nz = dx / l * w / 2;
+      pos.push(x0 + nx, y0, z0 + nz, x0 - nx, y0, z0 - nz, x1 + nx, y1, z1 + nz, x1 + nx, y1, z1 + nz, x0 - nx, y0, z0 - nz, x1 - nx, y1, z1 - nz); for (let q = 0; q < 6; q++) col.push(c.r, c.g, c.b); } }
+  if (!pos.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; return m;
+}
+const roadOn = (r, t) => t >= r.y0 && (!r.y1 || t <= r.y1);
+function updateGround(t) {
+  ensureRails(); const ra = railPaths.filter(r => LAYERS.rail && t >= r.y0), ro = roadPaths.filter(r => LAYERS.road && roadOn(r, t)), key = ra.length + ':' + ro.map(r => r.kind[0]).join('') + ':' + (t >= 1920);
+  if (key === groundKey) return; groundKey = key;
+  for (const o of [railRib, roadRib]) if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
+  railRib = ribbon(ra.map(r => [r, R * (r.hsr ? .17 : .13), r.hsr ? '#d5dae1' : t < 1900 ? '#4a3a2c' : '#3a3634']));
+  roadRib = ribbon(ro.map(r => [r, R * (r.kind === 'motorway' ? .3 : r.kind === 'road' ? .16 : .12), r.kind === 'motorway' ? '#5d6066' : r.kind === 'road' ? (t < 1920 ? '#a08a68' : '#7f8288') : (t < 1920 ? '#b89a6a' : '#8f8a80')]));
+  [railRib, roadRib].forEach(o => o && scene.add(o)); requestRender();
 }
 function updateRailLines(t) {
-  ensureRails(); const key = LAYERS.rail + ':' + railPaths.filter(r => t >= r.y0).length + ':' + (t >= 1950); if (key === railKey) return; railKey = key;
+  ensureRails(); updateGround(t); const key = LAYERS.rail + ':' + railPaths.filter(r => t >= r.y0).length + ':' + (t >= 1950); if (key === railKey) return; railKey = key;
   if (railLines) { scene.remove(railLines); railLines.geometry.dispose(); const mi = flowMats.indexOf(railLines.material); if (mi >= 0) flowMats.splice(mi, 1); railLines.material.dispose(); }
   if (!LAYERS.rail) { railLines = null; return; }
-  const segs = []; for (const r of railPaths) { if (t < r.y0) continue; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i]; segs.push([[a[0], a[2] + .7, a[1], r.cum[i - 1]], [b[0], b[2] + .7, b[1], r.cum[i]]]); } }
-  railLines = segs.length ? flowLines(segs, t >= 1950 ? '#ffd27a' : '#e0a060', R * 1.6, R * 10) : null; if (railLines) scene.add(railLines);
+  const segs = []; for (const r of railPaths) { if (t < r.y0) continue; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i]; segs.push([[a[0], a[2] + .5, a[1], r.cum[i - 1]], [b[0], b[2] + .5, b[1], r.cum[i]]]); } }
+  railLines = segs.length ? flowLines(segs, t >= 1950 ? '#ffd27a' : '#e0a060', R * 1.6, R * 10, 0.55) : null; if (railLines) scene.add(railLines);
 }
 // glowing route lines with light pulses running along them (the layers panel turns them on and off)
-const LAYERS = (() => { try { return Object.assign({ rail: 1, sea: 1, air: 1, night: 0 }, JSON.parse(localStorage.getItem('aw-layers') || '{}')); } catch (e) { return { rail: 1, sea: 1, air: 1 }; } })();
-window.setLayer = (k, on) => { LAYERS[k] = on ? 1 : 0; try { localStorage.setItem('aw-layers', JSON.stringify(LAYERS)); } catch (e) {} railKey = ''; seaKey = ''; airKey = ''; nightKey = ''; needs = true; if (k === 'night' && scene) { applyNight(); updateNight(view.year); requestRender(); } window.drawLayersUI && drawLayersUI(); };
+const LAYERS = (() => { try { return Object.assign({ rail: 1, road: 1, sea: 1, air: 1, night: 0 }, JSON.parse(localStorage.getItem('aw-layers') || '{}')); } catch (e) { return { rail: 1, sea: 1, air: 1 }; } })();
+window.setLayer = (k, on) => { LAYERS[k] = on ? 1 : 0; try { localStorage.setItem('aw-layers', JSON.stringify(LAYERS)); } catch (e) {} railKey = ''; seaKey = ''; airKey = ''; nightKey = ''; groundKey = ''; needs = true; if (k === 'night' && scene) { applyNight(); updateNight(view.year); requestRender(); } window.drawLayersUI && drawLayersUI(); };
 window.mapLayers = () => LAYERS;
-window.layerCounts = t => { ensureLanes(); ensureRails(); return { rail: railPaths.filter(r => t >= r.y0).length, sea: lanePaths.filter(l => t >= l.y0 && t <= l.y1).length, air: AIR.filter(a => t >= a[2]).length }; };
+window.netPaths = () => { ensureRails(); return { rails: railPaths, roads: roadPaths, roadOn }; };
+window.layerCounts = t => { ensureLanes(); ensureRails(); return { rail: railPaths.filter(r => t >= r.y0).length, road: roadPaths.filter(r => roadOn(r, t)).length, sea: lanePaths.filter(l => t >= l.y0 && t <= l.y1).length, air: AIR.filter(a => t >= a[2]).length }; };
 const flowMats = [];
-function flowLines(segs, color, speed, spacing) { // segs: [[x,y,z,d], ...] pairs
+function flowLines(segs, color, speed, spacing, k = 1) { // segs: [[x,y,z,d], ...] pairs
   const pos = [], dd = []; for (const [a, b] of segs) { pos.push(a[0], a[1], a[2], b[0], b[1], b[2]); dd.push(a[3], b[3]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(dd, 1));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uC: { value: new THREE.Color(color) }, uS: { value: speed }, uP: { value: spacing } },
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uC: { value: new THREE.Color(color) }, uS: { value: speed }, uP: { value: spacing }, uK: { value: k } },
     vertexShader: 'attribute float aD; varying float vD; void main(){ vD = aD; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform float uT; uniform vec3 uC; uniform float uS; uniform float uP; varying float vD; void main(){ float f = fract((vD - uT*uS)/uP); float p = smoothstep(0.0,0.08,f)*(1.0-smoothstep(0.08,0.35,f)); gl_FragColor = vec4(uC*(0.35+1.6*p), 0.32+0.6*p); }' });
+    fragmentShader: 'uniform float uT; uniform vec3 uC; uniform float uS; uniform float uP; uniform float uK; varying float vD; void main(){ float f = fract((vD - uT*uS)/uP); float p = smoothstep(0.0,0.08,f)*(1.0-smoothstep(0.08,0.35,f)); gl_FragColor = vec4(uC*(0.35+1.6*p)*uK, (0.32+0.6*p)*uK); }' });
   flowMats.push(m); return new THREE.LineSegments(g, m);
 }
 let seaLines = null, airLines = null, seaKey = '', airKey = '';
@@ -508,17 +561,37 @@ function updateNight(t) {
 }
 function updateTransport(time) {
   if (!trainMesh) return; const t = view.year; updateRailLines(t); updateRouteLines(t); for (const m of flowMats) m.uniforms.uT.value = time;
-  trainMesh.visible = !!LAYERS.rail; planeMesh.visible = !!LAYERS.air; [shipSail, shipSteam, shipBox].forEach(m => m && (m.visible = !!LAYERS.sea));
-  const col = new THREE.Color(t < 1950 ? '#24262b' : t < 1981 ? '#8a2b22' : '#f0f2f4'), size = R * 1.0;
-  let n = 0;
-  for (const [k, r] of railPaths.entries()) { if (t < r.y0) continue; const sp = R * (t < 1900 ? .8 : t < 1981 ? 1.3 : 2.4), u = ((time * sp / r.len + k * .29) % 1), back = k % 2, d = (back ? 1 - u : u) * r.len;
-    const [x, z, h, ang] = along(r, d); tmpM.compose(tmpP.set(x, h + .9, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang + (back ? Math.PI : 0)), tmpS.set(size, size, size)); trainMesh.setMatrixAt(n, tmpM); trainMesh.setColorAt(n, col); n++; }
-  trainMesh.count = n; trainMesh.instanceMatrix.needsUpdate = true; if (trainMesh.instanceColor) trainMesh.instanceColor.needsUpdate = true;
-  let m = 0;
-  for (const [k, [a, b, y0]] of AIR.entries()) { if (t < y0) continue; const A = CITIES.find(c => c.n === a), B = CITIES.find(c => c.n === b); if (!A || !B) continue;
-    const L = Math.hypot(B.x - A.x, B.y - A.y), u = (time * R * 6 / L + k * .37) % 1, back = k % 2, s = back ? 1 - u : u, x = A.x + (B.x - A.x) * s, z = A.y + (B.y - A.y) * s, y = 60 + Math.sin(Math.PI * s) * (L * .08 + 40);
-    const ang = Math.atan2(-(B.y - A.y), B.x - A.x) + (back ? Math.PI : 0); tmpM.compose(tmpP.set(x, y, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), tmpS.set(R * 1.6, R * 1.6, R * 1.6)); planeMesh.setMatrixAt(m++, tmpM); }
-  planeMesh.count = m; planeMesh.instanceMatrix.needsUpdate = true;
+  const dist = camera.position.distanceTo(controls.target), near = dist < 4500; // small traffic is only drawn when close enough to see it
+  trainMesh.visible = hsrMesh.visible = !!LAYERS.rail; [wagonMesh, carMesh, truckMesh].forEach(m => m.visible = !!LAYERS.road && near); planeMesh.visible = propMesh.visible = !!LAYERS.air;
+  [shipSail, shipSteam, shipBox].forEach(m => m && (m.visible = !!LAYERS.sea));
+  const Y = new THREE.Vector3(0, 1, 0), size = R * 1.0;
+  // trains: steam (dark), then diesel and electric liveries, then high-speed trains on their own lines
+  const liv = t < 1950 ? ['#2a2c31', '#3d2b22', '#244232'] : t < 1985 ? ['#8a2b22', '#2a5d8f', '#4c5b2f', '#b8860b'] : ['#c9ccd2', '#1f5fa8', '#b03a2e', '#e8e8e8'];
+  let n = 0, h = 0;
+  for (const [k, r] of railPaths.entries()) { if (t < r.y0 || !LAYERS.rail) continue;
+    const per = r.hsr ? 3 : t < 1870 ? 1 : t < 1920 ? 2 : 3, sp = R * (r.hsr ? 4.2 : t < 1900 ? .8 : t < 1960 ? 1.3 : 2);
+    for (let q = 0; q < per; q++) { const back = (k + q) % 2, u = (time * sp / r.len + k * .29 + q / per) % 1, d = (back ? 1 - u : u) * r.len, [x, z, y, ang] = along(r, d);
+      tmpM.compose(tmpP.set(x, y + .25, z), tmpQ.setFromAxisAngle(Y, ang + (back ? Math.PI : 0)), tmpS.set(size, size, size));
+      if (r.hsr) { if (h < 200) hsrMesh.setMatrixAt(h++, tmpM); } else if (n < 700) { trainMesh.setMatrixAt(n, tmpM); trainMesh.setColorAt(n, tmpC.set(liv[(k + q) % liv.length])); n++; } } }
+  trainMesh.count = n; hsrMesh.count = h; trainMesh.instanceMatrix.needsUpdate = hsrMesh.instanceMatrix.needsUpdate = true; if (trainMesh.instanceColor) trainMesh.instanceColor.needsUpdate = true;
+  // road traffic: wagons and coaches, then cars and lorries; motorways busiest
+  let w = 0, c = 0, tr = 0;
+  if (LAYERS.road && near) for (const [k, r] of roadPaths.entries()) { if (!roadOn(r, t)) continue;
+    const motor = t >= 1910 && r.kind !== 'trail' || t >= 1930, cars = !motor ? 0 : r.kind === 'motorway' ? (t >= 1980 ? 7 : 4) : t >= 1950 ? 3 : 2, trucks = !motor ? 0 : r.kind === 'motorway' ? (t >= 1980 ? 3 : 2) : 1, wag = motor ? 0 : t < 1800 ? 1 : 2;
+    const sp = R * (motor ? (r.kind === 'motorway' ? 2.6 : 1.6) : .35), tot = cars + trucks + wag;
+    for (let q = 0; q < tot; q++) { const back = q % 2, u = (time * sp * (1 + (q % 3) * .08) / r.len + k * .41 + q / tot) % 1, d = (back ? 1 - u : u) * r.len, [x, z, y, ang] = along(r, d), a = ang + (back ? Math.PI : 0), lane = R * (r.kind === 'motorway' ? .07 : .035);
+      tmpM.compose(tmpP.set(x + Math.sin(a) * lane, y + .2, z + Math.cos(a) * lane), tmpQ.setFromAxisAngle(Y, a), tmpS.set(size, size, size));
+      if (q < wag) { if (w < 600) wagonMesh.setMatrixAt(w++, tmpM); } else if (q < wag + trucks) { if (tr < 700) truckMesh.setMatrixAt(tr++, tmpM); } else if (c < 1600) carMesh.setMatrixAt(c++, tmpM); } }
+  wagonMesh.count = w; carMesh.count = c; truckMesh.count = tr; [wagonMesh, carMesh, truckMesh].forEach(m => m.instanceMatrix.needsUpdate = true);
+  // aircraft: biplanes and propeller airliners, then jets; more of them every decade
+  const zf = Math.max(0.22, Math.min(1, dist / 3600)); // aircraft shrink as you zoom in, so they never swamp the map
+  let m = 0, pr = 0; const jet = t >= 1958, perR = t < 1958 ? 1 : t < 1980 ? 2 : t < 2000 ? 3 : 4;
+  if (LAYERS.air) for (const [k, [a, b, y0]] of AIR.entries()) { if (t < y0) continue; const A = cityByName(a), B = cityByName(b); if (!A || !B) continue;
+    const L = Math.hypot(B.x - A.x, B.y - A.y), spd = R * (jet ? 6 : 3);
+    for (let q = 0; q < perR; q++) { const u = (time * spd / L + k * .37 + q / perR) % 1, back = (k + q) % 2, s2 = back ? 1 - u : u, x = A.x + (B.x - A.x) * s2, z = A.y + (B.y - A.y) * s2, y = (jet ? 60 : 30) + Math.sin(Math.PI * s2) * (L * (jet ? .08 : .04) + (jet ? 40 : 20));
+      const ang = Math.atan2(-(B.y - A.y), B.x - A.x) + (back ? Math.PI : 0); tmpM.compose(tmpP.set(x, y, z), tmpQ.setFromAxisAngle(Y, ang), tmpS.set(R * 1.6 * zf, R * 1.6 * zf, R * 1.6 * zf));
+      if (jet) { if (m < 400) planeMesh.setMatrixAt(m++, tmpM); } else if (pr < 200) propMesh.setMatrixAt(pr++, tmpM); } }
+  planeMesh.count = m; propMesh.count = pr; planeMesh.instanceMatrix.needsUpdate = propMesh.instanceMatrix.needsUpdate = true;
 }
 function frame(now) {
   if (!active) return; raf = requestAnimationFrame(frame);
@@ -530,12 +603,19 @@ function frame(now) {
     mv.multiplyScalar(d); camera.position.add(mv); controls.target.add(mv);
     if (keys.q || keys.e) { const ang = (keys.q ? 1 : -1) * dt * 1.2, off = camera.position.clone().sub(controls.target); off.applyAxisAngle(camera.up, ang); camera.position.copy(controls.target).add(off); }
     needs = true; }
+  if (zoomTo) { // ease toward the wanted distance, scaling the view about the point under the cursor
+    const d = camera.position.distanceTo(controls.target), nd = d + (zoomTo.d - d) * Math.min(1, dt * 11), k = nd / d, A = zoomTo.a;
+    camera.position.sub(A).multiplyScalar(k).add(A); controls.target.sub(A).multiplyScalar(k).add(A); controls.target.y = 0;
+    if (Math.abs(nd - zoomTo.d) < zoomTo.d * 0.002) zoomTo = null; needs = true; }
   controls.update();
   waterMat.uniforms.uTime.value = now / 1000;
   updateShips(now / 1000); updateTransport(now / 1000); updateBlades(now / 1000);
   // sun & shadow box follow the view
-  const tg = controls.target, dist = camera.position.distanceTo(tg), box = Math.min(9000, Math.max(500, dist * 1.25));
-  sun.position.set(tg.x - box * .6, box * 1.1, tg.z - box * .9); sun.target.position.copy(tg);
+  const tg = controls.target, dist = camera.position.distanceTo(tg), box = Math.min(9000, Math.max(500, Math.pow(1.25, Math.ceil(Math.log(dist * 1.25) / Math.log(1.25)))));
+  { const tx = box * 2 / 4096, sx = Math.round(tg.x / tx) * tx, sz = Math.round(tg.z / tx) * tx; // move the shadow map only in whole texels, so shadows do not crawl
+    sun.position.set(sx - box * .6, box * 1.1, sz - box * .9); sun.target.position.set(sx, 0, sz); }
+  { const nr = Math.max(2, Math.min(60, dist * 0.02)), fr = Math.max(4000, dist * 6), dk = Math.round(Math.log(nr) * 8) + ':' + Math.round(Math.log(fr) * 8);
+    if (dk !== depthKey) { depthKey = dk; camera.near = nr; camera.far = fr; camera.updateProjectionMatrix(); } }
   const sc = sun.shadow.camera; if (sc.right !== box) { sc.left = -box; sc.right = box; sc.top = box; sc.bottom = -box; sc.near = 1; sc.far = box * 4; sc.updateProjectionMatrix(); }
   scene.fog.near = dist * 1.4; scene.fog.far = dist * 4.5;
   renderer.render(scene, camera);
@@ -594,6 +674,6 @@ function sync() { if (!active) return; const dist = Math.min(controls.maxDistanc
   controls.target.set(cam.x, 0, cam.y); camera.position.copy(controls.target).add(off); controls.update(); requestRender(); }
 function flyTo(x, z) { if (!active) return; const from = controls.target.clone(), to = new THREE.Vector3(x, 0, z), off = camera.position.clone().sub(controls.target), s = performance.now();
   (function st(now) { const u = Math.min(1, (now - s) / 600), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; controls.target.lerpVectors(from, to, e); camera.position.copy(controls.target).add(off); requestRender(); if (u < 1) requestAnimationFrame(st); })(s); }
-window.V3 = { enter, exit, update, sync, flyTo, intro, get active() { return active; }, _lanes: () => (ensureLanes(), lanePaths.map(l => l.pts.length)), _look: (x, z, d) => { controls.target.set(x, 0, z); camera.position.set(x - d * .3, d * .8, z + d * .6); controls.update(); needs = true; }, _rails: () => (ensureRails(), railPaths.length), _wp: (a, b) => { const p = waterPath(a, b); return p ? p.length : null; }, _cam: () => [camera.position.toArray(), controls.target.toArray()] };
+window.V3 = { enter, exit, update, sync, flyTo, intro, get active() { return active; }, _lanes: () => (ensureLanes(), lanePaths.map(l => l.pts.length)), _look: (x, z, d) => { controls.target.set(x, 0, z); camera.position.set(x - d * .3, d * .8, z + d * .6); controls.update(); needs = true; }, _rails: () => (ensureRails(), railPaths.length), _wp: (a, b) => { const p = waterPath(a, b); return p ? p.length : null; }, _cam: () => [camera.position.toArray(), controls.target.toArray()], _perf: (n = 60) => { const t0 = performance.now(); for (let k = 0; k < n; k++) { updateShips(k * .05); updateTransport(k * .05); } return { ms: (performance.now() - t0) / n, trains: trainMesh.count + hsrMesh.count, cars: carMesh.count + truckMesh.count + wagonMesh.count, planes: planeMesh.count + propMesh.count, ships: [shipSail, shipSteam, shipBox].reduce((a, m) => a + m.count, 0) }; } };
 window.toggle3D = () => { active ? exit() : enter(); const b = document.getElementById('btn3d'); if (b) b.textContent = active ? '2D' : '3D'; try { localStorage.setItem('atlantic-3d', active ? '1' : '0'); } catch (e) {} };
 document.dispatchEvent(new Event('v3ready'));

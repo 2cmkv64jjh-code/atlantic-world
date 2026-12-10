@@ -22,6 +22,13 @@ async function loadData() {
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const i = r * COLS + c; HX[i] = HW * (c + 0.5 * (r & 1)); HY[i] = 1.5 * R * r + R; }
   // country hex counts
   CITIES = S.cities;
+  if (typeof FOUNDED !== 'undefined') for (const c of CITIES) if (FOUNDED[c.n]) c.f = FOUNDED[c.n];
+  if (typeof EXTRA_CITIES !== 'undefined') { // more cities of the Americas: placed on the nearest free hex
+    const have = new Set(CITIES.map(c => c.n)), used = new Set(CITIES.map(c => c.h));
+    for (const [n, c, lat, lon, p, d] of EXTRA_CITIES) { if (have.has(n)) continue; const [x, y] = projectLL(lon, lat); let h = pickHex(x, y);
+      if (h < 0 || Math.hypot(HX[h] - x, HY[h] - y) > R * 2) continue;
+      if (used.has(h)) { const alt = neighbors(h).filter(j => !used.has(j) && TER[j] >= 3).sort((a, b) => Math.hypot(HX[a] - x, HY[a] - y) - Math.hypot(HX[b] - x, HY[b] - y))[0]; if (alt === undefined) continue; h = alt; }
+      used.add(h); have.add(n); CITIES.push({ n, c, x, y: y - R, h, p, d, extra: 1, f: typeof FOUNDED !== 'undefined' ? FOUNDED[n] : undefined }); } }
   CITIES.forEach((c, k) => { c.k = k; c.y += R; CHEX[c.h] = c;
     if (TER[c.h] < 3) { // city sits on a coast/lake tile: make it land, borrowing owner/country from land neighbours
       const nb = neighbors(c.h).filter(j => TER[j] >= 3); TER[c.h] = 3;
@@ -57,6 +64,8 @@ async function loadData() {
     const nf = (c, l) => c === can && box(l, -80.5, -60.5, 42.4, 49.6), lou = (c, l) => c === usa && box(l, -93.8, -88, 29, 33.8);
     // New France (1700, 1715): the St Lawrence valley and lower Louisiana were French
     for (const y of [1700, 1715]) edit(y, (i, v, l) => v < 0 && (nf(CTY[i], l) || (y === 1715 && lou(CTY[i], l))) ? FRA(y) : undefined);
+    // the British seaboard colonies between the coast and the Appalachians (Georgia from 1733, so only north of Carolina in 1700)
+    for (const y of [1700, 1715]) edit(y, (i, v, l) => v < 0 && CTY[i] === usa && l[0] > (l[1] < 35 ? -83.2 : l[1] < 37 ? -81.5 : -80.3) && l[1] > (y === 1700 ? 32.5 : 30.8) && l[1] < 45.2 ? GB15 : undefined);
     // 1763 Treaty of Paris: Canada and Florida to Britain, Louisiana west of the Mississippi and New Orleans to Spain
     add(1763, (i, v, l) => { const c = CTY[i]; if (v === FRA(1715) && c === can) return GB15; if (v === FRA(1715) && c === usa) return l[0] <= -91.2 || (l[1] < 31.3 && orl(l)) ? ESP : GB15; if (fla(c, l) || (wfl(c, l) && !orl(l))) return GB15; });
     // 1783: Spain regains the Floridas; Montreal stays British
@@ -127,7 +136,9 @@ function cityPop(c, t) {
   const Y = [1700, 1750, 1800, 1850, 1900, 1950, 2000, 2025, 2060];
   if (t <= 1700) return c.p[0];
   for (let k = 0; k < 8; k++) if (t <= Y[k + 1]) { const a = c.p[k], b = c.p[k + 1], u = (t - Y[k]) / (Y[k + 1] - Y[k]);
-    if (a <= 0) return u > 0.85 ? b * (u - 0.85) / 0.15 * 0.3 : 0; return Math.exp(Math.log(a) * (1 - u) + Math.log(Math.max(b, 0.1)) * u); }
+    if (a <= 0) { if (c.f && c.f >= Y[k] && c.f < Y[k + 1]) return t < c.f ? 0 : Math.max(0.3, b * Math.pow((t - c.f) / (Y[k + 1] - c.f), 0.7)); // a boomtown grows fast from its founding
+      return u > 0.85 ? b * (u - 0.85) / 0.15 * 0.3 : 0; }
+    return Math.exp(Math.log(a) * (1 - u) + Math.log(Math.max(b, 0.1)) * u); }
   return c.p[8];
 }
 function snapIndex(t) { let k = 0; G.years.forEach((y, j) => { if (t >= y) k = j; }); return k; }
@@ -353,6 +364,16 @@ function drawNow() {
   if (hl && hl.length) { g.strokeStyle = 'rgba(255,230,140,0.95)'; g.lineWidth = 2; const r = R * s;
     const set = new Set(hl); for (const i of hl) { const x = HX[i] * s - ox, y = HY[i] * s - oy; if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue;
       for (const j of neighbors(i)) if (!set.has(j)) { const a = Math.atan2(HY[j] - HY[i], HX[j] - HX[i]); g.beginPath(); g.moveTo(x + Math.cos(a - Math.PI / 6) * r, y + Math.sin(a - Math.PI / 6) * r); g.lineTo(x + Math.cos(a + Math.PI / 6) * r, y + Math.sin(a + Math.PI / 6) * r); g.stroke(); } } }
+  // railways and roads (shared with the 3D map); drawn once you zoom in a little
+  if (window.netPaths && R * s >= 2.2 && (view.lens === 'political' || view.lens === 'terrain')) { try {
+    const NP = netPaths(), L = window.mapLayers ? mapLayers() : { rail: 1, road: 1 }, t = view.year, line = (P) => { g.beginPath(); P.pts.forEach(([x, z], k) => { const px = x * s - ox, py = z * s - oy; k ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); };
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    if (L.road) for (const r of NP.roads) { if (!NP.roadOn(r, t)) continue; g.strokeStyle = r.kind === 'motorway' ? 'rgba(70,74,82,.85)' : r.kind === 'road' ? 'rgba(120,118,112,.8)' : 'rgba(160,128,80,.75)';
+      g.lineWidth = Math.max(1, R * s * (r.kind === 'motorway' ? .16 : .09)); g.setLineDash(r.kind === 'trail' ? [3, 3] : []); line(r); }
+    g.setLineDash([]);
+    if (L.rail) for (const r of NP.rails) { if (t < r.y0) continue; g.strokeStyle = r.hsr ? 'rgba(235,238,244,.95)' : 'rgba(45,38,34,.9)'; g.lineWidth = Math.max(1.2, R * s * .09); line(r);
+      if (!r.hsr && R * s >= 6) { g.strokeStyle = 'rgba(220,210,190,.7)'; g.lineWidth = Math.max(.6, R * s * .03); g.setLineDash([2, 4]); line(r); g.setLineDash([]); } }
+  } catch (err) {} }
   // real mines, oilfields, wind and solar farms (the 3D map draws them as models)
   if (window.siteEntries && R * s >= 8 && (view.lens === 'political' || view.lens === 'terrain')) {
     const z = Math.min(11, R * s * .42), IC = { coal: '⛏', iron: '⛏', oil: '🛢', rig: '🛢', wind: '🌬', owind: '🌬', solar: '☀' };
@@ -422,9 +443,16 @@ function ptrUp(e) { const wasTap = ptrs.size === 1 && moved < 6; ptrs.delete(e.p
   if (ptrs.size === 1) { const [p] = [...ptrs.values()]; panStart = { x: p[0], y: p[1], cx: cam.x, cy: cam.y }; } else panStart = null;
   if (wasTap && e.type === 'pointerup') { const r = cv.getBoundingClientRect(); onTap(e.clientX - r.left, e.clientY - r.top); } }
 cv.addEventListener('pointerup', ptrUp); cv.addEventListener('pointercancel', ptrUp);
+// smooth wheel zoom: each notch sets a target scale, and the map eases to it around the point under the cursor
+let zoom2 = null;
 cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-  const wx = cam.x + (mx - VW / 2) / cam.s, wy = cam.y + (my - VH / 2) / cam.s; cam.s *= Math.exp(-e.deltaY * 0.0015); clampCam();
-  cam.x = wx - (mx - VW / 2) / cam.s; cam.y = wy - (my - VH / 2) / cam.s; clampCam(); draw(); }, { passive: false });
+  const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY, s0 = zoom2 ? zoom2.s : cam.s;
+  const go = !zoom2; zoom2 = { s: s0 * Math.exp(-Math.max(-300, Math.min(300, dy)) * 0.0016), mx, my }; if (go) requestAnimationFrame(zoomStep); }, { passive: false });
+function zoomStep() {
+  if (!zoom2) return; const { mx, my, s: want } = zoom2, wx = cam.x + (mx - VW / 2) / cam.s, wy = cam.y + (my - VH / 2) / cam.s, before = cam.s;
+  cam.s += (want - cam.s) * 0.28; clampCam(); cam.x = wx - (mx - VW / 2) / cam.s; cam.y = wy - (my - VH / 2) / cam.s; clampCam(); drawNow();
+  if (Math.abs(cam.s - want) / want < 0.004 || Math.abs(cam.s - before) / before < 1e-4) { zoom2 = null; return; } // arrived, or held at the zoom limit
+  requestAnimationFrame(zoomStep); }
 function zoomBy(f) { cam.s *= f; clampCam(); draw(); }
 function onTap(mx, my) {
   const wx = cam.x + (mx - VW / 2) / cam.s, wy = cam.y + (my - VH / 2) / cam.s;
