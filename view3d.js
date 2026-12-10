@@ -173,6 +173,12 @@ function updateCities() {
 
 // ---------- labels ----------
 const pool = [];
+// what a city is known for in a given year, from its real districts
+const SPEC = [['TECH', 'Tech city'], ['FINANCE', 'Finance'], ['MOTOR', 'Motor city'], ['PHARMA', 'Biotech city'], ['MEDIA', 'Media city'], ['ENT', 'Entertainment city'], ['INDUSTRY', 'Industrial city'],
+  ['MINING', 'Mining town'], ['MIL', 'Military town'], ['PORT', 'Port city'], ['CAMPUS', 'University city'], ['FAITH', 'Holy city'], ['CULTURE', 'City of the arts'], ['RAIL', 'Rail hub'], ['GOV', 'Capital']];
+function cityTag(c, t) { const has = new Set((c.d || []).filter(d => d[1] <= t).map(d => d[0])); for (const [k, n] of SPEC) if (has.has(k)) return k === 'FINANCE' ? (has.has('GOV') ? 'Finance capital' : 'Finance city') : n; return ''; }
+function cityGrowth(c, t) { const a = cityPop(c, Math.max(1700, t - 10)), b = cityPop(c, t); return a > 0 && t - 10 >= 1700 ? (Math.pow(b / a, 1 / 10) - 1) * 100 : null; }
+window.cityTag = cityTag; window.cityGrowth = cityGrowth;
 function updateLabels() {
   const t = view.year, si = snapIndex(t), list = [];
   for (const c of CITIES) { const p = cityPop(c, t); if (p >= 1) list.push([c, p]); }
@@ -184,12 +190,17 @@ function updateLabels() {
     const lg = Math.log10(p + 1), hh = 4 + lg * lg * (t > 1880 ? 3.4 : 1.6);
     tmpP.set(c.x, TOP[c.h] + hh + 8, c.y).project(camera);
     if (tmpP.z > 1 || tmpP.x < -1.1 || tmpP.x > 1.1 || tmpP.y < -1.1 || tmpP.y > 1.1) continue;
-    const sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, bw = (c.n.length * 7.6 + 50), bx = sx - bw / 2, by = sy - 18;
+    const tag = k < 30 && dist < 6500 ? cityTag(c, t) : '', gr = dist < 6500 ? cityGrowth(c, t) : null;
+    const sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, bw = (c.n.length * 7.6 + 58 + (gr != null ? 38 : 0)), bx = sx - bw / 2, by = sy - 18;
     if (by < hudB && bx + bw > 0) continue;
-    if (placed.some(b => bx < b[0] + b[2] && bx + bw > b[0] && by < b[1] + 17 && by + 17 > b[1])) continue; placed.push([bx, by, bw]);
-    let el = pool[k]; if (!el) { el = document.createElement('div'); el.className = 'l3'; el.innerHTML = '<i></i><b></b><span></span>'; labelBox.appendChild(el); pool[k] = el; }
+    const bt = tag ? 11 : 0; // a tag sits above the banner
+    if (placed.some(b => bx < b[0] + b[2] && bx + bw > b[0] && by - bt < b[1] + 17 && by + 17 > b[1] - b[3])) continue; placed.push([bx, by, bw, bt]);
+    let el = pool[k]; if (!el) { el = document.createElement('div'); el.className = 'l3'; el.innerHTML = '<i></i><b></b><span></span><em></em><u></u>'; labelBox.appendChild(el); pool[k] = el; }
     const pp = polAt(si, c.h); el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`;
-    el.children[0].style.background = pp >= 0 ? pcolor(pp) : '#888'; el.children[1].textContent = c.n.toUpperCase(); el.children[2].textContent = fmtN(p * 1000);
+    const col = pp >= 0 ? pcolor(pp) : '#888'; el.style.setProperty('--oc', col);
+    el.children[0].textContent = fmtN(p * 1000); el.children[1].textContent = c.n.toUpperCase(); el.children[2].textContent = '';
+    el.children[3].textContent = gr == null ? '' : (gr >= 0 ? '+' : '') + gr.toFixed(1) + '%'; el.children[3].className = gr != null && gr < 0 ? 'dn' : '';
+    el.children[4].textContent = tag; el.children[4].style.display = tag ? '' : 'none';
     el.onclick = () => { view.sel = c.h; showCity(c); requestRender(); }; k++; }
   for (let j = k; j < pool.length; j++) pool[j].style.display = 'none';
 }
@@ -295,14 +306,43 @@ function ensureRails() {
   for (const [a, b, y0] of RAILS) { const p = landPath(a, b); if (p && p.length > 1) railPaths.push({ ...pathObj(p.map(i => [HX[i], HY[i], TOP[i]])), y0 }); }
 }
 function updateRailLines(t) {
-  ensureRails(); const key = railPaths.filter(r => t >= r.y0).length + ':' + (t >= 1950); if (key === railKey) return; railKey = key;
-  if (railLines) { scene.remove(railLines); railLines.geometry.dispose(); }
-  const pos = []; for (const r of railPaths) { if (t < r.y0) continue; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i]; pos.push(a[0], a[2] + .7, a[1], b[0], b[2] + .7, b[1]); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  railLines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: t >= 1950 ? '#3a3d44' : '#4a3628', transparent: true, opacity: .85 })); scene.add(railLines);
+  ensureRails(); const key = LAYERS.rail + ':' + railPaths.filter(r => t >= r.y0).length + ':' + (t >= 1950); if (key === railKey) return; railKey = key;
+  if (railLines) { scene.remove(railLines); railLines.geometry.dispose(); const mi = flowMats.indexOf(railLines.material); if (mi >= 0) flowMats.splice(mi, 1); railLines.material.dispose(); }
+  if (!LAYERS.rail) { railLines = null; return; }
+  const segs = []; for (const r of railPaths) { if (t < r.y0) continue; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i]; segs.push([[a[0], a[2] + .7, a[1], r.cum[i - 1]], [b[0], b[2] + .7, b[1], r.cum[i]]]); } }
+  railLines = segs.length ? flowLines(segs, t >= 1950 ? '#ffd27a' : '#e0a060', R * 1.6, R * 10) : null; if (railLines) scene.add(railLines);
+}
+// glowing route lines with light pulses running along them (the layers panel turns them on and off)
+const LAYERS = (() => { try { return Object.assign({ rail: 1, sea: 1, air: 1 }, JSON.parse(localStorage.getItem('aw-layers') || '{}')); } catch (e) { return { rail: 1, sea: 1, air: 1 }; } })();
+window.setLayer = (k, on) => { LAYERS[k] = on ? 1 : 0; try { localStorage.setItem('aw-layers', JSON.stringify(LAYERS)); } catch (e) {} railKey = ''; seaKey = ''; airKey = ''; needs = true; window.drawLayersUI && drawLayersUI(); };
+window.mapLayers = () => LAYERS;
+window.layerCounts = t => { ensureLanes(); ensureRails(); return { rail: railPaths.filter(r => t >= r.y0).length, sea: lanePaths.filter(l => t >= l.y0 && t <= l.y1).length, air: AIR.filter(a => t >= a[2]).length }; };
+const flowMats = [];
+function flowLines(segs, color, speed, spacing) { // segs: [[x,y,z,d], ...] pairs
+  const pos = [], dd = []; for (const [a, b] of segs) { pos.push(a[0], a[1], a[2], b[0], b[1], b[2]); dd.push(a[3], b[3]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(dd, 1));
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uC: { value: new THREE.Color(color) }, uS: { value: speed }, uP: { value: spacing } },
+    vertexShader: 'attribute float aD; varying float vD; void main(){ vD = aD; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform float uT; uniform vec3 uC; uniform float uS; uniform float uP; varying float vD; void main(){ float f = fract((vD - uT*uS)/uP); float p = smoothstep(0.0,0.08,f)*(1.0-smoothstep(0.08,0.35,f)); gl_FragColor = vec4(uC*(0.35+1.6*p), 0.32+0.6*p); }' });
+  flowMats.push(m); return new THREE.LineSegments(g, m);
+}
+let seaLines = null, airLines = null, seaKey = '', airKey = '';
+function rebuild(obj, make) { if (obj) { scene.remove(obj); obj.geometry.dispose(); flowMats.splice(flowMats.indexOf(obj.material), 1); obj.material.dispose(); } const o = make(); if (o) scene.add(o); return o; }
+function updateRouteLines(t) {
+  ensureLanes();
+  const sk = LAYERS.sea + ':' + lanePaths.filter(l => t >= l.y0 && t <= l.y1).length;
+  if (sk !== seaKey) { seaKey = sk; seaLines = rebuild(seaLines, () => { if (!LAYERS.sea) return null; const s = [];
+    for (const L of lanePaths) { if (t < L.y0 || t > L.y1) continue; for (let i = 1; i < L.pts.length; i++) s.push([[L.pts[i - 1][0], -1.2, L.pts[i - 1][1], L.cum[i - 1]], [L.pts[i][0], -1.2, L.pts[i][1], L.cum[i]]]); }
+    return s.length ? flowLines(s, '#7cc4ff', R * 1.2, R * 14) : null; }); }
+  const ak = LAYERS.air + ':' + AIR.filter(a => t >= a[2]).length;
+  if (ak !== airKey) { airKey = ak; airLines = rebuild(airLines, () => { if (!LAYERS.air) return null; const s = [];
+    for (const [a, b, y0] of AIR) { if (t < y0) continue; const A = CITIES.find(c => c.n === a), B = CITIES.find(c => c.n === b); if (!A || !B) continue; const L = Math.hypot(B.x - A.x, B.y - A.y);
+      let prev = null; for (let k = 0; k <= 48; k++) { const s2 = k / 48, p = [A.x + (B.x - A.x) * s2, 60 + Math.sin(Math.PI * s2) * (L * .08 + 40), A.y + (B.y - A.y) * s2, s2 * L]; if (prev) s.push([prev, p]); prev = p; } }
+    return s.length ? flowLines(s, '#ffe2a6', R * 6, R * 30) : null; }); }
 }
 function updateTransport(time) {
-  if (!trainMesh) return; const t = view.year; updateRailLines(t);
+  if (!trainMesh) return; const t = view.year; updateRailLines(t); updateRouteLines(t); for (const m of flowMats) m.uniforms.uT.value = time;
+  trainMesh.visible = !!LAYERS.rail; planeMesh.visible = !!LAYERS.air; [shipSail, shipSteam, shipBox].forEach(m => m && (m.visible = !!LAYERS.sea));
   const col = new THREE.Color(t < 1950 ? '#24262b' : t < 1981 ? '#8a2b22' : '#f0f2f4'), size = R * 1.0;
   let n = 0;
   for (const [k, r] of railPaths.entries()) { if (t < r.y0) continue; const sp = R * (t < 1900 ? .8 : t < 1981 ? 1.3 : 2.4), u = ((time * sp / r.len + k * .29) % 1), back = k % 2, d = (back ? 1 - u : u) * r.len;
@@ -363,6 +403,22 @@ function enter() {
   kColors = kBorders = kCities = ''; kHL = null; kSel = -2; update();
   t0 = performance.now(); raf = requestAnimationFrame(frame);
 }
+// opening shot: the camera drops from high above, through a layer of cloud, down to the map
+let introOn = false;
+function intro(ms = 4200) {
+  if (!active || introOn) return; introOn = true;
+  const endP = camera.position.clone(), endT = controls.target.clone(), off = endP.clone().sub(endT), d = off.length();
+  const startT = endT.clone().add(new THREE.Vector3(-d * .25, 0, d * .35)), startP = startT.clone().add(new THREE.Vector3(d * .15, d * 3.2, d * .5));
+  const cl = document.createElement('div'); cl.id = 'clouds'; cl.style.setProperty('--ms', ms + 'ms');
+  cl.innerHTML = Array.from({ length: 18 }, () => `<i style="left:${(Math.random() * 120 - 10).toFixed(0)}%;top:${(Math.random() * 120 - 10).toFixed(0)}%;width:${(25 + Math.random() * 35).toFixed(0)}vmax;height:${(14 + Math.random() * 18).toFixed(0)}vmax;animation-delay:${(Math.random() * 0.25 * ms).toFixed(0)}ms"></i>`).join('');
+  document.body.appendChild(cl); setTimeout(() => cl.remove(), ms + 400);
+  const t0i = performance.now(), ease = u => 1 - Math.pow(1 - u, 3);
+  controls.enabled = false;
+  (function step(now) { const u = Math.min(1, (now - t0i) / ms), e = ease(u);
+    controls.target.lerpVectors(startT, endT, e); camera.position.lerpVectors(startP, endP, e);
+    camera.lookAt(controls.target); needs = true;
+    if (u < 1) requestAnimationFrame(step); else { controls.enabled = true; controls.update(); introOn = false; } })(t0i);
+}
 function exit() {
   active = false; view.is3D = false; cancelAnimationFrame(raf); document.body.classList.remove('is3d');
   const dist = camera.position.distanceTo(controls.target); cam.x = controls.target.x; cam.y = controls.target.z;
@@ -372,6 +428,6 @@ function sync() { if (!active) return; const dist = Math.min(controls.maxDistanc
   controls.target.set(cam.x, 0, cam.y); camera.position.copy(controls.target).add(off); controls.update(); requestRender(); }
 function flyTo(x, z) { if (!active) return; const from = controls.target.clone(), to = new THREE.Vector3(x, 0, z), off = camera.position.clone().sub(controls.target), s = performance.now();
   (function st(now) { const u = Math.min(1, (now - s) / 600), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; controls.target.lerpVectors(from, to, e); camera.position.copy(controls.target).add(off); requestRender(); if (u < 1) requestAnimationFrame(st); })(s); }
-window.V3 = { enter, exit, update, sync, flyTo, get active() { return active; }, _lanes: () => (ensureLanes(), lanePaths.map(l => l.pts.length)), _look: (x, z, d) => { controls.target.set(x, 0, z); camera.position.set(x - d * .3, d * .8, z + d * .6); controls.update(); needs = true; }, _rails: () => (ensureRails(), railPaths.length), _wp: (a, b) => { const p = waterPath(a, b); return p ? p.length : null; }, _cam: () => [camera.position.toArray(), controls.target.toArray()] };
+window.V3 = { enter, exit, update, sync, flyTo, intro, get active() { return active; }, _lanes: () => (ensureLanes(), lanePaths.map(l => l.pts.length)), _look: (x, z, d) => { controls.target.set(x, 0, z); camera.position.set(x - d * .3, d * .8, z + d * .6); controls.update(); needs = true; }, _rails: () => (ensureRails(), railPaths.length), _wp: (a, b) => { const p = waterPath(a, b); return p ? p.length : null; }, _cam: () => [camera.position.toArray(), controls.target.toArray()] };
 window.toggle3D = () => { active ? exit() : enter(); const b = document.getElementById('btn3d'); if (b) b.textContent = active ? '2D' : '3D'; try { localStorage.setItem('atlantic-3d', active ? '1' : '0'); } catch (e) {} };
 document.dispatchEvent(new Event('v3ready'));

@@ -484,7 +484,8 @@ function showStart() {
   mode = 'start'; state = null; rebuildOverride(); view.highlight = null; view.playerHexSet = null; view.playerHexes = null; $('#modal').className = 'modal'; closePanel();
   const sv = loadSave();
   $('#start').className = 'overlay open';
-  $('#start').innerHTML = `<div class="hero"><div class="star">★</div><h1>The Atlantic World</h1><div class="tag">1700 – 2060 · a strategy game built from real public data</div>
+  const firstShow = !window._introDone; window._introDone = true; if (firstShow && !matchMedia('(prefers-reduced-motion: reduce)').matches) { let tries = 0; const go = () => { if (window.V3 && V3.active && V3.intro) V3.intro(); else if (tries++ < 60) setTimeout(go, 100); }; setTimeout(go, 30); }
+  $('#start').innerHTML = `<div class="hero${firstShow ? ' intro' : ''}"><div class="star">★</div><h1>The Atlantic World</h1><div class="tag">1700 – 2060 · a strategy game built from real public data</div>
   <div class="row col"><button class="btn gold big" onclick="showNationPick()">New Campaign</button>${sv && !sv.over ? `<button class="btn big" onclick="restore(loadSave())">Continue · ${esc(NATIONS.find(n => n.id === sv.natId).n)} ${sv.year}</button>` : ''}
   <button class="btn big" onclick="enterExplore(1700)">Explore the Atlas</button><button class="btn ghost" onclick="showHelp()">How it works & data sources</button></div></div>`;
   view.year = 1700; baseKey = ''; fitView(); if (window.V3) V3.sync(); draw();
@@ -530,3 +531,13 @@ window.addEventListener('keydown', e => { if (/input|select|textarea/i.test(e.ta
   const go = () => { if (want3d && window.innerWidth >= 760 && window.toggle3D && !view.is3D) toggle3D(); };
   if (window.V3) go(); else document.addEventListener('v3ready', go, { once: true });
 })();
+
+// ===================== MAP LAYERS PANEL =====================
+const LAYER_DEF = [['rail', '🛤', 'Railways', n => `${n} historic lines · opening years`], ['sea', '⚓', 'Sea lanes', n => `${n} trade & emigrant routes`], ['air', '✈', 'Air routes', n => n ? `${n} jet routes since 1958` : 'jet age from 1958']];
+function drawLayersUI() {
+  const box = document.getElementById('layers'); if (!box) return;
+  if (!window.V3 || !V3.active || !window.mapLayers || mode === 'start') { box.style.display = 'none'; return; }
+  const L = mapLayers(), cnt = window.layerCounts ? layerCounts(Math.round(view.year)) : {};
+  box.style.display = ''; const html = LAYER_DEF.map(([k, ic, n, sub]) => `<button class="${L[k] ? '' : 'off'}" onclick="setLayer('${k}', ${L[k] ? 0 : 1})" title="${n}"><span class="ic">${ic}</span><b>${n}</b><span>${sub(cnt[k] || 0)}</span></button>`).join(''); if (box._h !== html) { box._h = html; box.innerHTML = html; }
+}
+setInterval(() => { try { drawLayersUI(); } catch (e) {} }, 1500);

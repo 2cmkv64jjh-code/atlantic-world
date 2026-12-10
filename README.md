@@ -202,3 +202,11 @@ Ships of the age sail 20 real trade and emigrant routes across the 3D map: Londo
 ## Railways and airliners on the 3D map
 - 21 historic railway lines appear in the year they opened and carry trains: Liverpool–Manchester (1830), Baltimore–Washington and Brussels–Antwerp (1835), London–Birmingham (1838), Leipzig–Dresden (1839), Berlin–Hamburg and Paris–Brussels (1846), Moscow–St Petersburg (1851), New York–Chicago (1853), Paris–Lyon (1856), Montreal–Toronto (1856), the first transcontinental (1869), Mexico City–Veracruz (1873), the Canadian Pacific (1886), the Orient Express route Paris–Istanbul (1889) and more. Trains are dark steam trains until 1950, red until 1981, then white high-speed sets.
 - Jet airliners fly arcs over the ocean from 1958 (the first transatlantic jet service, London–New York), then Paris, Amsterdam, Rome and Frankfurt to America, New York–Los Angeles (1959), Madrid–Mexico City and Moscow–New York (1968).
+
+## Map polish inspired by Civ-style data maps (Dec 2026)
+- **City banners**: each city on the 3D map has a banner with its population in a pill of its owner's colour, its name, its growth over the last 10 years (% a year, green or red) and, for the 30 biggest in view, a tag for what it is known for that year (Finance capital, Port city, Industrial city, Tech city, Holy city, University city…), read from its real districts.
+- **Map layers**: a panel of toggles for Railways, Sea lanes and Air routes, each with a count for the year. Active routes glow, with pulses of light running along them; turning a layer off hides its lines and vehicles. Remembered between visits.
+- **Lenses**: three new lenses (economic growth, population growth, economic density) for nine in all, perceptual palettes (inferno for population, gold for prosperity, viridis for life expectancy, cividis for literacy, red–green for growth), and a legend card with an icon, unit, gradient, scale and the data source.
+- **City card**: a coloured badge for the city's speciality and a citizens pictogram showing how many of the nation's people live there (Paris 2020: 1 in 6 of France's people).
+- **Opening shot**: on first load the camera drops from high above through clouds to the map while the title fades in (skipped if the device asks for reduced motion).
+- On phones, layer buttons sit under the right-hand buttons and the keyboard hint is hidden.

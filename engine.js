@@ -178,13 +178,21 @@ function lerpCol(stops, u) { u = Math.max(0, Math.min(1, u || 0)); const n = sto
 const SC_GOLD = [[40, 38, 48], [92, 66, 120], [190, 90, 90], [240, 170, 70], [255, 240, 170]];
 const SC_TEAL = [[45, 30, 40], [120, 50, 60], [200, 140, 70], [120, 190, 120], [80, 210, 220]];
 const SC_BLUE = [[50, 35, 30], [140, 90, 50], [200, 180, 110], [90, 170, 200], [180, 230, 255]];
+const SC_INFERNO = [[0, 0, 4], [87, 16, 110], [188, 55, 84], [249, 142, 9], [252, 255, 164]];
+const SC_INCOME = [[38, 24, 10], [105, 66, 24], [178, 120, 42], [232, 186, 86], [255, 246, 204]];
+const SC_VIRIDIS = [[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
+const SC_CIVIDIS = [[0, 32, 77], [65, 77, 108], [124, 123, 120], [187, 175, 113], [255, 234, 70]];
+const SC_DIVERGE = [[178, 45, 45], [222, 140, 110], [232, 229, 210], [120, 190, 125], [25, 130, 85]];
 const LENSES = {
   political: { n: 'Political' }, terrain: { n: 'Terrain' },
-  population: { n: 'Population', unit: 'people/km²', scale: SC_GOLD, v: (i, t) => hexDensity(i, t), tr: v => Math.log10(Math.max(v, 0.1) / 0.3) / Math.log10(3000 / 0.3), legend: ['0.3', '3', '30', '300', '3000'] },
-  prosperity: { n: 'Prosperity', unit: 'GDP per person (2011 $)', scale: SC_GOLD, v: (i, t) => hexC(i, 'gdp', t), tr: v => Math.log10(v / 400) / Math.log10(250), legend: ['$400', '$2K', '$10K', '$40K', '$100K'] },
-  health: { n: 'Life expectancy', unit: 'years at birth', scale: SC_TEAL, v: (i, t) => hexC(i, 'le', t), tr: v => (v - 25) / 60, legend: ['25', '40', '55', '70', '85'] },
-  elevation: { n: 'Elevation', unit: 'metres (approx.)', scale: [[34, 92, 60], [120, 150, 80], [190, 165, 110], [150, 110, 80], [245, 245, 250]], v: (i) => G.elev[i] * 10, tr: v => Math.sqrt(v / 3500), legend: ['0', '220', '900', '2000', '3500'] },
-  literacy: { n: 'Literacy', unit: '% of adults', scale: SC_BLUE, v: (i, t) => hexC(i, 'lit', t), tr: v => v / 100, legend: ['0%', '25%', '50%', '75%', '100%'] },
+  population: { n: 'Population', ic: '👥', unit: 'people per km²', scale: SC_INFERNO, v: (i, t) => hexDensity(i, t), tr: v => Math.log10(Math.max(v, 0.1) / 0.3) / Math.log10(3000 / 0.3), legend: ['0.3', '3', '30', '300', '3000'], src: 'Gapminder & UN WPP via Our World in Data; cities: Chandler, Bairoch, UN WUP' },
+  prosperity: { n: 'Prosperity', ic: '$', unit: 'GDP per person (2011 $)', scale: SC_INCOME, v: (i, t) => hexC(i, 'gdp', t), tr: v => Math.log10(v / 400) / Math.log10(250), legend: ['$400', '$2K', '$10K', '$40K', '$100K'], src: 'Maddison Project Database 2020' },
+  growth: { n: 'Economic growth', ic: '↗', unit: 'GDP per person, % a year over 20 years', scale: SC_DIVERGE, v: (i, t) => { const a = hexC(i, 'gdp', Math.max(1700, t - 20)), b = hexC(i, 'gdp', t); return a && b && t - 20 >= 1700 ? (Math.pow(b / a, 1 / 20) - 1) * 100 : null; }, tr: v => (v + 2) / 8, legend: ['−2%', '0%', '+2%', '+4%', '+6%'], src: 'Maddison Project Database 2020' },
+  popgrowth: { n: 'Population growth', ic: '⇡', unit: 'people, % a year over 20 years', scale: SC_DIVERGE, v: (i, t) => { const a = hexDensity(i, Math.max(1700, t - 20)), b = hexDensity(i, t); return a && b && t - 20 >= 1700 ? (Math.pow(b / a, 1 / 20) - 1) * 100 : null; }, tr: v => (v + 1) / 4, legend: ['−1%', '0%', '+1%', '+2%', '+3%'], src: 'Gapminder & UN WPP via Our World in Data' },
+  output: { n: 'Economic density', ic: '⚒', unit: 'GDP per km² (2011 $)', scale: SC_INFERNO, v: (i, t) => { const d = hexDensity(i, t), g = hexC(i, 'gdp', t); return d && g ? d * g : null; }, tr: v => Math.log10(Math.max(v, 1) / 1e3) / Math.log10(1e5), legend: ['$1K', '$10K', '$100K', '$1M', '$100M'], src: 'Maddison 2020 × population density' },
+  health: { n: 'Life expectancy', ic: '✚', unit: 'years at birth', scale: SC_VIRIDIS, v: (i, t) => hexC(i, 'le', t), tr: v => (v - 25) / 60, legend: ['25', '40', '55', '70', '85'], src: 'Gapminder, UN WPP & IHME via Our World in Data' },
+  literacy: { n: 'Literacy', ic: '✒', unit: '% of adults', scale: SC_CIVIDIS, v: (i, t) => hexC(i, 'lit', t), tr: v => v / 100, legend: ['0%', '25%', '50%', '75%', '100%'], src: 'Our World in Data literacy compilation' },
+  elevation: { n: 'Elevation', ic: '▲', unit: 'metres (approx.)', scale: [[34, 92, 60], [120, 150, 80], [190, 165, 110], [150, 110, 80], [245, 245, 250]], v: (i) => G.elev[i] * 10, tr: v => Math.sqrt(v / 3500), legend: ['0', '220', '900', '2000', '3500'], src: 'Natural Earth relief, generalised to the hex grid' },
 };
 function hexC(i, key, t) { const c = CTY[i]; if (c < 0 || !CINFO[c].s) return null; return sv(CINFO[c].s[key], t); }
 let HEXAREA = 1;
@@ -340,7 +348,7 @@ function drawMiniLegend() {
   el.style.display = 'block';
   const key = view.lens; if (el.dataset.k === key) return; el.dataset.k = key;
   const grad = [0, .25, .5, .75, 1].map(u => lerpCol(lz.scale, u)).join(',');
-  el.innerHTML = `<div class="lg-t">${lz.n} · ${lz.unit}</div><div class="lg-bar" style="background:linear-gradient(90deg,${grad})"></div><div class="lg-l">${lz.legend.map(x => `<span>${x}</span>`).join('')}</div>`;
+  el.innerHTML = `<div class="lg-h"><span class="lg-ic">${lz.ic || '◈'}</span><div><div class="lg-t">${lz.n}</div><div class="lg-u">${lz.unit}</div></div></div><div class="lg-bar" style="background:linear-gradient(90deg,${grad})"></div><div class="lg-l">${lz.legend.map(x => `<span>${x}</span>`).join('')}</div>${lz.src ? `<div class="lg-s">${lz.src}</div>` : ''}`;
 }
 
 // ===================== INPUT =====================

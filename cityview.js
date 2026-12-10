@@ -2309,8 +2309,12 @@ function hud() {
   const country = S.countries[c.c];
   overlay.querySelector('#cv-year').textContent = y; overlay.querySelector('#cv-slider').value = y; setGrade(y);
   overlay.querySelector('#cv-card').innerHTML = `<div class="kicker">City View · ${y} · ${ERA_NAME[b.era]}${y > 2025 ? ' (projected)' : ''}</div>
-    <h2 class="title">${esc(c.n)}</h2><div class="sub">${pp >= 0 ? `<span class="dot" style="background:${pcolor(pp)}"></span> ${esc(pdisplay(pp, y))} · ` : ''}today ${esc(country ? country.n : c.c)}</div>
+    <h2 class="title">${esc(c.n)}${window.cityTag && cityTag(c, y) ? ` <span class="cv-badge">${cityTag(c, y)}</span>` : ''}</h2><div class="sub">${pp >= 0 ? `<span class="dot" style="background:${pcolor(pp)}"></span> ${esc(pdisplay(pp, y))} · ` : ''}today ${esc(country ? country.n : c.c)}</div>
     ${statBlock([[popK > 0 ? fmtN(popK * 1000) : '—', 'People'], [rank ? '#' + rank : '—', 'On the map'], [p50 > 0 && popK > 0 ? ((popK / p50 - 1) * 100).toFixed(0) + '%' : '—', '50-yr growth']])}
+    ${(() => { const ps = pp >= 0 ? polityStats(pp, y) : null; if (!ps || !ps.pop || popK <= 0) return '';
+      const share = Math.min(1, popK * 1000 / ps.pop), n = Math.max(1, Math.round(1 / share)), lit = Math.max(1, Math.min(20, Math.round(share * 20)));
+      const fig = on => `<svg viewBox="0 0 10 16" class="${on ? 'on' : ''}"><circle cx="5" cy="3.2" r="2.6"/><path d="M1 16 V9.5 Q1 6.8 5 6.8 Q9 6.8 9 9.5 V16 Z"/></svg>`;
+      return `<div class="sec">Citizens</div><div class="cv-pic"><div class="cv-pl"><span>${esc(c.n)}</span><b>${n <= 1 ? 'most' : '1 in ' + (n >= 100 ? fmtN(n) : n)} of ${esc(pdisplay(pp, y))}'s people</b></div><div class="cv-figs">${Array.from({ length: 20 }, (_, i) => fig(i < lit)).join('')}</div></div>`; })()}
     <div class="sec">Districts · click to visit</div><div class="districts">${c.d.map(d => { const D = DISTRICTS[d[0]] || [d[0], '#ccc'], on = d[1] <= y, lm = b.landmarks.find(l => l.k === d[0]); return `<span class="dchip${on ? '' : ' fut'}" style="--c:${D[1]}" ${on && lm ? `onclick="CityView.focus('${d[0]}')"` : ''}>${D[0]}<em>${on ? 'since ' : 'from '}${d[1]}</em></span>`; }).join('')}
     ${b.landmarks.filter(l => l.k === 'WONDER').map(l => `<span class="dchip" style="--c:#ffd166" onclick="CityView.focus('W:${l.w.id}')">★ ${esc(l.w.n)}</span>`).join('')}</div>
     <div class="sec">Population 1700–2060</div>${spark(yrs.map(yy => cityPop(c, yy) * 1000), yrs, y)}${worksHtml()}`;
