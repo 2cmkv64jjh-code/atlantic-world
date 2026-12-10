@@ -57,7 +57,7 @@ function init() {
   const water = new THREE.Mesh(new THREE.PlaneGeometry(W, Hh, 1, 1), waterMat);
   water.rotation.x = -Math.PI / 2; water.position.set(MAPW / 2, -1.5, MAPH / 2); water.renderOrder = 2; scene.add(water);
 
-  buildHexes(); buildTerrainProps(); buildShips();
+  buildHexes(); buildTerrainProps(); buildShips(); buildTransport();
   const lm = (w, c) => { const m = new LineMaterial({ linewidth: w, vertexColors: !c, color: c || 0xffffff, worldUnits: false, transparent: true, depthTest: true }); return m; };
   borderLine = new LineSegments2(new LineSegmentsGeometry(), lm(2.6)); borderLine.renderOrder = 3; scene.add(borderLine);
   hlLine = new LineSegments2(new LineSegmentsGeometry(), lm(3.2, 0xffe08a)); hlLine.renderOrder = 4; scene.add(hlLine);
@@ -202,7 +202,7 @@ function requestRender() { needs = true; }
 // [from, to, first year, last year, ships]
 const LANES = [['London', 'New York', 1700, 2060, 3], ['Liverpool', 'New York', 1700, 2060, 3], ['Liverpool', 'Charleston', 1760, 1870, 2], ['Liverpool', 'New Orleans', 1810, 1910, 2],
   ['Seville', 'Havana', 1700, 1825, 2], ['Seville', 'Veracruz', 1700, 1825, 2], ['Bordeaux', 'Port-au-Prince', 1700, 1804, 2], ['Amsterdam', 'New York', 1700, 2060, 2],
-  ['Hamburg', 'New York', 1840, 2060, 2], ['Naples', 'New York', 1880, 1960, 2], ['Rotterdam', 'New York', 1960, 2060, 2], ['Liverpool', 'Montreal', 1850, 2060, 2],
+  ['Hamburg', 'New York', 1840, 2060, 2], ['Naples', 'New York', 1880, 1960, 2], ['Rotterdam', 'New York', 1960, 2060, 2], ['Liverpool', 'Halifax', 1840, 2060, 2], ['Liverpool', 'Boston', 1840, 2060, 1],
   ['Lisbon', 'London', 1700, 2060, 1], ['St. Petersburg', 'London', 1720, 2060, 2], ['Copenhagen', 'Gdansk', 1700, 2060, 1], ['Marseille', 'Alexandria', 1700, 2060, 2],
   ['Genoa', 'Istanbul', 1700, 2060, 1], ['Odesa', 'Istanbul', 1800, 2060, 2], ['Barcelona', 'Havana', 1780, 1900, 1], ['Glasgow', 'New York', 1800, 1960, 1]];
 let shipSail, shipSteam, shipBox, lanePaths = null;
@@ -216,9 +216,23 @@ function shipGeoms() {
   cbox.push(part(new THREE.BoxGeometry(.14, .24, .26), .55, .26, 0, '#f2f2f2'));
   return [sail, steam, mergeGeometries(cbox)];
 }
-function waterPath(a, b) { // breadth-first over open sea between the sea tiles next to two ports
+function waterPath(a, b) { return waterPath1(a, b, i => TER[i] <= 1) || strait(a, b); }
+// the hex map closes a few narrow straits (Gibraltar, the Dardanelles, the Danish sounds, the St Lawrence):
+// cheapest path where sea costs 1 and a coastal land tile costs 12, so ships cross only short necks of land
+function strait(a, b) {
   const A = CITIES.find(c => c.n === a), B = CITIES.find(c => c.n === b); if (!A || !B) return null;
-  const sea = i => TER[i] <= 1, ring = (h, r) => { let s = new Set([h]); for (let k = 0; k < r; k++) s = new Set([...s, ...[...s].flatMap(neighbors)]); return [...s]; };
+  const wet = i => TER[i] <= 2, coastal = i => !wet(i) && neighbors(i).some(wet), cost = i => wet(i) ? 1 : coastal(i) ? 12 : 0;
+  const dist = new Float32Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), buckets = [];
+  const push = (i, d) => { (buckets[d] = buckets[d] || []).push(i); };
+  dist[A.h] = 0; push(0 + 0, 0); buckets[0] = [A.h];
+  for (let d = 0; d < buckets.length && d < 4000; d++) { const bk = buckets[d]; if (!bk) continue;
+    for (const i of bk) { if (dist[i] !== d) continue; if (i === B.h) { const p = []; for (let k = i; k >= 0; k = prev[k]) p.push(k); p.reverse(); return p.filter(wet).length > 3 ? p : null; }
+      for (const j of neighbors(i)) { const c = j === B.h ? 1 : cost(j); if (!c) continue; const nd = d + c; if (nd < dist[j]) { dist[j] = nd; prev[j] = i; push(j, nd); } } } }
+  return null;
+}
+function waterPath1(a, b, sea) { // breadth-first over open sea between the sea tiles next to two ports
+  const A = CITIES.find(c => c.n === a), B = CITIES.find(c => c.n === b); if (!A || !B) return null;
+  const ring = (h, r) => { let s = new Set([h]); for (let k = 0; k < r; k++) s = new Set([...s, ...[...s].flatMap(neighbors)]); return [...s]; };
   const near = (h) => { for (let r = 1; r <= 6; r++) { const x = ring(h, r).filter(sea); if (x.length) return x; } return []; }, starts = near(A.h), goals = new Set(near(B.h));
   if (!starts.length || !goals.size) return null;
   const prev = new Int32Array(N).fill(-2); const q = new Int32Array(N); let qh = 0, qt = 0;
@@ -250,6 +264,56 @@ function updateShips(time) {
       tmpM.compose(tmpP.set(x, -1.4 + Math.sin(time * 1.7 + s) * 0.15, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), tmpS.set(size, size, size)); mesh.setMatrixAt(n++, tmpM); } }
   mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
 }
+
+// ---------- railways and airliners ----------
+const RAILS = [['Liverpool', 'Manchester', 1830], ['Baltimore', 'Washington', 1835], ['Brussels', 'Antwerp', 1835], ['London', 'Birmingham', 1838], ['Philadelphia', 'Baltimore', 1838],
+  ['Leipzig', 'Dresden', 1839], ['Vienna', 'Prague', 1845], ['Berlin', 'Hamburg', 1846], ['Paris', 'Brussels', 1846], ['Moscow', 'St. Petersburg', 1851], ['New York', 'Chicago', 1853],
+  ['Turin', 'Genoa', 1853], ['Paris', 'Lyon', 1856], ['Montreal', 'Toronto', 1856], ['Milan', 'Venice', 1857], ['Stockholm', 'Gothenburg', 1862], ['Lisbon', 'Porto', 1864],
+  ['Chicago', 'San Francisco', 1869], ['Mexico City', 'Veracruz', 1873], ['Montreal', 'Vancouver', 1886], ['Paris', 'Istanbul', 1889]];
+const AIR = [['London', 'New York', 1958], ['Paris', 'New York', 1959], ['New York', 'Los Angeles', 1959], ['Amsterdam', 'New York', 1960], ['Madrid', 'Mexico City', 1962],
+  ['London', 'Moscow', 1959], ['Moscow', 'New York', 1968], ['Toronto', 'London', 1960], ['Frankfurt', 'Chicago', 1961], ['Rome', 'New York', 1960]];
+let railLines = null, railPaths = null, trainMesh, planeMesh, railKey = '';
+function landPath(a, b) {
+  const A = CITIES.find(c => c.n === a), B = CITIES.find(c => c.n === b); if (!A || !B) return null;
+  const land = i => TER[i] >= 3, prev = new Int32Array(N).fill(-2), q = new Int32Array(N); let qh = 0, qt = 0; prev[A.h] = -1; q[qt++] = A.h;
+  while (qh < qt) { const i = q[qh++]; if (i === B.h) { const p = []; for (let k = i; k >= 0; k = prev[k]) p.push(k); p.reverse(); return p; }
+    for (const j of neighbors(i)) if (prev[j] === -2 && land(j)) { prev[j] = i; q[qt++] = j; } }
+  return null;
+}
+function pathObj(pts) { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, cum, len: cum[cum.length - 1] }; }
+function along(P, d) { let i = 1; while (i < P.cum.length - 1 && P.cum[i] < d) i++; const a = P.pts[i - 1], b = P.pts[i], u = (d - P.cum[i - 1]) / Math.max(1e-6, P.cum[i] - P.cum[i - 1]);
+  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * u, Math.atan2(-(b[1] - a[1]), b[0] - a[0])]; }
+function buildTransport() {
+  const part = (g, x, y, z, col) => { g.translate(x, y, z); const n = g.attributes.position.count, c = new Float32Array(n * 3), cc = new THREE.Color(col); for (let i = 0; i < n; i++) c.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g; };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 });
+  trainMesh = new THREE.InstancedMesh(mergeGeometries([part(new THREE.BoxGeometry(.34, .2, .16), .34, .1, 0, '#cfd3d8'), part(new THREE.BoxGeometry(.3, .2, .16), 0, .1, 0, '#cfd3d8'), part(new THREE.BoxGeometry(.3, .2, .16), -.34, .1, 0, '#cfd3d8')]), mat, 40);
+  planeMesh = new THREE.InstancedMesh(mergeGeometries([part(new THREE.CylinderGeometry(.05, .06, 1, 8).rotateZ(Math.PI / 2), 0, 0, 0, '#f2f4f6'), part(new THREE.BoxGeometry(.24, .02, .9), -.02, 0, 0, '#dfe3e8'), part(new THREE.BoxGeometry(.12, .02, .32), -.42, .02, 0, '#dfe3e8'), part(new THREE.BoxGeometry(.1, .2, .02), -.44, .1, 0, '#c0392b')]), mat, 30);
+  [trainMesh, planeMesh].forEach(m => { m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); });
+}
+function ensureRails() {
+  if (railPaths) return; railPaths = [];
+  for (const [a, b, y0] of RAILS) { const p = landPath(a, b); if (p && p.length > 1) railPaths.push({ ...pathObj(p.map(i => [HX[i], HY[i], TOP[i]])), y0 }); }
+}
+function updateRailLines(t) {
+  ensureRails(); const key = railPaths.filter(r => t >= r.y0).length + ':' + (t >= 1950); if (key === railKey) return; railKey = key;
+  if (railLines) { scene.remove(railLines); railLines.geometry.dispose(); }
+  const pos = []; for (const r of railPaths) { if (t < r.y0) continue; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i]; pos.push(a[0], a[2] + .7, a[1], b[0], b[2] + .7, b[1]); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  railLines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: t >= 1950 ? '#3a3d44' : '#4a3628', transparent: true, opacity: .85 })); scene.add(railLines);
+}
+function updateTransport(time) {
+  if (!trainMesh) return; const t = view.year; updateRailLines(t);
+  const col = new THREE.Color(t < 1950 ? '#24262b' : t < 1981 ? '#8a2b22' : '#f0f2f4'), size = R * 1.0;
+  let n = 0;
+  for (const [k, r] of railPaths.entries()) { if (t < r.y0) continue; const sp = R * (t < 1900 ? .8 : t < 1981 ? 1.3 : 2.4), u = ((time * sp / r.len + k * .29) % 1), back = k % 2, d = (back ? 1 - u : u) * r.len;
+    const [x, z, h, ang] = along(r, d); tmpM.compose(tmpP.set(x, h + .9, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang + (back ? Math.PI : 0)), tmpS.set(size, size, size)); trainMesh.setMatrixAt(n, tmpM); trainMesh.setColorAt(n, col); n++; }
+  trainMesh.count = n; trainMesh.instanceMatrix.needsUpdate = true; if (trainMesh.instanceColor) trainMesh.instanceColor.needsUpdate = true;
+  let m = 0;
+  for (const [k, [a, b, y0]] of AIR.entries()) { if (t < y0) continue; const A = CITIES.find(c => c.n === a), B = CITIES.find(c => c.n === b); if (!A || !B) continue;
+    const L = Math.hypot(B.x - A.x, B.y - A.y), u = (time * R * 6 / L + k * .37) % 1, back = k % 2, s = back ? 1 - u : u, x = A.x + (B.x - A.x) * s, z = A.y + (B.y - A.y) * s, y = 60 + Math.sin(Math.PI * s) * (L * .08 + 40);
+    const ang = Math.atan2(-(B.y - A.y), B.x - A.x) + (back ? Math.PI : 0); tmpM.compose(tmpP.set(x, y, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), tmpS.set(R * 1.6, R * 1.6, R * 1.6)); planeMesh.setMatrixAt(m++, tmpM); }
+  planeMesh.count = m; planeMesh.instanceMatrix.needsUpdate = true;
+}
 function frame(now) {
   if (!active) return; raf = requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
@@ -262,7 +326,7 @@ function frame(now) {
     needs = true; }
   controls.update();
   waterMat.uniforms.uTime.value = now / 1000;
-  updateShips(now / 1000);
+  updateShips(now / 1000); updateTransport(now / 1000);
   // sun & shadow box follow the view
   const tg = controls.target, dist = camera.position.distanceTo(tg), box = Math.min(9000, Math.max(500, dist * 1.25));
   sun.position.set(tg.x - box * .6, box * 1.1, tg.z - box * .9); sun.target.position.copy(tg);
@@ -308,6 +372,6 @@ function sync() { if (!active) return; const dist = Math.min(controls.maxDistanc
   controls.target.set(cam.x, 0, cam.y); camera.position.copy(controls.target).add(off); controls.update(); requestRender(); }
 function flyTo(x, z) { if (!active) return; const from = controls.target.clone(), to = new THREE.Vector3(x, 0, z), off = camera.position.clone().sub(controls.target), s = performance.now();
   (function st(now) { const u = Math.min(1, (now - s) / 600), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; controls.target.lerpVectors(from, to, e); camera.position.copy(controls.target).add(off); requestRender(); if (u < 1) requestAnimationFrame(st); })(s); }
-window.V3 = { enter, exit, update, sync, flyTo, get active() { return active; }, _lanes: () => (ensureLanes(), lanePaths.map(l => l.pts.length)), _look: (x, z, d) => { controls.target.set(x, 0, z); camera.position.set(x - d * .3, d * .8, z + d * .6); controls.update(); needs = true; }, _cam: () => [camera.position.toArray(), controls.target.toArray()] };
+window.V3 = { enter, exit, update, sync, flyTo, get active() { return active; }, _lanes: () => (ensureLanes(), lanePaths.map(l => l.pts.length)), _look: (x, z, d) => { controls.target.set(x, 0, z); camera.position.set(x - d * .3, d * .8, z + d * .6); controls.update(); needs = true; }, _rails: () => (ensureRails(), railPaths.length), _wp: (a, b) => { const p = waterPath(a, b); return p ? p.length : null; }, _cam: () => [camera.position.toArray(), controls.target.toArray()] };
 window.toggle3D = () => { active ? exit() : enter(); const b = document.getElementById('btn3d'); if (b) b.textContent = active ? '2D' : '3D'; try { localStorage.setItem('atlantic-3d', active ? '1' : '0'); } catch (e) {} };
 document.dispatchEvent(new Event('v3ready'));
