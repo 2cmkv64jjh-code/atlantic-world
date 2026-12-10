@@ -39,6 +39,46 @@ async function loadData() {
       const fra = POL[s00][par.h], nl = POL[s15][ams.h], be = POL[s78][bru.h], b31 = POL[s15].slice();
       for (let i = 0; i < N; i++) if (CTY[i] === bel) { if (POL[s00][i] >= 0) POL[s00][i] = fra; if (POL[s15][i] >= 0) POL[s15][i] = nl; if (b31[i] >= 0) b31[i] = be; }
       Y.splice(s15 + 1, 0, 1831); POL.splice(s15 + 1, 0, b31); } }
+  // ---- border corrections: the source snapshots are decades apart and miss some real changes. Each fix edits a snapshot or adds one
+  // at the year it happened, cloned from the one before so earlier fixes carry forward. Boxes are rough, on a coarse grid.
+  { const Y = G.years, C = code => CTAB.indexOf(code), at = n => CITIES.find(x => x.n === n), LL = i => llOf(i);
+    const pidAt = (y, lon, lat) => { const s = Y.indexOf(y); if (s < 0) return -1; const [x, yy] = projectLL(lon, lat); return POL[s][pickHex(x, yy)]; };
+    const SRC = new Set(Y.filter(y => y !== 1831)); // the source's own years; 1831 was added above for Belgium
+    const apply = (k, fn) => { const arr = POL[k]; for (let i = 0; i < N; i++) { const v = fn(i, arr[i], LL(i)); if (v !== undefined) arr[i] = v; } };
+    const follow = (k, fn) => { for (let j = k + 1; j < Y.length && !SRC.has(Y[j]); j++) apply(j, fn); }; // carry a fix into added snapshots up to the next source one
+    const edit = (y, fn) => { const s = Y.indexOf(y); if (s >= 0) { apply(s, fn); follow(s, fn); } };
+    const add = (y, fn) => { if (Y.includes(y)) return; const s = snapIndex(y); Y.splice(s + 1, 0, y); POL.splice(s + 1, 0, POL[s].slice()); apply(s + 1, fn); follow(s + 1, fn); };
+    const usa = C('USA'), can = C('CAN'), mex = C('MEX'), box = ([lo, la], a, b, c, d) => lo >= a && lo <= b && la >= c && la <= d;
+    const FRA = y => pidAt(y, 2.35, 48.86), ESP = pidAt(1783, -99.1, 19.4), GB15 = pidAt(1715, -85, 55), USP = pidAt(1878, -77, 38.9);
+    const MXP = pidAt(1878, -99.1, 19.4), GRE = pidAt(1878, 23.7, 37.98), ITA = pidAt(1878, 12.5, 41.9), DEU = pidAt(1878, 13.4, 52.5), CANP = pidAt(1878, -75.7, 45.4);
+    const RUS = pidAt(1815, 37.6, 55.75), CUB = pidAt(1914, -82.4, 23.1), NOR = pidAt(1914, 10.75, 59.9), CSK = pidAt(1960, 14.4, 50.1), ALK = pidAt(1815, -150, 61.2);
+    const P78 = POL[Y.indexOf(1878)].slice(), P94 = POL[Y.indexOf(1994)];
+    const fla = (c, l) => c === usa && l[1] < 31 && l[0] > -87.6, wfl = (c, l) => c === usa && l[1] < 31.3 && l[0] > -91.7 && l[0] <= -87.6, orl = l => l[0] <= -89.6;
+    const nf = (c, l) => c === can && box(l, -80.5, -60.5, 42.4, 49.6), lou = (c, l) => c === usa && box(l, -93.8, -88, 29, 33.8);
+    // New France (1700, 1715): the St Lawrence valley and lower Louisiana were French
+    for (const y of [1700, 1715]) edit(y, (i, v, l) => v < 0 && (nf(CTY[i], l) || (y === 1715 && lou(CTY[i], l))) ? FRA(y) : undefined);
+    // 1763 Treaty of Paris: Canada and Florida to Britain, Louisiana west of the Mississippi and New Orleans to Spain
+    add(1763, (i, v, l) => { const c = CTY[i]; if (v === FRA(1715) && c === can) return GB15; if (v === FRA(1715) && c === usa) return l[0] <= -91.2 || (l[1] < 31.3 && orl(l)) ? ESP : GB15; if (fla(c, l) || (wfl(c, l) && !orl(l))) return GB15; });
+    // 1783: Spain regains the Floridas; Montreal stays British
+    edit(1783, (i, v, l) => fla(CTY[i], l) || wfl(CTY[i], l) ? ESP : CTY[i] === can && v === ESP && l[0] > -80 ? GB15 : undefined);
+    // 1800: Louisiana back to France (with New Orleans); the Floridas Spanish; France holds the left bank of the Rhine
+    { const F = FRA(1800); edit(1800, (i, v, l) => wfl(CTY[i], l) ? (orl(l) ? F : ESP) : fla(CTY[i], l) ? ESP : CTY[i] === C('DEU') && l[0] < 7.5 && l[1] > 49.1 && l[1] < 51.9 ? F : undefined);
+      add(1803, (i, v) => v === F && CTY[i] === usa ? USP : v === F && CTY[i] === can ? GB15 : undefined); } // the Louisiana Purchase
+    add(1809, (i, v) => CTY[i] === C('FIN') && v >= 0 ? RUS : undefined); // Finland to Russia
+    edit(1815, (i, v, l) => fla(CTY[i], l) || wfl(CTY[i], l) ? ESP : undefined);
+    add(1821, (i, v, l) => v === ESP && (CTY[i] === mex || (CTY[i] === usa && l[0] < -93.5)) ? MXP : v === ESP && CTY[i] === usa ? USP : undefined); // Mexico independent; Florida to the USA
+    add(1832, (i, v) => P78[i] === GRE && CTY[i] === C('GRC') ? GRE : undefined); // Greece independent
+    let TX = G.pnames.indexOf('Republic of Texas'); if (TX < 0) { G.pnames.push('Republic of Texas'); TX = G.pnames.length - 1; }
+    add(1836, (i, v, l) => v === MXP && CTY[i] === usa && box(l, -106.6, -93.5, 25.8, 36.6) ? TX : undefined);
+    add(1846, (i, v) => v === TX ? USP : undefined); // Texas joins the Union (Dec 1845)
+    add(1848, (i, v) => v === MXP && CTY[i] === usa ? USP : undefined); // the Mexican Cession
+    add(1861, (i, v, l) => P78[i] === ITA && CTY[i] === C('ITA') && !(l[0] > 10.6 && l[1] > 44.9) && !box(l, 11.4, 14.0, 41.2, 42.85) ? ITA : undefined); // Kingdom of Italy, without Venetia and Rome
+    add(1867, (i, v, l) => v === ALK && CTY[i] === usa ? USP : CTY[i] === can && v >= 0 && v !== USP ? CANP : P78[i] === ITA && CTY[i] === C('ITA') && l[0] > 10.6 && l[1] > 44.9 ? ITA : undefined); // Alaska, Canada, Venetia
+    add(1871, (i, v) => P78[i] === DEU ? DEU : P78[i] === ITA && CTY[i] === C('ITA') ? ITA : undefined); // German Empire; Rome to Italy
+    edit(1900, (i, v) => CTY[i] === C('CUB') && v >= 0 ? USP : undefined); add(1902, (i, v) => CTY[i] === C('CUB') && v >= 0 ? CUB : undefined); // US occupation, then Cuba
+    add(1905, (i, v) => CTY[i] === C('NOR') && v >= 0 ? NOR : undefined); // Norway independent
+    add(1991, (i) => (CTY[i] === C('CZE') || CTY[i] === C('SVK')) && P94[i] >= 0 ? CSK : P94[i]); // USSR gone, Germany reunited; Czechoslovakia until 1993
+  }
   CINFO = CTAB.map(code => ({ code, n: 0, s: S.countries[code] }));
   for (let i = 0; i < N; i++) if (CTY[i] >= 0) CINFO[CTY[i]].n++;
   // natives: polities mostly in Americas that are not states
@@ -117,13 +157,6 @@ function nationHexes(nat, t) {
   if (nat.id === 'USA' && t < 1783) si = G.years.indexOf(1783);
   if (nat.id === 'PRU' && t < 1783) si = G.years.indexOf(1783); // Brandenburg-Prussia sits inside the Holy Roman Empire polygon in earlier snapshots
   if (nat.id === 'CAN' && t < 1878) si = G.years.indexOf(1878);
-  if (nat.id === 'SAR' && t >= 1861 && G.years[si] < 1878) si = G.years.indexOf(1878); // the Kingdom of Italy (1861) first appears in the 1878 snapshot
-  if (nat.id === 'MEX' && t < 1878) {
-    if (t >= 1848) si = G.years.indexOf(1878);
-    else { const s15 = POL[G.years.indexOf(1815)], esp = G.pnames.indexOf('ESP');
-      for (let i = 0; i < N; i++) if (s15[i] === esp && HX[i] < projectLL(-86, 20)[0] && llOf(i)[1] > 15.8 && llOf(i)[0] < -86) out.push(i);
-      return out; }
-  }
   if (nat.id === 'PRU' && G.years[si] === 1945) si = G.years.indexOf(1960); // occupied Germany has no polygon in the 1945 snapshot: use West Germany
   const scan = s => { const arr = POL[s], o = []; for (let i = 0; i < N; i++) if (pid.has(arr[i])) o.push(i); return o; };
   let res = scan(si);
@@ -140,7 +173,7 @@ function llOf(i) { // inverse: approximate via search on cached grid of lon/lat 
   return (llCache[i] = [lon, lat]);
 }
 const natHexCache = {};
-function nationHexesC(nat, t) { const key = nat.id + ':' + (nat.id === 'MEX' && t < 1848 ? 'early' : snapIndex(t)) + (t < 1783 && nat.id === 'USA' ? 'x' : '') + (t < 1878 && nat.id === 'CAN' ? 'x' : '') + (t >= 1861 && t < 1878 && nat.id === 'SAR' ? 'i' : '') + (t < 1783 && nat.id === 'PRU' ? 'x' : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
+function nationHexesC(nat, t) { const key = nat.id + ':' + snapIndex(t) + (t < 1783 && nat.id === 'USA' ? 'x' : '') + (t < 1878 && nat.id === 'CAN' ? 'x' : '') + (t >= 1861 && t < 1878 && nat.id === 'SAR' ? 'i' : '') + (t < 1783 && nat.id === 'PRU' ? 'x' : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
 function nationShares(nat, t) {
   const hx = nationHexesC(nat, t), m = {};
   for (const i of hx) { const c = CTY[i]; if (c >= 0) m[c] = (m[c] || 0) + 1; }

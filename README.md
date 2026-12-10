@@ -232,3 +232,17 @@ Each neighbour card in Diplomacy lists the working sites a war could take and an
 
 ## Belgium border fix
 The source map leaves Belgium Austrian from 1815 to 1878. engine.js now makes it French in the 1800 snapshot (1795–1814) and Dutch in the 1815 snapshot, and inserts an 1831 snapshot with Belgium independent.
+
+## Border corrections (engine.js, at load)
+The source border maps are decades apart and miss real changes. Fixes edit a snapshot, or add one in the year the change happened; each fix carries forward into the snapshots added after it:
+- New France in 1700 and 1715 (the St Lawrence valley and lower Louisiana).
+- 1763 Treaty of Paris: Canada and Florida to Britain, western Louisiana and New Orleans to Spain.
+- Spanish Floridas 1783–1821; Montreal British.
+- 1800: French Louisiana and New Orleans, and France on the left bank of the Rhine.
+- 1803 Louisiana Purchase; 1809 Finland to Russia.
+- 1821 Mexico independent; 1832 Greece; 1836 Republic of Texas; Texas joins the USA in 1845 (1846 snapshot); 1848 Mexican Cession.
+- 1861 Kingdom of Italy, without Venetia and Rome; 1867 Alaska, the Canadian Confederation and Venetia; 1871 German Empire and Rome.
+- 1898–1902 US occupation of Cuba, then Cuba independent; 1905 Norway.
+- 1991: the Soviet Union dissolved and Germany reunited; Czechoslovakia kept until 1993.
+
+`tools/border_audit.py` prints who rules about 50 cities in key years.
