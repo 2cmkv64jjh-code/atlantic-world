@@ -115,6 +115,58 @@ const ROADS = [
   ['Istanbul', 'Ankara', 1991, 0, 'motorway'], ['Madrid', 'Barcelona', 1992, 0, 'motorway'], ['Madrid', 'Seville', 1992, 0, 'motorway'], ['Madrid', 'Valencia', 1992, 0, 'motorway'],
   ['Mexico City', 'Acapulco', 1993, 0, 'motorway'], ['Querétaro', 'Monterrey', 1995, 0, 'motorway'], ['Amsterdam', 'Rotterdam', 1965, 0, 'motorway'], ['Antwerp', 'Brussels', 1958, 0, 'motorway'],
   ['New York', 'Boston', 1964, 0, 'motorway'], ['Moscow', 'St. Petersburg', 2019, 0, 'motorway'], ['Nashville', 'Atlanta', 1970, 0, 'motorway'], ['Louisville', 'Nashville', 1969, 0, 'motorway'],
+  // ---- a fuller network: Interstates, the Trans-Canada, Mexico's autopistas and Europe's motorways ----
+  // US Interstates (year the segment was largely open)
+  ['Richmond', 'Savannah', 1977, 0, 'motorway'], ['Savannah', 'Jacksonville', 1970, 0, 'motorway'], ['Buffalo', 'Cleveland', 1960, 0, 'motorway'], ['Chicago', 'Madison', 1962, 0, 'motorway'], ['Madison', 'Minneapolis', 1969, 0, 'motorway'],
+  ['Minneapolis', 'Fargo', 1975, 0, 'motorway'], ['Fargo', 'Billings', 1982, 0, 'motorway'], ['Billings', 'Spokane', 1987, 0, 'motorway'], ['Spokane', 'Seattle', 1980, 0, 'motorway'], ['Omaha', 'Denver', 1976, 0, 'motorway'],
+  ['Memphis', 'Little Rock', 1966, 0, 'motorway'], ['Little Rock', 'Oklahoma City', 1974, 0, 'motorway'], ['Nashville', 'Memphis', 1966, 0, 'motorway'], ['Knoxville', 'Nashville', 1974, 0, 'motorway'], ['Greensboro', 'Knoxville', 1968, 0, 'motorway'],
+  ['Raleigh', 'Greensboro', 1970, 0, 'motorway'], ['San Antonio', 'El Paso', 1972, 0, 'motorway'], ['El Paso', 'Tucson', 1970, 0, 'motorway'], ['New Orleans', 'Mobile', 1973, 0, 'motorway'], ['Mobile', 'Tallahassee', 1978, 0, 'motorway'],
+  ['Tallahassee', 'Jacksonville', 1978, 0, 'motorway'], ['Oklahoma City', 'Dallas', 1968, 0, 'motorway'], ['Kansas City', 'Wichita', 1956, 0, 'motorway'], ['Wichita', 'Oklahoma City', 1967, 0, 'motorway'], ['Minneapolis', 'Duluth', 1971, 0, 'motorway'],
+  ['Des Moines', 'Kansas City', 1972, 0, 'motorway'], ['Des Moines', 'Minneapolis', 1975, 0, 'motorway'], ['St. Louis', 'Indianapolis', 1971, 0, 'motorway'], ['Indianapolis', 'Columbus', 1968, 0, 'motorway'], ['Columbus', 'Pittsburgh', 1964, 0, 'motorway'],
+  ['Denver', 'Salt Lake City', 1992, 0, 'motorway'], ['Detroit', 'Toledo', 1962, 0, 'motorway'], ['Toledo', 'Cincinnati', 1967, 0, 'motorway'], ['Cincinnati', 'Knoxville', 1974, 0, 'motorway'], ['Knoxville', 'Chattanooga', 1968, 0, 'motorway'],
+  ['Chattanooga', 'Atlanta', 1966, 0, 'motorway'], ['Indianapolis', 'Louisville', 1971, 0, 'motorway'], ['Nashville', 'Montgomery', 1978, 0, 'motorway'], ['Montgomery', 'Mobile', 1980, 0, 'motorway'], ['Charlotte', 'Greensboro', 1966, 0, 'motorway'],
+  ['Greensboro', 'Richmond', 1977, 0, 'motorway'], ['Atlanta', 'Montgomery', 1977, 0, 'motorway'], ['Seattle', 'Vancouver', 1969, 0, 'motorway'], ['Salt Lake City', 'Boise', 1986, 0, 'motorway'], ['Boise', 'Portland', 1977, 0, 'motorway'],
+  ['Denver', 'Colorado Springs', 1960, 0, 'motorway'], ['Colorado Springs', 'Albuquerque', 1970, 0, 'motorway'], ['Albuquerque', 'El Paso', 1974, 0, 'motorway'], ['Kansas City', 'Omaha', 1972, 0, 'motorway'], ['St. Louis', 'Memphis', 1972, 0, 'motorway'],
+  ['Memphis', 'Jackson', 1973, 0, 'motorway'], ['Jackson', 'New Orleans', 1973, 0, 'motorway'], ['Dallas', 'El Paso', 1978, 0, 'motorway'], ['Milwaukee', 'Madison', 1962, 0, 'motorway'], ['Cleveland', 'Columbus', 1966, 0, 'motorway'],
+  ['Columbus', 'Cincinnati', 1971, 0, 'motorway'], ['Cincinnati', 'Louisville', 1969, 0, 'motorway'], ['Tampa', 'Orlando', 1965, 0, 'motorway'], ['Orlando', 'Jacksonville', 1974, 0, 'motorway'], ['Dallas', 'Little Rock', 1971, 0, 'motorway'],
+  ['New York', 'Hartford', 1964, 0, 'motorway'], ['Hartford', 'Boston', 1971, 0, 'motorway'], ['New York', 'Albany', 1956, 0, 'motorway'], ['Albany', 'Montreal', 1967, 0, 'motorway'], ['Oklahoma City', 'Tulsa', 1953, 0, 'motorway'],
+  ['St. Louis', 'Tulsa', 1972, 0, 'motorway'], ['Houston', 'Austin', 1990, 0, 'motorway'], ['Austin', 'San Antonio', 1965, 0, 'motorway'], ['Dallas', 'Austin', 1967, 0, 'motorway'], ['Philadelphia', 'Baltimore', 1963, 0, 'motorway'],
+  ['Sacramento', 'San Francisco', 1972, 0, 'motorway'], ['San Francisco', 'Los Angeles', 1972, 0, 'motorway'], ['Phoenix', 'Las Vegas', 2012, 0, 'motorway'],
+  // earlier US highways (the 1920s numbered routes)
+  ['Seattle', 'Los Angeles', 1926, 0, 'road'], ['Boston', 'Miami', 1926, 0, 'road'], ['Chicago', 'Denver', 1926, 0, 'road'], ['Denver', 'Salt Lake City', 1926, 0, 'road'], ['New Orleans', 'Jacksonville', 1926, 0, 'road'],
+  ['Detroit', 'Toledo', 1926, 0, 'road'], ['Houston', 'El Paso', 1926, 0, 'road'], ['Kansas City', 'Dallas', 1926, 0, 'road'], ['Minneapolis', 'Chicago', 1926, 0, 'road'], ['Memphis', 'Nashville', 1926, 0, 'road'],
+  ['Denver', 'El Paso', 1926, 0, 'road'],
+  // Canada
+  ['Toronto', 'Detroit', 1965, 0, 'motorway'], ['Montreal', 'Quebec City', 1974, 0, 'motorway'], ['Ottawa', 'Montreal', 1975, 0, 'motorway'], ['Toronto', 'Ottawa', 1999, 0, 'motorway'], ['Calgary', 'Edmonton', 1960, 0, 'road'],
+  ['Winnipeg', 'Regina', 1957, 0, 'road'], ['Regina', 'Calgary', 1958, 0, 'road'], ['Calgary', 'Vancouver', 1962, 0, 'road'], ['Montreal', 'Halifax', 1970, 0, 'road'], ['Toronto', 'Sudbury', 1960, 0, 'road'],
+  ['Sudbury', 'Winnipeg', 1960, 0, 'road'], ['Calgary', 'Edmonton', 2005, 0, 'motorway'],
+  // Mexico
+  ['Mexico City', 'Cuernavaca', 1952, 0, 'motorway'], ['Mexico City', 'Toluca', 1965, 0, 'motorway'], ['Mexico City', 'Guadalajara', 1993, 0, 'motorway'], ['Monterrey', 'Nuevo Laredo', 1991, 0, 'motorway'], ['Puebla', 'Veracruz', 1994, 0, 'motorway'],
+  ['Monterrey', 'Saltillo', 1985, 0, 'motorway'], ['Guadalajara', 'Mazatlán', 1952, 0, 'road'], ['Mazatlán', 'Hermosillo', 1952, 0, 'road'], ['Mexico City', 'Veracruz', 1935, 0, 'road'], ['Mexico City', 'Guadalajara', 1942, 0, 'road'],
+  ['Mérida', 'Cancún', 1993, 0, 'motorway'], ['Saltillo', 'Torreón', 1990, 0, 'motorway'], ['Guadalajara', 'León', 1950, 0, 'road'], ['Guadalajara', 'Morelia', 2000, 0, 'motorway'], ['Mexico City', 'Morelia', 2000, 0, 'motorway'],
+  // Germany, Austria
+  ['Hamburg', 'Hanover', 1962, 0, 'motorway'], ['Hanover', 'Ruhr (Essen)', 1938, 0, 'motorway'], ['Berlin', 'Hanover', 1938, 0, 'motorway'], ['Hanover', 'Frankfurt', 1968, 0, 'motorway'], ['Nuremberg', 'Munich', 1938, 0, 'motorway'],
+  ['Frankfurt', 'Nuremberg', 1964, 0, 'motorway'], ['Cologne', 'Liège', 1971, 0, 'motorway'], ['Bremen', 'Hamburg', 1937, 0, 'motorway'], ['Bremen', 'Ruhr (Essen)', 1968, 0, 'motorway'], ['Frankfurt', 'Basel', 1962, 0, 'motorway'],
+  ['Munich', 'Salzburg', 1938, 0, 'motorway'], ['Vienna', 'Graz', 1985, 0, 'motorway'], ['Berlin', 'Dresden', 1938, 0, 'motorway'], ['Dresden', 'Prague', 2006, 0, 'motorway'], ['Leipzig', 'Dresden', 1938, 0, 'motorway'],
+  ['Stuttgart', 'Zurich', 1978, 0, 'motorway'],
+  // Low Countries, France
+  ['Amsterdam', 'Utrecht', 1954, 0, 'motorway'], ['Utrecht', 'Cologne', 1970, 0, 'motorway'], ['Brussels', 'Liège', 1970, 0, 'motorway'], ['Brussels', 'Ghent', 1956, 0, 'motorway'], ['Antwerp', 'Rotterdam', 1973, 0, 'motorway'],
+  ['Lille', 'Brussels', 1972, 0, 'motorway'], ['Paris', 'Rouen', 1970, 0, 'motorway'], ['Paris', 'Strasbourg', 1976, 0, 'motorway'], ['Paris', 'Nantes', 1983, 0, 'motorway'], ['Bordeaux', 'Toulouse', 1981, 0, 'motorway'],
+  ['Toulouse', 'Montpellier', 1978, 0, 'motorway'], ['Montpellier', 'Marseille', 1974, 0, 'motorway'], ['Marseille', 'Nice', 1976, 0, 'motorway'], ['Lyon', 'Geneva', 1981, 0, 'motorway'], ['Rouen', 'Le Havre', 1996, 0, 'motorway'],
+  ['Strasbourg', 'Basel', 1980, 0, 'motorway'],
+  // Britain and Ireland
+  ['London', 'Birmingham', 1959, 0, 'motorway'], ['London', 'Bristol', 1971, 0, 'motorway'], ['Bristol', 'Cardiff', 1966, 0, 'motorway'], ['Birmingham', 'Bristol', 1971, 0, 'motorway'], ['Bristol', 'Plymouth', 1977, 0, 'motorway'],
+  ['London', 'Southampton', 1995, 0, 'motorway'], ['London', 'Dover', 1991, 0, 'motorway'], ['Glasgow', 'Edinburgh', 1971, 0, 'motorway'], ['Birmingham', 'Manchester', 1963, 0, 'motorway'], ['Newcastle', 'Leeds', 1968, 0, 'road'],
+  ['Dublin', 'Belfast', 2007, 0, 'motorway'], ['Dublin', 'Cork', 2010, 0, 'motorway'],
+  // Italy, Iberia
+  ['Milan', 'Venice', 1962, 0, 'motorway'], ['Bologna', 'Bari', 1973, 0, 'motorway'], ['Naples', 'Bari', 1969, 0, 'motorway'], ['Turin', 'Genoa', 1960, 0, 'motorway'], ['Barcelona', 'Valencia', 1978, 0, 'motorway'],
+  ['Seville', 'Cádiz', 1972, 0, 'motorway'], ['Bilbao', 'Madrid', 1984, 0, 'motorway'], ['Madrid', 'Málaga', 1992, 0, 'motorway'], ['Lisbon', 'Porto', 1991, 0, 'motorway'], ['Zaragoza', 'Barcelona', 1981, 0, 'motorway'],
+  ['Madrid', 'Zaragoza', 1991, 0, 'motorway'],
+  // Scandinavia, central and eastern Europe
+  ['Copenhagen', 'Malmö', 2000, 0, 'motorway'], ['Gothenburg', 'Malmö', 2000, 0, 'motorway'], ['Stockholm', 'Gothenburg', 2005, 0, 'motorway'], ['Berlin', 'Poznań', 2004, 0, 'motorway'], ['Poznań', 'Warsaw', 2012, 0, 'motorway'],
+  ['Vienna', 'Budapest', 1996, 0, 'motorway'], ['Budapest', 'Belgrade', 2008, 0, 'motorway'], ['Zagreb', 'Belgrade', 1950, 0, 'road'], ['Zagreb', 'Ljubljana', 1958, 0, 'road'], ['Moscow', 'Kyiv', 1976, 0, 'road'],
+  ['Kyiv', 'Odesa', 1980, 0, 'road'], ['Hamburg', 'Copenhagen', 1963, 0, 'road'], ['Vienna', 'Prague', 1990, 0, 'road'], ['Warsaw', 'Krakow', 1970, 0, 'road'], ['Belgrade', 'Istanbul', 1978, 0, 'road'],
+  ['Bucharest', 'Constanța', 2012, 0, 'motorway'],
 ];
 
 // [from, to, first scheduled service]

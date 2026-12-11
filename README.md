@@ -331,3 +331,13 @@ A 90-second guided flight from 1700 to 2060. It starts from the start screen or 
 - Vehicle types follow the year: steam, express and high-speed trains; propeller airliners, then jets; sailing ships, steamships, container ships. If none of the chosen kind runs that year (planes in 1900), you get a short notice instead.
 - Rail route audit: every line's routed path is within 1.8× of the straight-line distance except Guadalajara–Mazatlán (1.76×, which matches the real winding line). Brussels–Antwerp is not drawn because both cities share a map tile.
 - `V3.ride(kind, next)`, `V3.riding`, `V3._ride()` for tests.
+
+## Round: a fuller road network, ride a car
+- 182 more roads, 315 in total:
+  - **US:** the Interstate system segment by segment, with the year each was largely open (I-5, 10, 15, 20, 25, 35, 40, 55, 65, 70, 71, 75, 80, 85, 90, 94, 95…), the 1926 US Highways and the Turner Turnpike.
+  - **Canada:** Highway 401, the Montreal–Quebec and Ottawa autoroutes, and the Trans-Canada and Yellowhead highways.
+  - **Mexico:** the Mexico City–Cuernavaca autopista (1952), the 1990s toll autopistas, and the federal highways.
+  - **Europe:** the 1930s Reichsautobahnen, the Benelux and French autoroutes, the British M1/M4/M5/M6/M8, the Italian autostrade, Spanish and Portuguese motorways, Øresund, the Polish A2 and Highway of Brotherhood and Unity.
+- Ride along has a 🚗 car: it follows the first car on the nearest motorway, or a stagecoach before motor traffic. The caption names the road the local way (Interstate, Turnpike, Autobahn, Autoroute, Autostrada, Autopista, Motorway, US Highway, Post road).
+- Traffic caps raised: 3,200 cars and 1,400 lorries. Frame time is 1.1 ms with about 2,500 cars on screen in 2020.
+- Balance: the network bonus rises 2–4 points after 1980 for FRA/GBR/MEX/CAN; USA was already at the 12% cap. USA and France techpace to 2060 clean.

@@ -326,8 +326,8 @@ function buildTransport() {
   hsrMesh = new THREE.InstancedMesh(mergeGeometries([part(new THREE.CylinderGeometry(.075, .075, 1.3, 8).rotateZ(Math.PI / 2), 0, .08, 0, '#f4f6f8'), part(new THREE.ConeGeometry(.075, .25, 8).rotateZ(-Math.PI / 2), .77, .08, 0, '#f4f6f8'),
     B(1.3, .025, .152, 0, .1, 0, '#c0392b')]), mat, 200);
   wagonMesh = new THREE.InstancedMesh(mergeGeometries([B(.2, .06, .1, 0, .06, 0, '#6b4a2e'), part(new THREE.CylinderGeometry(.055, .055, .2, 8, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), 0, .09, 0, '#efe6d2'), B(.08, .06, .05, .2, .05, 0, '#3b2b1d')]), mat, 600);
-  carMesh = new THREE.InstancedMesh(mergeGeometries([B(.16, .05, .08, 0, .04, 0, '#ffffff'), B(.08, .04, .07, -.01, .085, 0, '#cfd8e3')]), mat, 1600);
-  truckMesh = new THREE.InstancedMesh(mergeGeometries([B(.07, .08, .09, .13, .06, 0, '#ffffff'), B(.22, .09, .09, -.04, .065, 0, '#e9e9e9')]), mat, 700);
+  carMesh = new THREE.InstancedMesh(mergeGeometries([B(.16, .05, .08, 0, .04, 0, '#ffffff'), B(.08, .04, .07, -.01, .085, 0, '#cfd8e3')]), mat, 3200);
+  truckMesh = new THREE.InstancedMesh(mergeGeometries([B(.07, .08, .09, .13, .06, 0, '#ffffff'), B(.22, .09, .09, -.04, .065, 0, '#e9e9e9')]), mat, 1400);
   planeMesh = new THREE.InstancedMesh(mergeGeometries([part(new THREE.CylinderGeometry(.05, .06, 1, 8).rotateZ(Math.PI / 2), 0, 0, 0, '#f2f4f6'), B(.24, .02, .9, -.02, 0, 0, '#dfe3e8'), B(.12, .02, .32, -.42, .02, 0, '#dfe3e8'), B(.1, .2, .02, -.44, .1, 0, '#c0392b')]), mat, 400);
   propMesh = new THREE.InstancedMesh(mergeGeometries([part(new THREE.CylinderGeometry(.045, .04, .7, 8).rotateZ(Math.PI / 2), 0, 0, 0, '#c9c3b5'), B(.14, .015, .8, .05, .02, 0, '#b8b0a0'), B(.1, .015, .26, -.3, .03, 0, '#b8b0a0'), B(.08, .14, .015, -.32, .08, 0, '#8b2a1e')]), mat, 200);
   [trainMesh, hsrMesh, wagonMesh, carMesh, truckMesh, planeMesh, propMesh].forEach(m => { m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); });
@@ -591,7 +591,8 @@ function updateTransport(time) {
     const sp = R * (motor ? (r.kind === 'motorway' ? 2.6 : 1.6) : .35), tot = cars + trucks + wag;
     for (let q = 0; q < tot; q++) { const back = q % 2, u = (time * sp * (1 + (q % 3) * .08) / r.len + k * .41 + q / tot) % 1, d = (back ? 1 - u : u) * r.len, [x, z, y, ang] = along(r, d), a = ang + (back ? Math.PI : 0), lane = R * (r.kind === 'motorway' ? .07 : .035);
       tmpM.compose(tmpP.set(x + Math.sin(a) * lane, y + .2, z + Math.cos(a) * lane), tmpQ.setFromAxisAngle(Y, a), tmpS.set(size, size, size));
-      if (q < wag) { if (w < 600) wagonMesh.setMatrixAt(w++, tmpM); } else if (q < wag + trucks) { if (tr < 700) truckMesh.setMatrixAt(tr++, tmpM); } else if (c < 1600) carMesh.setMatrixAt(c++, tmpM); } }
+      if (follow && follow.kind === 'road' && follow.r === r && q === (cars ? wag + trucks : 0)) { follow.pos.set(x + Math.sin(a) * lane, y, z + Math.cos(a) * lane); follow.has = true; follow.veh = cars ? 'car' : 'wagon'; }
+      if (q < wag) { if (w < 600) wagonMesh.setMatrixAt(w++, tmpM); } else if (q < wag + trucks) { if (tr < 1400) truckMesh.setMatrixAt(tr++, tmpM); } else if (c < 3200) carMesh.setMatrixAt(c++, tmpM); } }
   wagonMesh.count = w; carMesh.count = c; truckMesh.count = tr; [wagonMesh, carMesh, truckMesh].forEach(m => m.instanceMatrix.needsUpdate = true);
   // aircraft: biplanes and propeller airliners, then jets; more of them every decade
   const zf = Math.max(0.22, Math.min(1, dist / 3600)); // aircraft shrink as you zoom in, so they never swamp the map
@@ -605,32 +606,34 @@ function updateTransport(time) {
 }
 // ---------- ride along: the camera follows one real train, plane or ship of this year ----------
 let follow = null;
-const RIDE_KINDS = ['rail', 'air', 'sea'], RIDE_IC = { rail: '🚂', air: '✈️', sea: '🚢' };
+const RIDE_KINDS = ['rail', 'road', 'air', 'sea'], RIDE_IC = { rail: '🚂', road: '🚗', air: '✈️', sea: '🚢' };
 function rideLabel(f) { const t = Math.round(view.year);
   if (f.kind === 'rail') return `${RIDE_IC.rail} ${f.r.hsr ? 'High-speed train' : t < 1900 ? 'Steam train' : t < 1960 ? 'Express train' : 'Train'} · ${f.r.a} – ${f.r.b} · line opened ${f.r.y00}`;
+  if (f.kind === 'road') { const r = f.r, cc = cityByName(r.a)?.c, MW = { USA: r.y0 >= 1956 ? 'Interstate' : 'Turnpike', DEU: 'Autobahn', AUT: 'Autobahn', PRU: 'Autobahn', FRA: 'Autoroute', ITA: 'Autostrada', ESP: 'Autopista', MEX: 'Autopista', CAN: 'Highway', GBR: 'Motorway', NLD: 'Snelweg' }, nm = r.kind === 'motorway' ? MW[cc] || 'Motorway' : r.kind === 'road' ? (cc === 'USA' ? 'US Highway' : 'Highway') : 'Post road'; return `${t < 1910 || r.kind === 'trail' && t < 1930 ? '🐎 Stagecoach' : RIDE_IC.road + (t < 1950 ? ' Motor car' : ' Car')} · ${nm} · ${r.a} – ${r.b} · open since ${r.y0}`; }
   if (f.kind === 'air') { const [a, b] = AIR[f.k]; return `${RIDE_IC.air} ${t < 1958 ? 'Propeller airliner' : 'Jet airliner'} · ${a} – ${b} · route opened ${airOpen(f.k)}`; }
   const L = f.L; return `${RIDE_IC.sea} ${t < 1860 ? 'Sailing ship' : t < 1965 ? 'Steamship' : 'Container ship'} · ${L.a} – ${L.b}`; }
 function rideBar() { let el = document.getElementById('ride'); if (!el) { el = document.createElement('div'); el.id = 'ride'; document.body.appendChild(el); }
   if (!follow) { el.style.display = 'none'; return; } el.style.display = '';
-  el.innerHTML = `<span>${rideLabel(follow)}</span>` + RIDE_KINDS.map(k => `<button class="${follow.kind === k ? 'on' : ''}" title="Ride a ${k === 'rail' ? 'train' : k === 'air' ? 'plane' : 'ship'}" onclick="V3.ride('${k}', true)">${RIDE_IC[k]}</button>`).join('') + `<button title="Stop (Esc)" onclick="V3.ride(null)">✕</button>`; }
+  el.innerHTML = `<span>${rideLabel(follow)}</span>` + RIDE_KINDS.map(k => `<button class="${follow.kind === k ? 'on' : ''}" title="Ride a ${k === 'rail' ? 'train' : k === 'road' ? 'car' : k === 'air' ? 'plane' : 'ship'}" onclick="V3.ride('${k}', true)">${RIDE_IC[k]}</button>`).join('') + `<button title="Stop (Esc)" onclick="V3.ride(null)">✕</button>`; }
 function ride(kind, next) { // kind: 'rail' | 'air' | 'sea' | null to stop; next picks the following vehicle of that kind
   if (!active) return null;
   if (!kind) { follow = null; rideBar(); window.dispatchEvent(new Event('ride-change')); return null; }
   const t = view.year, tg = controls.target, cand = [];
   const near = pts => { let m = 1e12; for (let i = 0; i < pts.length; i += 3) { const d = Math.hypot(pts[i][0] - tg.x, pts[i][1] - tg.z); if (d < m) m = d; } return m; };
   if (kind === 'rail') { ensureRails(); retime(); for (const r of railPaths) if (t >= r.y0) cand.push([near(r.pts), { kind, r }]); }
+  if (kind === 'road') { ensureRails(); retime(); for (const r of roadPaths) if (roadOn(r, t)) cand.push([near(r.pts) + (r.kind === 'motorway' ? 0 : r.kind === 'road' ? R * 2 : R * 4), { kind, r }]); }
   if (kind === 'air') AIR.forEach(([a, b], k) => { if (t < airOpen(k)) return; const A = cityByName(a), B = cityByName(b); if (A && B) cand.push([near([[A.x, A.y], [(A.x + B.x) / 2, (A.y + B.y) / 2], [B.x, B.y]]), { kind, k }]); });
   if (kind === 'sea') { ensureLanes(); for (const L of lanePaths) if (t >= L.y0 && t <= L.y1) cand.push([near(L.pts), { kind, L }]); }
-  if (!cand.length) { follow = null; rideBar(); window.dispatchEvent(new Event('ride-change')); window.toast && toast(kind === 'air' ? `No airliners fly yet in ${Math.round(t)}.` : kind === 'rail' ? `No railways run yet in ${Math.round(t)}.` : `No ships sail here in ${Math.round(t)}.`); return null; }
+  if (!cand.length) { follow = null; rideBar(); window.dispatchEvent(new Event('ride-change')); window.toast && toast(kind === 'road' ? `No roads here in ${Math.round(t)}.` : kind === 'air' ? `No airliners fly yet in ${Math.round(t)}.` : kind === 'rail' ? `No railways run yet in ${Math.round(t)}.` : `No ships sail here in ${Math.round(t)}.`); return null; }
   cand.sort((p, q) => p[0] - q[0]); let i = 0;
   if (next && follow && follow.kind === kind) { const id = o => o.r || o.L || 'k' + o.k, cur = cand.findIndex(c => id(c[1]) === id(follow)); i = (cur + 1) % Math.min(cand.length, 12); }
-  if (kind === 'rail') LAYERS.rail || setLayer('rail', 1); if (kind === 'air') LAYERS.air || setLayer('air', 1); if (kind === 'sea') LAYERS.sea || setLayer('sea', 1);
-  follow = Object.assign(cand[i][1], { pos: new THREE.Vector3(), has: false, t0: performance.now(), dist: kind === 'air' ? R * 34 : kind === 'sea' ? R * 22 : R * 13 });
+  if (kind === 'rail') LAYERS.rail || setLayer('rail', 1); if (kind === 'air') LAYERS.air || setLayer('air', 1); if (kind === 'sea') LAYERS.sea || setLayer('sea', 1); if (kind === 'road') LAYERS.road || setLayer('road', 1);
+  follow = Object.assign(cand[i][1], { pos: new THREE.Vector3(), has: false, t0: performance.now(), dist: kind === 'air' ? R * 34 : kind === 'sea' ? R * 22 : kind === 'road' ? R * 8 : R * 13 });
   zoomTo = null; rideBar(); window.dispatchEvent(new Event('ride-change')); needs = true; return rideLabel(follow); }
 let rideRing = null;
 function followStep(dt) { if (rideRing) rideRing.visible = !!(follow && follow.has); if (!follow) return; if (!follow.has) { ride(null); return; }
   if (!rideRing) { rideRing = new THREE.Mesh(new THREE.RingGeometry(R * .55, R * .75, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf5d37a, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide })); rideRing.renderOrder = 5; scene.add(rideRing); }
-  { const ph = performance.now() / 1000, sc = 1 + 0.18 * Math.sin(ph * 4); rideRing.position.copy(follow.pos); rideRing.position.y += follow.kind === 'sea' ? 1.6 : .6; rideRing.scale.setScalar(sc * (follow.kind === 'air' ? 1.6 : 1)); rideRing.material.opacity = .65 + .3 * Math.sin(ph * 4); }
+  { const ph = performance.now() / 1000, sc = 1 + 0.18 * Math.sin(ph * 4); rideRing.position.copy(follow.pos); rideRing.position.y += follow.kind === 'sea' ? 1.6 : .6; rideRing.scale.setScalar(sc * (follow.kind === 'air' ? 1.6 : follow.kind === 'road' ? .45 : 1)); rideRing.material.opacity = .65 + .3 * Math.sin(ph * 4); }
   const tg = controls.target, want = follow.pos.clone(); if (follow.kind !== 'air') want.y = 0; else want.y *= 0.6;
   const k = performance.now() - follow.t0 < 1200 ? Math.min(1, dt * 4) : Math.min(1, dt * 10), d = want.sub(tg).multiplyScalar(k);
   tg.add(d); camera.position.add(d);
