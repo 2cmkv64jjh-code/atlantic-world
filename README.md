@@ -357,3 +357,7 @@ A UI-driven play-through as the USA (1776–1866, 18 turns) turned up:
 - If you let the South go, the Confederate States appear in Diplomacy as a hostile neighbour (relations 15), with population, GDP and strength measured from the land they hold (1861: 8.7M people, $39B, strength 64; the real figure was about 9.1M).
 - A war against a breakaway state is fought for whole regions: each victory takes at least a third of its land, and it is annexed outright once it is down to about 260 tiles and you are stronger. In the test, four victories reunited the country (1,755 → 2,482 tiles, 21M → 29.8M people). Defeats still cost tiles, as in any war.
 - Buying land back needs relations of 40 or more, as with any neighbour.
+
+## Round: phone check
+- `tools/phone_panels.py` opens every main panel at 390×844 (Research, Civics, Build, Diplomacy, Nation, World, Cities, Advisors, Help, a city, Start, Nation pick). It saves screenshots to /tmp/ph and reports elements that spill past the screen edge.
+- Only the wide tables needed a fix (World powers, Explorer): on phones their first column stays pinned while the numbers scroll sideways, with tighter type. All other panels fit.
