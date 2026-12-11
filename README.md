@@ -361,3 +361,11 @@ A UI-driven play-through as the USA (1776–1866, 18 turns) turned up:
 ## Round: phone check
 - `tools/phone_panels.py` opens every main panel at 390×844 (Research, Civics, Build, Diplomacy, Nation, World, Cities, Advisors, Help, a city, Start, Nation pick). It saves screenshots to /tmp/ph and reports elements that spill past the screen edge.
 - Only the wide tables needed a fix (World powers, Explorer): on phones their first column stays pinned while the numbers scroll sideways, with tighter type. All other panels fit.
+
+## Round: keeping what history took away
+Choices can now keep a region on the map for the rest of the game, through a `hold` key, the reverse of `cede`:
+- **Mexico 1836:** "Grant Texas self-rule within Mexico" keeps Texas, bounded by the Rio Grande, the New Mexico line, the Red River and the panhandle: San Antonio, Houston, Dallas, Austin, El Paso, Amarillo and Lubbock.
+- **Netherlands 1830:** "Grant the south self-rule" keeps Brussels, Antwerp and Liège.
+- **Denmark 1814:** "Back a Norwegian rising" keeps Norway.
+- **Sweden 1905:** "Mobilise the army" keeps the union with Norway (the data shows Norway as its own state, so this takes Norway's tiles).
+Borders are taken from the year before the event, since the map's snapshot for that year already shows the loss. The event card says the region stays. `tools/hold_check.py` tests all four.

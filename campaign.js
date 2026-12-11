@@ -355,7 +355,7 @@ function nextEvent() {
   { const kk = EV_KINDS.find(([re]) => re.test(e.t)); sfx(kk ? ({ Conflict: 'conflict', Disaster: 'disaster', Society: 'society', Diplomacy: 'diplomacy' })[kk[3]] : 'event'); }
   $('#modal').className = 'modal open';
   $('#modal').innerHTML = `<div class="card ev">${evBanner(e)}<div class="kicker">${e.y}${e.proj ? ' · projected scenario' : ''}</div><h2>${esc(e.t)}</h2><p>${esc(e.x)}</p>
-  <div class="choices">${e.c.map((c, j) => `<button onclick="chooseEvent(${k},${j})"><b>${esc(c.t)}</b>${c.h ? '<span class="hist">★ What really happened</span>' : ''}<em>${c.cede ? `the ${esc(c.cede)} leave your nation with their land and cities · ` : ''}${effText(relEff(e, c))}</em></button>`).join('')}</div>${e.c.some(c => c.h) ? '<p class="note">Economy, population and life-expectancy effects are shown relative to what really happened, which the data already includes.</p>' : ''}</div>`;
+  <div class="choices">${e.c.map((c, j) => `<button onclick="chooseEvent(${k},${j})"><b>${esc(c.t)}</b>${c.h ? '<span class="hist">★ What really happened</span>' : ''}<em>${c.cede ? `the ${esc(c.cede)} leave your nation with their land and cities · ` : ''}${c.hold ? `${esc(c.hold)} stays in your nation for good · ` : ''}${effText(relEff(e, c))}</em></button>`).join('')}</div>${e.c.some(c => c.h) ? '<p class="note">Economy, population and life-expectancy effects are shown relative to what really happened, which the data already includes.</p>' : ''}</div>`;
 }
 // A medal with the person's initials and their field's emblem (no likeness: the people are real, the art is not a portrait)
 function gpMedal(p, K) {
@@ -403,6 +403,17 @@ function relEff(e, c) { const h = e.c.find(x => x.h); if (!h) return c.eff; cons
 // a choice that gives up a region: the tiles leave your nation and go to a new state on the map
 const CEDE_REGIONS = { 'Confederate States': ([lon, lat]) => // the eleven states of the Confederacy, without West Virginia, Kentucky, Maryland or the western territories
   (lat < 36.55 && lon > -106.6) || (lat >= 36.55 && lat < 39.4 && lon > -83.7 && lon < -75.2 && !(lat > 38.3 && lon > -77.6) && (lon > -80.0 || lat < 37.4)) };
+// a choice that keeps a region history took away: those tiles stay yours for the rest of the game, whatever later borders say
+const lerpLon = (pts, lat) => { for (let i = 1; i < pts.length; i++) if (lat <= pts[i][0]) { const [a0, b0] = pts[i - 1], [a1, b1] = pts[i]; return b0 + (b1 - b0) * Math.max(0, Math.min(1, (lat - a0) / (a1 - a0))); } return pts[pts.length - 1][1]; };
+const HOLD_REGIONS = {
+  'Texas': ([lon, lat]) => lon < -93.5 && lon > (lat <= 32 ? -106.6 : -103.06) && lat < (lon < -100 ? 36.55 : 34.2) && lat > 25.9 + (lon + 97.2) * -0.634, // the Rio Grande, the New Mexico line, the Red River and the panhandle
+  'the southern provinces (Belgium)': ([lon, lat]) => lon > 2.5 && lon < 6.5 && lat > 49.4 && lat < 51.5,
+  'Norway': ([lon, lat]) => lat > 57.9 && lon > 4 && (lat > 69.1 || lon < lerpLon([[58.9, 11.4], [61, 12.5], [63, 12.2], [65, 14.2], [67, 16.3], [68.4, 18.6], [69.1, 20.6]], lat)) };
+const HOLD_ALSO = { 'Norway': ['NOR'] }; // the data shows the Swedish–Norwegian union as two states: keeping the union takes Norway's own tiles
+function holdRegion(name) { const f = HOLD_REGIONS[name]; if (!f) return; const t0 = state.year - 1, si = snapIndex(t0), also = new Set((HOLD_ALSO[name] || []).map(c => G.pnames.indexOf(c)));
+  const cand = new Set(effHexes(t0)); if (also.size) for (let i = 0; i < N; i++) if (also.has(polAt(si, i))) cand.add(i); // as the borders stood the year before
+  const hx = [...cand].filter(h => isLand(h) && f(llOf(h)));
+  for (const h of hx) if (state.gains[h] == null) state.gains[h] = 1; terrChanged(); logMsg(`You keep ${name}: ${hx.length} tiles stay in your nation.`); toast(`${name} stays in your nation · ${hx.length} tiles`); }
 function cedeRegion(name) { const pid = G.pnames.indexOf(name), f = CEDE_REGIONS[name]; if (pid < 0 || !f) return;
   const hx = effHexes(state.year).filter(h => isLand(h) && f(llOf(h))); if (!hx.length) return;
   const lostC = CITIES.filter(c => hx.includes(c.h) && cityPop(c, state.year) > 0).sort((a, b) => cityPop(b, state.year) - cityPop(a, state.year)).slice(0, 4).map(c => c.n);
@@ -411,7 +422,7 @@ function chooseEvent(k, j) {
   const e = EVENTS[k], c = e.c[j]; state.evDone[k] = 1; state.queue.shift();
   if (!c.h && e.c.some(x => x.h)) mark(e.y, 'div', `${e.t}: ${c.t}`);
   applyEff(relEff(e, c), /War|Invade|Revolution|Revolt/.test(e.t)); logMsg(`${e.t}: ${c.t}${c.h ? '' : ' (history diverges)'}.`);
-  if (c.cede) cedeRegion(c.cede);
+  if (c.cede) cedeRegion(c.cede); if (c.hold) holdRegion(c.hold);
   saveGame(); refreshHUD(); nextEvent();
 }
 
