@@ -297,3 +297,13 @@ More border fixes: French Algiers from 1830 and the whole Regency by 1847, Serbi
   - historic ports and capitals, such as Bristol, Nantes, Cádiz, Königsberg, Trieste, Bergen and Valletta
   - industrial boomtowns: Łódź, Donetsk, Dnipro and Rostov
   - planned towns of the 20th century: Wolfsburg, Eisenhüttenstadt, Milton Keynes, Almere, Togliatti and Severodvinsk
+
+## Build your own lines
+The Build panel has a "Railways & motorways" section. It suggests the most useful links between your cities that aren't connected yet, weighing population against distance:
+- railways after the railway is invented
+- motorways after the assembly line
+- high-speed lines after the PC, between cities of at least 500k
+
+A line costs about a turn's production or more, depending on its length. Once built, it adds production like the real network, and trains or traffic run on it in 3D and 2D (`state.customNet`, `lineOptions`, `buildLine`). The chronicle and log record each one.
+
+There are 14 more events (199 in all), and boomtowns now grow more gradually after their founding (Gary 8k in 1910, 35k in 1920).

@@ -353,6 +353,9 @@ let netKey0 = '', airY0 = null;
 const airOpen = k => airY0 ? airY0[k] : AIR[k][2];
 function retime() { // routes follow the campaign's own dates (inventions ahead of history open them early)
   if (typeof netOpenByName !== 'function' || typeof siteSpanKey !== 'function') return; const k = siteSpanKey() + ':' + (typeof state !== 'undefined' && state ? state.year : 0); if (k === netKey0) return; netKey0 = k;
+  if (typeof state !== 'undefined' && state && state.customNet) for (const c of state.customNet) { const key = c.kind + ':' + c.a + '|' + c.b; if (railPaths.some(r => r.ck === key) || roadPaths.some(r => r.ck === key)) continue; // lines the player built
+    const p = routePath(c.a, c.b); if (!p || p.length < 2) continue;
+    if (c.kind === 'motorway') roadPaths.push({ ...smoothPath(p, -R * .34), y0: c.y, y00: c.y, kind: 'motorway', a: c.a, b: c.b, ck: key }); else railPaths.push({ ...smoothPath(p, c.kind === 'hsr' ? R * .16 : 0), y0: c.y, y00: c.y, hsr: c.kind === 'hsr', a: c.a, b: c.b, ck: key }); }
   for (const r of railPaths) r.y0 = netOpenByName(r.a, r.b, r.y00, r.hsr ? 'hsr' : 'rail'); airY0 = AIR.map(([a, b, y0]) => netOpenByName(a, b, y0, y0 >= 1958 ? 'jet' : 'air')); for (const r of roadPaths) r.y0 = netOpenByName(r.a, r.b, r.y00, r.kind); }
 function updateGround(t) {
   ensureRails(); retime(); const ra = railPaths.filter(r => LAYERS.rail && t >= r.y0), ro = roadPaths.filter(r => LAYERS.road && roadOn(r, t)), key = ra.length + ':' + ro.map(r => r.kind[0]).join('') + ':' + (t >= 1920);

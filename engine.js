@@ -136,7 +136,7 @@ function cityPop(c, t) {
   const Y = [1700, 1750, 1800, 1850, 1900, 1950, 2000, 2025, 2060];
   if (t <= 1700) return c.p[0];
   for (let k = 0; k < 8; k++) if (t <= Y[k + 1]) { const a = c.p[k], b = c.p[k + 1], u = (t - Y[k]) / (Y[k + 1] - Y[k]);
-    if (a <= 0) { if (c.f && c.f >= Y[k] && c.f < Y[k + 1]) return t < c.f ? 0 : Math.max(0.3, b * Math.pow((t - c.f) / (Y[k + 1] - c.f), 0.7)); // a boomtown grows fast from its founding
+    if (a <= 0) { if (c.f && c.f >= Y[k] && c.f < Y[k + 1]) return t < c.f ? 0 : Math.max(0.3, b * Math.pow((t - c.f) / (Y[k + 1] - c.f), 1.15)); // a boomtown grows fast from its founding
       return u > 0.85 ? b * (u - 0.85) / 0.15 * 0.3 : 0; }
     return Math.exp(Math.log(a) * (1 - u) + Math.log(Math.max(b, 0.1)) * u); }
   return c.p[8];

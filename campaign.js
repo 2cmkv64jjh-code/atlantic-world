@@ -139,7 +139,7 @@ function siteSpan(s) { // [opens, closes (0 = still working)] in your timeline
   let b = y1; if (y1) { if ((state.dq || []).includes(name)) b = 9999; else if (state.siteKeep && state.siteKeep[name] > 0) b = state.siteKeep[name]; }
   return [a, b];
 }
-function siteSpanKey() { return mode === 'campaign' && state ? Object.keys(state.techs || {}).length + ':' + JSON.stringify(state.siteKeep || {}) + (state.dq || []).join() : 'x'; }
+function siteSpanKey() { return mode === 'campaign' && state ? Object.keys(state.techs || {}).length + ':' + (state.customNet || []).length + ':' + JSON.stringify(state.siteKeep || {}) + (state.dq || []).join() : 'x'; }
 const SITE_DEC = {
   coal: [{ t: 'Close the pits, as history did', eff: { stab: -3 }, keep: 0, h: 1 }, { t: 'Subsidise them for twenty more years', eff: { e: -0.5, stab: 2 }, keep: 20 }, { t: 'Close them and retrain the miners', eff: { stab: -1, sm: 0.03 }, keep: 0, from: 1960 }],
   oil: [{ t: 'Let the field close, as history did', eff: {}, keep: 0, h: 1 }, { t: 'Drill deeper for twenty more years', eff: { prod: -1 }, keep: 20 }],
@@ -181,8 +181,10 @@ function netRoutes() { if (window._netR) return window._netR; const R2 = [];
   if (typeof AIR_ROUTES !== 'undefined') for (const [a, b, y0] of AIR_ROUTES) R2.push({ a, b, y0, kind: y0 >= 1958 ? 'jet' : 'air' });
   R2.forEach(r => { r.A = CITIES.find(c => c.n === r.a); r.B = CITIES.find(c => c.n === r.b); }); return (window._netR = R2.filter(r => r.A && r.B)); }
 let netCache = null;
+function allRoutes() { const base = netRoutes(); if (!state || !state.customNet || !state.customNet.length) return base;
+  return base.concat(state.customNet.map(c => ({ a: c.a, b: c.b, y0: c.y, kind: c.kind, custom: 1, A: CITIES.find(x => x.n === c.a), B: CITIES.find(x => x.n === c.b) })).filter(r => r.A && r.B)); }
 function netOpen(r) { // the year a route opens in your timeline
-  if (mode !== 'campaign' || !state || !state.techs) return r.y0;
+  if (mode !== 'campaign' || !state || !state.techs || r.custom) return r.y0;
   const key = state.year + ':' + Object.keys(state.techs).length; if (!netCache || netCache.key !== key) netCache = { key, m: new Map(), hx: new Set(effHexes(state.year)) };
   if (netCache.m.has(r)) return netCache.m.get(r);
   let y = r.y0; const id = NET_TECH[r.kind], T = id && TECHS.find(x => x.id === id), d = T && state.techs[id];
@@ -190,7 +192,7 @@ function netOpen(r) { // the year a route opens in your timeline
   netCache.m.set(r, y); return y;
 }
 function netOn(r, t) { return t >= netOpen(r) && (!r.y1 || t <= r.y1); }
-function ownedNetwork(t = state.year) { const hs = new Set(effHexes(t)); return netRoutes().filter(r => netOn(r, t) && (hs.has(r.A.h) || hs.has(r.B.h))); }
+function ownedNetwork(t = state.year) { const hs = new Set(effHexes(t)); return allRoutes().filter(r => netOn(r, t) && (hs.has(r.A.h) || hs.has(r.B.h))); }
 function networkBonus(t) { return Math.min(0.12, ownedNetwork(t).reduce((a, r) => a + NET_PROD[r.kind], 0)); }
 window.netOpenByName = (a, b, y0, kind) => { const r = netRoutes().find(x => x.a === a && x.b === b && x.y0 === y0 && (kind ? x.kind === kind : true)); return r ? netOpen(r) : y0; };
 function regionSites(hx, t = state.year) { // working sites a region would bring with it
@@ -304,7 +306,7 @@ function endTurn() {
   { const hs = new Set(effHexes(state.year)); // cities that appear inside your borders this turn
     for (const cc of CITIES) if (hs.has(cc.h) && cityPop(cc, t) < 1 && cityPop(cc, state.year) >= 1) toast(`🏙 A new city: <b>${esc(cc.n)}</b>${cc.f ? ', founded ' + cc.f : ''}`); }
   { const hs = new Set(effHexes(state.year)), opened = {}; // new railways, roads and air routes in your territory
-    for (const r of netRoutes()) { if (!(hs.has(r.A.h) || hs.has(r.B.h))) continue; const y = netOpen(r); if (y > t && y <= state.year) (opened[r.kind] = opened[r.kind] || []).push(r.a + '–' + r.b + (y < r.y0 ? ` (${r.y0 - y} yrs early)` : '')); }
+    for (const r of allRoutes()) { if (r.custom || !(hs.has(r.A.h) || hs.has(r.B.h))) continue; const y = netOpen(r); if (y > t && y <= state.year) (opened[r.kind] = opened[r.kind] || []).push(r.a + '–' + r.b + (y < r.y0 ? ` (${r.y0 - y} yrs early)` : '')); }
     const NM = { rail: 'railway', hsr: 'high-speed line', road: 'highway', motorway: 'motorway', trail: 'road', air: 'air route', jet: 'jet route' };
     for (const [k, list] of Object.entries(opened)) toast(`${NET_ICON[k]} ${list.length > 1 ? list.length + ' new ' + NM[k] + 's' : 'New ' + NM[k]}: ${list.slice(0, 4).map(esc).join(' · ')}${list.length > 4 ? ' …' : ''}`); }
   state.dq = state.dq || []; state.siteKeep = state.siteKeep || {};
@@ -444,11 +446,30 @@ function showBuild() {
     ${av ? `<button ${state.prod >= c ? '' : 'disabled'} onclick="buildWonder('${w.id}')">Build · ${c.toFixed(0)} ⚒</button>` : ''}</div>`; }
   html += `</div><div class="sec">National Projects</div><div class="civics">`;
   for (const p of PROJECTS) { const c = projectCost(p); html += `<div class="civic"><b>${esc(p.n)}</b><em>${esc(p.d)}</em><span>Completed ${state.projects[p.id] || 0}×${p.id === 'army' ? ` · army strength ${Math.round(state.army || 0)}` : ''}</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildProject('${p.id}')">Build · ${c.toFixed(0)} ⚒</button></div>`; }
+  { const L = lineOptions(); html += `</div><div class="sec">Railways & motorways</div><p class="note">Lay your own lines between your cities. Each adds production like the real network, and trains and traffic run on it.</p><div class="civics">`;
+    html += L.length ? L.map(o => { const c = lineCost(o.kind, o.A, o.B); return `<div class="civic"><b>${NET_ICON[o.kind]} ${LINE_KIND[o.kind].n}: ${esc(o.A.n)}–${esc(o.B.n)}</b><em>+${(NET_PROD[o.kind] * 100).toFixed(2)}% production</em><span>${Math.round(o.d)} tiles · links ${fmtN(cityPop(o.A, state.year) * 1000)} and ${fmtN(cityPop(o.B, state.year) * 1000)} people</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildLine('${o.kind}','${o.A.n.replace(/'/g, "\\'")}','${o.B.n.replace(/'/g, "\\'")}')">Build · ${c.toFixed(0)} ⚒</button></div>`; }).join('')
+      : `<p class="note">${state.techs.railway ? 'Your main cities are already linked.' : 'Discover the railway to lay lines.'}</p>`;
+    html += (state.customNet || []).length ? `<p class="note">Built so far: ${state.customNet.map(c => NET_ICON[c.kind] + ' ' + esc(c.a) + '–' + esc(c.b) + ' (' + c.y + ')').join(' · ')}</p>` : ''; }
   html += `</div><div class="sec">City Works</div><p class="note">Build parks, universities, stations, stadiums and skylines in individual cities — open a city to build there.</p><div class="list"><button onclick="showCities()">🏙 Choose a city<span>${worksBuilt()} works built</span></button>`;
   const owned = WONDERS.filter(w => state.wonders[w.id]);
   html += `</div><div class="sec">Completed wonders</div><div class="list">${owned.map(w => `<button onclick="showWonder(WONDERS[${WONDERS.indexOf(w)}])">★ ${esc(w.n)}<span>${state.wonders[w.id].who === 'player' ? 'yours' : 'rival'} · ${state.wonders[w.id].y}</span></button>`).join('') || '<i>None yet</i>'}</div>`;
   openPanel(html, 'wide');
 }
+// ---------- lay your own railways and motorways between your cities ----------
+const LINE_KIND = { rail: { tech: 'railway', n: 'Railway', k: 0.6 }, motorway: { tech: 'assembly', n: 'Motorway', k: 0.8 }, hsr: { tech: 'pc', n: 'High-speed line', k: 1.2 } };
+function lineCost(kind, A, B) { const y = yields(), hexes = Math.hypot(A.x - B.x, A.y - B.y) / HW; return Math.max(1, y.prod) * LINE_KIND[kind].k * (1 + hexes * 0.12); }
+function lineOptions() {
+  const t = state.year, cs = playerCities(t).filter(c => cityPop(c, t) >= 20).slice(0, 16), have = new Set(allRoutes().filter(r => netOn(r, t)).map(r => r.kind + ':' + [r.a, r.b].sort().join('|'))), out = [];
+  for (const kind of Object.keys(LINE_KIND)) { if (!state.techs[LINE_KIND[kind].tech]) continue;
+    for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) { const A = cs[i], B = cs[j], d = Math.hypot(A.x - B.x, A.y - B.y) / HW;
+      if (d > 16 || d < 1.5 || have.has(kind + ':' + [A.n, B.n].sort().join('|'))) continue; if (kind === 'hsr' && (cityPop(A, t) < 500 || cityPop(B, t) < 500)) continue;
+      out.push({ kind, A, B, d, v: Math.sqrt(cityPop(A, t) * cityPop(B, t)) / (d + 2) }); } }
+  const best = {}; out.sort((a, b) => b.v - a.v); return out.filter(o => { best[o.kind] = (best[o.kind] || 0) + 1; return best[o.kind] <= 3; });
+}
+function buildLine(kind, a, b) { const A = CITIES.find(c => c.n === a), B = CITIES.find(c => c.n === b), c = lineCost(kind, A, B); if (!A || !B || state.prod < c) return;
+  state.prod -= c; (state.customNet = state.customNet || []).push({ a, b, kind, y: state.year }); netCache = null; sfx('wonder');
+  mark(state.year, 'pol', `${LINE_KIND[kind].n} ${a}–${b}`); logMsg(`${NET_ICON[kind]} You built the ${LINE_KIND[kind].n.toLowerCase()} ${esc(a)}–${esc(b)}.`); toast(`${NET_ICON[kind]} ${LINE_KIND[kind].n} ${esc(a)}–${esc(b)} opens`);
+  saveGame(); refreshHUD(); if (typeof draw === 'function') draw(); showBuild(); }
 function buildWonder(id) { const w = WONDERS.find(x => x.id === id), c = wonderCost(w); if (state.prod < c) return; state.prod -= c; const cap = capital();
   state.wonders[id] = { who: 'player', y: state.year, wx: cap ? cap.x + R * 0.9 : w.x, wy: cap ? cap.y - R * 0.6 : w.yy };
   sfx('wonder'); mark(state.year, 'won', w.n + (state.year < w.y ? ` (${w.y - state.year} years early)` : ''));
