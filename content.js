@@ -247,7 +247,7 @@ const EVENTS = [
   {y:1853, who:['RUS','GBR','FRA','TUR'], t:'The Crimean War', x:'Russia and the Ottomans clash; Britain and France intervene.',
    c:[{t:'Fight', h:1, eff:{e:-3, stab:-3}}, {t:'Seek mediation', eff:{stab:-1}}]},
   {y:1861, who:['USA'], t:'The Civil War', x:'Eleven states secede over slavery.',
-   c:[{t:'Preserve the Union, end slavery', h:1, eff:{e:-6, pop:-2, stab:-6, cul:8}}, {t:'Let them go', eff:{pop:-28, e:-20, stab:-10}}]},
+   c:[{t:'Preserve the Union, end slavery', h:1, eff:{e:-6, pop:-2, stab:-6, cul:8}}, {t:'Let them go', cede:'Confederate States', eff:{pop:-2, e:-6, stab:-10}}]},
   {y:1861, who:['RUS'], t:'Emancipation of the Serfs', x:'23 million serfs await freedom.',
    c:[{t:'Emancipate', h:1, eff:{e:3, stab:-3, cul:4}}, {t:'Delay reform', eff:{stab:2, e:-2, sm:-0.05}}]},
   {y:1867, who:['CAN'], t:'Confederation', x:'The British North America Act creates the Dominion of Canada.',

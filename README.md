@@ -346,3 +346,9 @@ A 90-second guided flight from 1700 to 2060. It starts from the start screen or 
 - Once you have Flight, the build panel ("Railways, motorways & air routes") offers air routes from one of your big cities (100k+) to any big city (300k+), at home or abroad. Each adds production like the real network, and an airliner flies it on the 3D map.
 - Range follows the era (one tile ≈ 60 km): short hops before 1935 (Mexico City–Guadalajara), about 2,500 km from 1935 (Mexico City–Havana, St. Louis), US and Europe-wide from 1946, anywhere in the jet age (1958, or 1952 if you have the jet engine early). Transatlantic routes wait for the post-war airliners.
 - Ride along names your own routes and lines ("your airline", "your line"). The 3D map drops a previous game's player-built lines when a new game starts.
+
+## Round: play-through fixes
+A UI-driven play-through as the USA (1776–1866, 18 turns) turned up:
+- **Secession now changes the map.** "Let them go" in the Civil War used to cost 28% of the population while the South stayed in your colours. Now the eleven Confederate states (without West Virginia, Kentucky, Maryland or the western territories) leave as the Confederate States, with Richmond, New Orleans, Charleston, Atlanta and Nashville. That is 727 tiles: population falls 29.8M → 21M and GDP $132B → $94B through the lost land itself, so the old flat penalty is gone. The choice says so on the card. A general `cede` choice key and `CEDE_REGIONS` make this reusable for other events.
+- A chart error: sparklines drew the "projection" band with a negative width when the chart ended before 2025.
+- The nation panel's transport section showed +12% railways and +0.85% roads under a +12% total. It now says when the network is at its cap, and the build panel tells you when new lines only add to the map.

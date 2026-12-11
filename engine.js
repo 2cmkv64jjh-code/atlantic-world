@@ -80,7 +80,7 @@ async function loadData() {
       add(1830, (i, v, l) => v === ALG && box(l, 1.8, 4.3, 35.8, 37.2) ? FRA(1831) : P78[i] === SRB && CTY[i] === C('SRB') && l[1] > 43.6 ? SRB : undefined); // French Algiers; autonomous Principality of Serbia (Ottoman suzerainty)
       add(1859, (i, v, l) => P78[i] === ROU && CTY[i] === C('ROU') && !(l[0] > 28.0 && l[1] < 45.3) ? ROU : undefined); } // United Principalities (Romania), without Dobruja
     add(1832, (i, v) => P78[i] === GRE && CTY[i] === C('GRC') ? GRE : undefined); // Greece independent
-    let TX = G.pnames.indexOf('Republic of Texas'); if (TX < 0) { G.pnames.push('Republic of Texas'); TX = G.pnames.length - 1; }
+    let TX = G.pnames.indexOf('Republic of Texas'); if (TX < 0) { G.pnames.push('Republic of Texas'); TX = G.pnames.length - 1; } if (G.pnames.indexOf('Confederate States') < 0) G.pnames.push('Confederate States'); // only on the map if you let the South go
     add(1836, (i, v, l) => v === MXP && CTY[i] === usa && box(l, -106.6, -93.5, 25.8, 36.6) ? TX : undefined);
     add(1846, (i, v) => v === TX ? USP : undefined); // Texas joins the Union (Dec 1845)
     add(1848, (i, v) => v === MXP && CTY[i] === usa ? USP : undefined); // the Mexican Cession
@@ -475,7 +475,7 @@ function spark(values, years, markYear, opts = {}) {
   const Y = v => opts.log ? h - pad - (Math.log(v / vmin) / Math.log(vmax / vmin || 2)) * (h - 2 * pad) : h - pad - (v - vmin) / (vmax - vmin || 1) * (h - 2 * pad);
   const series = Array.isArray(values[0]) ? values : [values]; const cols = opts.cols || ['#ffd166', '#7fb3ff'];
   let svg = `<svg viewBox="0 0 ${w} ${h}" class="spark" preserveAspectRatio="none">`;
-  const projX = X(2025); svg += `<rect x="${projX}" y="0" width="${w - projX}" height="${h}" fill="rgba(255,255,255,0.05)"/><text x="${w - 4}" y="11" text-anchor="end" class="sp-l">projection</text>`;
+  const projX = X(2025); if (projX < w - pad) svg += `<rect x="${Math.max(0, projX)}" y="0" width="${w - Math.max(0, projX)}" height="${h}" fill="rgba(255,255,255,0.05)"/><text x="${w - 4}" y="11" text-anchor="end" class="sp-l">projection</text>`; // only when the chart reaches past 2025
   series.forEach((vals, k) => { const pts = vals.map((v, j) => v == null ? null : `${X(years[j]).toFixed(1)},${Y(Math.max(v, vmin)).toFixed(1)}`).filter(Boolean).join(' ');
     svg += `<polyline points="${pts}" fill="none" stroke="${cols[k]}" stroke-width="${k ? 1.5 : 2}" ${k ? 'stroke-dasharray="4 3"' : ''}/>`; });
   if (markYear != null) svg += `<line x1="${X(markYear)}" x2="${X(markYear)}" y1="0" y2="${h}" stroke="#fff" stroke-opacity=".5"/>`;

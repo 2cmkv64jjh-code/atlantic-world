@@ -355,7 +355,7 @@ function nextEvent() {
   { const kk = EV_KINDS.find(([re]) => re.test(e.t)); sfx(kk ? ({ Conflict: 'conflict', Disaster: 'disaster', Society: 'society', Diplomacy: 'diplomacy' })[kk[3]] : 'event'); }
   $('#modal').className = 'modal open';
   $('#modal').innerHTML = `<div class="card ev">${evBanner(e)}<div class="kicker">${e.y}${e.proj ? ' · projected scenario' : ''}</div><h2>${esc(e.t)}</h2><p>${esc(e.x)}</p>
-  <div class="choices">${e.c.map((c, j) => `<button onclick="chooseEvent(${k},${j})"><b>${esc(c.t)}</b>${c.h ? '<span class="hist">★ What really happened</span>' : ''}<em>${effText(relEff(e, c))}</em></button>`).join('')}</div>${e.c.some(c => c.h) ? '<p class="note">Economy, population and life-expectancy effects are shown relative to what really happened, which the data already includes.</p>' : ''}</div>`;
+  <div class="choices">${e.c.map((c, j) => `<button onclick="chooseEvent(${k},${j})"><b>${esc(c.t)}</b>${c.h ? '<span class="hist">★ What really happened</span>' : ''}<em>${c.cede ? `the ${esc(c.cede)} leave your nation with their land and cities · ` : ''}${effText(relEff(e, c))}</em></button>`).join('')}</div>${e.c.some(c => c.h) ? '<p class="note">Economy, population and life-expectancy effects are shown relative to what really happened, which the data already includes.</p>' : ''}</div>`;
 }
 // A medal with the person's initials and their field's emblem (no likeness: the people are real, the art is not a portrait)
 function gpMedal(p, K) {
@@ -400,10 +400,18 @@ function chooseGreat(id, j) {
 // Real data already contains what happened, so economy/population/life-expectancy effects are applied relative to the historical choice.
 const REL = ['e', 'pop', 'le'];
 function relEff(e, c) { const h = e.c.find(x => x.h); if (!h) return c.eff; const o = { ...c.eff }; for (const k of REL) { const v = (c.eff[k] || 0) - (h.eff[k] || 0); if (v) o[k] = +v.toFixed(2); else delete o[k]; } return o; }
+// a choice that gives up a region: the tiles leave your nation and go to a new state on the map
+const CEDE_REGIONS = { 'Confederate States': ([lon, lat]) => // the eleven states of the Confederacy, without West Virginia, Kentucky, Maryland or the western territories
+  (lat < 36.55 && lon > -106.6) || (lat >= 36.55 && lat < 39.4 && lon > -83.7 && lon < -75.2 && !(lat > 38.3 && lon > -77.6) && (lon > -80.0 || lat < 37.4)) };
+function cedeRegion(name) { const pid = G.pnames.indexOf(name), f = CEDE_REGIONS[name]; if (pid < 0 || !f) return;
+  const hx = effHexes(state.year).filter(h => isLand(h) && f(llOf(h))); if (!hx.length) return;
+  const lostC = CITIES.filter(c => hx.includes(c.h) && cityPop(c, state.year) > 0).sort((a, b) => cityPop(b, state.year) - cityPop(a, state.year)).slice(0, 4).map(c => c.n);
+  giveTiles(hx, pid); logMsg(`The ${name} leave: ${hx.length} tiles${lostC.length ? ' incl. ' + lostC.join(', ') : ''}.`); toast(`${name} secede · ${hx.length} tiles leave your nation`); }
 function chooseEvent(k, j) {
   const e = EVENTS[k], c = e.c[j]; state.evDone[k] = 1; state.queue.shift();
   if (!c.h && e.c.some(x => x.h)) mark(e.y, 'div', `${e.t}: ${c.t}`);
   applyEff(relEff(e, c), /War|Invade|Revolution|Revolt/.test(e.t)); logMsg(`${e.t}: ${c.t}${c.h ? '' : ' (history diverges)'}.`);
+  if (c.cede) cedeRegion(c.cede);
   saveGame(); refreshHUD(); nextEvent();
 }
 
@@ -446,7 +454,7 @@ function showBuild() {
     ${av ? `<button ${state.prod >= c ? '' : 'disabled'} onclick="buildWonder('${w.id}')">Build · ${c.toFixed(0)} ⚒</button>` : ''}</div>`; }
   html += `</div><div class="sec">National Projects</div><div class="civics">`;
   for (const p of PROJECTS) { const c = projectCost(p); html += `<div class="civic"><b>${esc(p.n)}</b><em>${esc(p.d)}</em><span>Completed ${state.projects[p.id] || 0}×${p.id === 'army' ? ` · army strength ${Math.round(state.army || 0)}` : ''}</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildProject('${p.id}')">Build · ${c.toFixed(0)} ⚒</button></div>`; }
-  { const L = lineOptions(); html += `</div><div class="sec">Railways, motorways & air routes</div><p class="note">Lay your own lines between your cities, or open air routes from them to big cities anywhere. Each adds production like the real network, and trains, traffic and airliners run on it.</p><div class="civics">`;
+  { const L = lineOptions(); html += `</div><div class="sec">Railways, motorways & air routes</div><p class="note">Lay your own lines between your cities, or open air routes from them to big cities anywhere. Each adds production like the real network, and trains, traffic and airliners run on it.${networkBonus(state.year) >= 0.12 - 1e-9 ? ' <b>Your network already adds the most it can (+12%)</b>, so new lines now only add to the map.' : ''}</p><div class="civics">`;
     html += L.length ? L.map(o => { const c = lineCost(o.kind, o.A, o.B); return `<div class="civic"><b>${NET_ICON[o.kind]} ${LINE_KIND[o.kind].n}: ${esc(o.A.n)}–${esc(o.B.n)}</b><em>+${(NET_PROD[o.kind] * 100).toFixed(2)}% production</em><span>${Math.round(o.d)} tiles${o.abroad ? ' · international' : ''} · links ${fmtN(cityPop(o.A, state.year) * 1000)} and ${fmtN(cityPop(o.B, state.year) * 1000)} people</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildLine('${o.kind}','${o.A.n.replace(/'/g, "\\'")}','${o.B.n.replace(/'/g, "\\'")}')">Build · ${c.toFixed(0)} ⚒</button></div>`; }).join('')
       : `<p class="note">${state.techs.railway ? 'Your main cities are already linked.' : 'Discover the railway to lay lines.'}</p>`;
     html += (state.customNet || []).length ? `<p class="note">Built so far: ${state.customNet.map(c => NET_ICON[c.kind] + ' ' + esc(c.a) + '–' + esc(c.b) + ' (' + c.y + ')').join(' · ')}</p>` : ''; }
@@ -516,7 +524,8 @@ function showNation() {
   ${state.gpDone && Object.keys(state.gpDone).length ? `<div class="sub">Great people: ${Object.keys(state.gpDone).map(id => { const p = GREAT.find(x => x.id === id); return p ? GREAT_KIND[p.k].i + ' ' + esc(p.n) : ''; }).join(' · ')}</div>` : ''}
   <div class="sub">Technologies ahead of history: <b>${lead.ahead}</b> · more than 25 years behind: <b>${lead.lag}</b> · active districts in your cities: <b>${y.d.n}</b></div>`;
   { const NW = ownedNetwork(); if (NW.length) { const c = k => NW.filter(r => r.kind === k).length, nb = Math.min(0.12, NW.reduce((a, r) => a + NET_PROD[r.kind], 0));
-    html += `<div class="sec">Transport network · +${(nb * 100).toFixed(1)}% production</div><div class="res">${[['rail', 'Railways'], ['hsr', 'High-speed lines'], ['motorway', 'Motorways'], ['road', 'Highways'], ['trail', 'Old roads & trails'], ['air', 'Air routes'], ['jet', 'Jet routes']].filter(([k]) => c(k)).map(([k, n]) => `<div><i>${NET_ICON[k]}</i><b>${c(k)} ${n.toLowerCase()}</b><span>+${(c(k) * NET_PROD[k] * 100).toFixed(2)}%${NW.some(r => r.kind === k && netOpen(r) < r.y0) ? ' · some opened early' : ''}</span></div>`).join('')}</div>`; } }
+    const rawNB = NW.reduce((a, r) => a + NET_PROD[r.kind], 0); html += `<div class="sec">Transport network · +${(nb * 100).toFixed(1)}% production${rawNB > nb + 1e-9 ? ' (the most a network can add)' : ''}</div>`;
+    html += `<div class="res">${[['rail', 'Railways'], ['hsr', 'High-speed lines'], ['motorway', 'Motorways'], ['road', 'Highways'], ['trail', 'Old roads & trails'], ['air', 'Air routes'], ['jet', 'Jet routes']].filter(([k]) => c(k)).map(([k, n]) => `<div><i>${NET_ICON[k]}</i><b>${c(k)} ${n.toLowerCase()}</b><span>+${(c(k) * NET_PROD[k] * 100).toFixed(2)}%${NW.some(r => r.kind === k && netOpen(r) < r.y0) ? ' · some opened early' : ''}</span></div>`).join('')}</div>`; } }
   { const R = ownedResources(); if (R.length) html += `<div class="sec">Resources in your territory · +${(Math.min(0.2, R.reduce((a, r) => a + r.prod, 0)) * 100).toFixed(1)}% production</div><div class="res">${R.map(r => `<div><i>${RES_KIND[r.kind][0]}</i><b>${esc(r.name)}</b><span>${r.n} tile${r.n > 1 ? 's' : ''} · +${(r.prod * 100).toFixed(1)}%${r.y1 ? ' · until ' + r.y1 : ''}</span></div>`).join('')}</div>`; }
   if (H.length > 1) { const yrs = H.map(h => h.y); html += `<div class="sec">GDP: your timeline <span class="k1">━</span> vs real history <span class="k2">┅</span></div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}`; }
   html += `<div class="sec">Ambitions · +${AMB_PTS} legacy each, your nation's own +${NAT_AMB_PTS}</div>${ambitionsHTML()}`;
