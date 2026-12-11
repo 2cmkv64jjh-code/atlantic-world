@@ -313,3 +313,8 @@ A 90-second guided flight from 1700 to 2060. It starts from the start screen or 
 - **Scenes:** 15 shots (`TOUR`), from the Atlantic of sail, New France, coal and steam, independence and 1789, through the first railway, the transcontinental, the great migration, the Great War and recovery, to the jet age, the Sun Belt, Europe's night lights, today and 2060.
 - **Motion:** the camera glides between them (`V3.glide`: eased target, distance and heading, with a lift on long moves) while the years run. Cities, borders, networks and traffic grow on their own, and night lights switch on for the last shots.
 - **Screen:** captions appear over a dark gradient and the map's own controls hide. Stop, Escape or a tap ends the tour, and the 2D map pans and zooms on phones.
+
+## Round: real railways in the city view
+- The 3D city view now lays one track per real line leaving the city that year (RAIL_LINES plus your own built lines), each pointing toward the city it goes to, with trains running out and back. High-speed lines get white high-speed trainsets from the 1980s.
+- The "What you're seeing" panel names the lines and their opening years, e.g. Chicago 1900: Cleveland and Detroit (1852), Indianapolis, Milwaukee, St. Louis.
+- Google Fonts now load without blocking the page (desktop ready 3.6 s → 3.1 s).

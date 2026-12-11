@@ -1288,8 +1288,17 @@ function build(c, y) {
       if (parts.length) { const m = new THREE.Mesh(merge(parts), materials().v); m.castShadow = true; root.add(m);
         built.notes.push('Statues of your great people around the government square: ' + ppl.slice(0, 16).map(p => p.n).join(', ')); } } }
   // rail line
-  const hasRail = WK.terminus || WK.metro ? true : PZ ? T('railway') && popK > 40 : y >= 1830 && (ds.has('RAIL') || ds.has('INDUSTRY') && y >= 1840 || popK > 150 && y >= 1855);
-  if (hasRail) L.railway(root, Rc, built, systems, isWater, reserve);
+  // the real network: every line out of this city that is open this year (in a campaign, by your own dates)
+  const railTo = (() => { const out = [], open = (a, b, y0, k) => typeof window.netOpenByName === 'function' ? window.netOpenByName(a, b, y0, k) : y0;
+    const all = (typeof RAIL_LINES !== 'undefined' ? RAIL_LINES : []).map(([a, b, y0, k]) => ({ a, b, y0, hsr: k === 'hsr', y: open(a, b, y0, k === 'hsr' ? 'hsr' : 'rail') }))
+      .concat(typeof state !== 'undefined' && state && state.customNet ? state.customNet.filter(cn => cn.kind !== 'motorway').map(cn => ({ a: cn.a, b: cn.b, y0: cn.y, y: cn.y, hsr: cn.kind === 'hsr' })) : []);
+    for (const l of all) { if (l.y > y || (l.a !== c.n && l.b !== c.n)) continue; const o = CITIES.find(x => x.n === (l.a === c.n ? l.b : l.a)); if (!o) continue;
+      const ang = Math.atan2(o.y - c.y, o.x - c.x), same = out.find(q => Math.abs(Math.atan2(Math.sin(q.ang - ang), Math.cos(q.ang - ang))) < 0.45);
+      if (same) { if (l.hsr && !same.hsr) Object.assign(same, { hsr: true, to: o.n, y: Math.min(same.y, l.y) }); else if (!same.to2 && same.to !== o.n) same.to2 = o.n; continue; }
+      out.push({ ang, to: o.n, y: l.y, hsr: l.hsr }); }
+    out.sort((p, q) => (q.hsr - p.hsr) || (p.y - q.y)); return out.slice(0, 4).map(l => ({ ...l, to: l.to2 ? l.to + ' and ' + l.to2 : l.to })); })();
+  const hasRail = WK.terminus || WK.metro || railTo.length ? true : PZ ? T('railway') && popK > 40 : y >= 1860 && popK > 250;
+  if (hasRail) L.railway(root, Rc, built, systems, isWater, reserve, railTo);
 
   // ----- blocks & buildings -----
   const isNA = site.reg === 'na', growth = cityPop(c, y) / Math.max(0.1, cityPop(c, y - 10));
@@ -1977,27 +1986,37 @@ function landmarkKit(era, site, c, y, r) {
       v = v || 0; const [px, py, pz] = W(u, h + 0.5, v); M4.compose(P3.set(px, py, pz), Q.setFromEuler(E.set(pitch, ang + Math.PI / 2 + yaw, 0, 'YXZ')), S3.set(1, 1, 1)); m.setMatrixAt(i, M4); } m.instanceMatrix.needsUpdate = true; } });
     built.notes.push(era <= 2 ? 'Early airfield with propeller planes' : era === 3 ? 'Airport with jet airliners' : 'Vertiport with electric air taxis (projected)');
   };
-  // --- railway & trains ---
-  K.railway = (root, Rc, built, systems, isWater, reserve) => {
-    const ang = built.theta + Math.PI / 2 + 0.35, ca = Math.cos(ang), sa = Math.sin(ang), off = Rc * 0.18, L = Math.max(1500, Rc * 3);
-    const px = -sa * off, pz = ca * off, elevated = era === 4 ? 9 : 0; built.rail = { px, pz, ca, sa };
-    const bed = []; for (let s = -L; s < L; s += 20) { const x = px + ca * s, z = pz + sa * s; if (isWater(x, z)) continue; bed.push(at(paint(new THREE.BoxGeometry(20.5, 0.6, 7), '#6a6258'), x, 0.3 + elevated, z, 0, -ang)); if (elevated && Math.round(s) % 60 === 0) bed.push(at(paint(new THREE.BoxGeometry(2, elevated, 2), '#d8dcdc'), x, elevated / 2, z)); }
-    for (const o of [-1.5, 1.5]) for (let s = -L; s < L; s += 60) { const x = px + ca * s - sa * o, z = pz + sa * s + ca * o; bed.push(at(paint(new THREE.BoxGeometry(60, 0.4, 0.3), '#3a3a3a'), x, 0.8 + elevated, z, 0, -ang)); }
-    // station
-    const sx = px, sz = pz; bed.push(at(paint(new THREE.BoxGeometry(80, 12, 22), era >= 3 ? '#c9d3da' : '#b8ad98'), sx - sa * 18, 6, sz + ca * 18, 0, -ang)); bed.push(at(paint(new THREE.CylinderGeometry(10, 10, 80, 14, 1, false, 0, Math.PI), era >= 3 ? '#8fa6b8' : '#4a5a66'), sx, 10, sz, 0, -ang, Math.PI / 2));
+  // --- railway & trains: one track for each real line out of the city, laid toward the place it goes ---
+  K.railway = (root, Rc, built, systems, isWater, reserve, lines) => {
+    lines = lines && lines.length ? lines : [{ ang: built.theta + Math.PI / 2 + 0.35 }];
+    const a0 = lines[0].ang, off = Rc * 0.18, L = Math.max(1500, Rc * 3), elevated = era === 4 ? 9 : 0;
+    const sx = -Math.sin(a0) * off, sz = Math.cos(a0) * off; built.rail = { px: sx, pz: sz, ca: Math.cos(a0), sa: Math.sin(a0) };
+    const bed = [], baseKind = era === 1 || (era === 2 && built.y < 1925) ? 'steam' : era === 4 ? 'maglev' : 'electric';
+    // the station, along the first line
+    bed.push(at(paint(new THREE.BoxGeometry(80, 12, 22), era >= 3 ? '#c9d3da' : '#b8ad98'), sx - Math.sin(a0) * 18, 6, sz + Math.cos(a0) * 18, 0, -a0)); bed.push(at(paint(new THREE.CylinderGeometry(10, 10, 80, 14, 1, false, 0, Math.PI), era >= 3 ? '#8fa6b8' : '#4a5a66'), sx, 10, sz, 0, -a0, Math.PI / 2));
+    const GEO = {
+      steam: [merge([box(3, 3.2, 12, '#1d1d1f', 0, 1), cyl(1.6, 1.6, 9, '#1d1d1f', 0, 2.4, 0, 10).rotateX(Math.PI / 2).translate(0, 3.2, 1), cyl(0.6, 0.8, 3, '#1d1d1f', 0, 4.6, 4, 8), box(3.2, 3.5, 3.5, '#2a2016', 0, 2.6, -4), box(3.4, 0.6, 12.2, '#8a2a24', 0, 0.6)]), merge([box(3, 3, 12, '#5a2f24', 0, 1), box(3.2, 0.5, 12.4, '#2a2016', 0, 4)]), 13, 30, 6],
+      electric: [merge([box(3.2, 3.8, 18, era === 3 ? '#c43b2c' : '#3c5a3a', 0, 0.6), box(3.3, 1, 18.1, '#e8e0cc', 0, 2.6)]), merge([box(3.2, 3.6, 18, '#9aa1a8', 0, 0.6), box(3.3, 1, 18.1, '#e8e0cc', 0, 2.4)]), 19, 55, 8],
+      hsr: [merge([box(3.4, 3.4, 22, '#f4f6f6', 0, 0.6), box(3.5, 0.7, 22.1, '#b8262c', 0, 1.6), cone(1.8, 7, '#f4f6f6', 0, -1, 14.5, 4).rotateX(Math.PI / 2).translate(0, 2.2, 0)]), merge([box(3.4, 3.4, 22, '#f4f6f6', 0, 0.6), box(3.5, 0.7, 22.1, '#b8262c', 0, 1.6)]), 23, 120, 8],
+      maglev: [merge([box(3.4, 3.6, 24, '#f4f6f6', 0, 0.6), box(3.5, 1, 24.1, '#2a6db0', 0, 2.4), cone(1.9, 6, '#f4f6f6', 0, -1, 14, 4).rotateX(Math.PI / 2).translate(0, 2.4, 0)]), merge([box(3.4, 3.6, 24, '#f4f6f6', 0, 0.6), box(3.5, 1, 24.1, '#2a6db0', 0, 2.4)]), 25, 140, 8] };
+    const runs = [];
+    lines.forEach((ln, li) => { const ca = Math.cos(ln.ang), sa = Math.sin(ln.ang), kind = ln.hsr && era >= 3 ? 'hsr' : baseKind, s0 = li === 0 && lines.length === 1 ? -L : 0, el = kind === 'maglev' ? elevated : 0;
+      for (let s = s0; s < L; s += 20) { const x = sx + ca * s, z = sz + sa * s; if (isWater(x, z)) continue; bed.push(at(paint(new THREE.BoxGeometry(20.5, 0.6, 7), kind === 'hsr' ? '#8a8f94' : '#6a6258'), x, 0.3 + el, z, 0, -ln.ang)); if (el && Math.round(s) % 60 === 0) bed.push(at(paint(new THREE.BoxGeometry(2, el, 2), '#d8dcdc'), x, el / 2, z)); }
+      for (const o of [-1.5, 1.5]) for (let s = s0; s < L; s += 60) { const x = sx + ca * s - sa * o, z = sz + sa * s + ca * o; bed.push(at(paint(new THREE.BoxGeometry(60, 0.4, 0.3), '#3a3a3a'), x, 0.8 + el, z, 0, -ln.ang)); }
+      runs.push({ ca, sa, ang: ln.ang, kind, s0, el, n: li === 0 ? 2 : 1 }); });
     const m0 = mk(bed); root.add(m0); reserve(sx, sz, 40);
-    const kind = era === 1 || (era === 2 && built.y < 1925) ? 'steam' : era === 4 ? 'maglev' : 'electric';
-    const loco = kind === 'steam' ? merge([box(3, 3.2, 12, '#1d1d1f', 0, 1), cyl(1.6, 1.6, 9, '#1d1d1f', 0, 2.4, 0, 10).rotateX(Math.PI / 2).translate(0, 3.2, 1), cyl(0.6, 0.8, 3, '#1d1d1f', 0, 4.6, 4, 8), box(3.2, 3.5, 3.5, '#2a2016', 0, 2.6, -4), box(3.4, 0.6, 12.2, '#8a2a24', 0, 0.6)]) :
-      kind === 'maglev' ? merge([box(3.4, 3.6, 24, '#f4f6f6', 0, 0.6), box(3.5, 1, 24.1, '#2a6db0', 0, 2.4), cone(1.9, 6, '#f4f6f6', 0, -1, 14, 4).rotateX(Math.PI / 2).translate(0, 2.4, 0)]) : merge([box(3.2, 3.8, 18, era === 3 ? '#c43b2c' : '#3c5a3a', 0, 0.6), box(3.3, 1, 18.1, '#e8e0cc', 0, 2.6)]);
-    const car = kind === 'steam' ? merge([box(3, 3, 12, '#5a2f24', 0, 1), box(3.2, 0.5, 12.4, '#2a2016', 0, 4)]) : kind === 'maglev' ? merge([box(3.4, 3.6, 24, '#f4f6f6', 0, 0.6), box(3.5, 1, 24.1, '#2a6db0', 0, 2.4)]) : merge([box(3.2, 3.6, 18, '#9aa1a8', 0, 0.6), box(3.3, 1, 18.1, '#e8e0cc', 0, 2.4)]);
-    const trains = 2, cars = kind === 'steam' ? 6 : 8, ml = new THREE.InstancedMesh(loco, materials().vShiny, trains), mc = new THREE.InstancedMesh(car, materials().vShiny, trains * cars); ml.castShadow = mc.castShadow = true; root.add(ml, mc);
-    const stateT = [{ s: -L * 0.6, d: 1 }, { s: L * 0.5, d: -1 }]; const len = kind === 'steam' ? 13 : kind === 'maglev' ? 25 : 19, spd = kind === 'maglev' ? 140 : kind === 'steam' ? 30 : 55;
-    stateT.forEach(tr => { tr.e = { x: 0, z: 0 }; if (kind === 'steam') emitters.push({ ref: tr.e, h: 9 + elevated }); });
-    systems.push({ update: (dt) => { stateT.forEach((tr, ti) => { const near = Math.abs(tr.s) < 60; tr.s += tr.d * spd * dt * (near ? 0.35 : 1); if (tr.s > L) tr.s = -L; if (tr.s < -L) tr.s = L;
-      const o = tr.d > 0 ? 1.5 : -1.5, put = (mesh, idx, s) => { const x = px + ca * s - sa * o, z = pz + sa * s + ca * o; M4.compose(P3.set(x, 0.9 + elevated, z), Q.setFromEuler(E.set(0, -ang + Math.PI / 2 + (tr.d < 0 ? Math.PI : 0), 0)), S3.set(1, 1, 1)); mesh.setMatrixAt(idx, M4); return [x, z]; };
-      const [lx, lz] = put(ml, ti, tr.s); tr.e.x = lx + ca * 4 * tr.d; tr.e.z = lz + sa * 4 * tr.d; for (let k = 0; k < cars; k++) put(mc, ti * cars + k, tr.s - tr.d * len * (k + 1)); }); ml.instanceMatrix.needsUpdate = mc.instanceMatrix.needsUpdate = true; } });
-    built.landmarks.push({ k: 'RAILSTN', x: sx, z: sz }); built.notes.push(kind === 'steam' ? 'Steam trains and a railway station' : kind === 'maglev' ? 'Elevated maglev line (projected)' : 'Electric trains and a central station');
+    for (const run of runs) { const [loco, car, len, spd, cars] = GEO[run.kind], ml = new THREE.InstancedMesh(loco, materials().vShiny, run.n), mc = new THREE.InstancedMesh(car, materials().vShiny, run.n * cars); ml.castShadow = mc.castShadow = true; root.add(ml, mc);
+      const trs = Array.from({ length: run.n }, (_, k) => ({ s: k ? L * 0.5 : L * 0.8, d: k ? 1 : -1, e: { x: 0, z: 0 } })); if (run.kind === 'steam') trs.forEach(tr => emitters.push({ ref: tr.e, h: 9 + run.el }));
+      systems.push({ update: (dt) => { trs.forEach((tr, ti) => { const near = Math.abs(tr.s) < 90; tr.s += tr.d * spd * dt * (near ? 0.3 : 1);
+        if (tr.s > L) { if (run.s0 < 0) tr.s = -L; else tr.d = -1; } if (tr.s < run.s0) { if (run.s0 < 0) tr.s = L; else tr.d = 1; } // trains on a branch arrive, wait and go back out
+        const o = tr.d > 0 ? 1.5 : -1.5, put = (mesh, idx, s) => { const x = sx + run.ca * s - run.sa * o, z = sz + run.sa * s + run.ca * o; M4.compose(P3.set(x, 0.9 + run.el, z), Q.setFromEuler(E.set(0, -run.ang + Math.PI / 2 + (tr.d < 0 ? Math.PI : 0), 0)), S3.set(1, 1, 1)); mesh.setMatrixAt(idx, M4); return [x, z]; };
+        const [lx, lz] = put(ml, ti, tr.s); tr.e.x = lx + run.ca * 4 * tr.d; tr.e.z = lz + run.sa * 4 * tr.d; for (let k = 0; k < cars; k++) put(mc, ti * cars + k, tr.s - tr.d * len * (k + 1)); }); ml.instanceMatrix.needsUpdate = mc.instanceMatrix.needsUpdate = true; } }); }
+    built.landmarks.push({ k: 'RAILSTN', x: sx, z: sz });
+    const named = lines.filter(l => l.to); const hs = named.filter(l => l.hsr && era >= 3);
+    built.notes.push((baseKind === 'steam' ? 'Steam trains and a railway station' : baseKind === 'maglev' ? 'Elevated maglev line (projected)' : 'Electric trains and a central station') + (named.length ? ': lines to ' + named.map(l => l.to + (l.y ? ' (' + l.y + ')' : '')).join(', ') : ''));
+    if (hs.length) built.notes.push('High-speed trains to ' + hs.map(l => l.to).join(', '));
   };
+
   // --- windmills & turbines ---
   K.windmills = (root, systems, Rc, isWater, r, kind) => {
     const n = kind === 'mill' ? 5 : 10, rotors = []; const body = kind === 'mill' ? merge([cyl(4, 6, 16, '#d8ccb4', 0, 0, 0, 8), cone(5, 6, '#5a4434', 0, 16, 0, 8)]) : merge([cyl(1.2, 2, 90, '#f4f6f6', 0, 0, 0, 10), box(3, 3, 7, '#f4f6f6', 0, 89, 1)]);
