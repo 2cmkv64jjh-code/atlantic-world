@@ -288,3 +288,12 @@ More border fixes: French Algiers from 1830 and the whole Regency by 1847, Serbi
 - The near and far planes follow the zoom to stop flickering surfaces.
 - The number of city labels changes gradually, and labels already showing keep their place.
 - The 2D wheel zoom eases too.
+
+## Networks in your timeline, and more of Europe
+- **Inventions open routes early:** each kind of route waits on an invention (railways: railway, high-speed: PC, highways: automobile, motorways: assembly line, air: flight / jet). If you are ahead of history, routes touching your cities open early, by as many years as you are ahead, up to 25 (`netOpen`). The 3D map and the 2D lines follow these dates.
+- **Production:** working routes in your territory add production (railway 0.25%, high-speed 0.5%, motorway 0.3%, highway 0.15%, air 0.1–0.2%; total capped at 12%).
+- **Where it shows:** the nation panel has a Transport network section, and the turn report lists the new railways, motorways and air routes, including how many years early they opened.
+- **71 more European cities** (there are 354 in all):
+  - historic ports and capitals, such as Bristol, Nantes, Cádiz, Königsberg, Trieste, Bergen and Valletta
+  - industrial boomtowns: Łódź, Donetsk, Dnipro and Rostov
+  - planned towns of the 20th century: Wolfsburg, Eisenhüttenstadt, Milton Keynes, Almere, Togliatti and Severodvinsk

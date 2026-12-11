@@ -336,8 +336,8 @@ function buildTransport() {
 }
 function ensureRails() {
   if (railPaths) { if (TOP && !railPaths.lifted) { railPaths.concat(roadPaths).forEach(liftPath); railPaths.lifted = true; } return; } railPaths = []; roadPaths = [];
-  for (const [a, b, y0, kind] of RAILS) { const p = routePath(a, b); if (p && p.length > 1) railPaths.push({ ...smoothPath(p, kind === 'hsr' ? R * .16 : 0), y0, hsr: kind === 'hsr', a, b }); }
-  for (const [a, b, y0, y1, kind] of ROADW) { const p = routePath(a, b); if (p && p.length > 1) roadPaths.push({ ...smoothPath(p, kind === 'motorway' ? -R * .34 : -R * .24), y0, y1, kind, a, b }); }
+  for (const [a, b, y0, kind] of RAILS) { const p = routePath(a, b); if (p && p.length > 1) railPaths.push({ ...smoothPath(p, kind === 'hsr' ? R * .16 : 0), y0, y00: y0, hsr: kind === 'hsr', a, b }); }
+  for (const [a, b, y0, y1, kind] of ROADW) { const p = routePath(a, b); if (p && p.length > 1) roadPaths.push({ ...smoothPath(p, kind === 'motorway' ? -R * .34 : -R * .24), y0, y00: y0, y1, kind, a, b }); }
 }
 // rails and roads laid on the ground as thin ribbons
 function ribbon(list) { // list of [path, width, colour]
@@ -349,8 +349,13 @@ function ribbon(list) { // list of [path, width, colour]
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; return m;
 }
 const roadOn = (r, t) => t >= r.y0 && (!r.y1 || t <= r.y1);
+let netKey0 = '', airY0 = null;
+const airOpen = k => airY0 ? airY0[k] : AIR[k][2];
+function retime() { // routes follow the campaign's own dates (inventions ahead of history open them early)
+  if (typeof netOpenByName !== 'function' || typeof siteSpanKey !== 'function') return; const k = siteSpanKey() + ':' + (typeof state !== 'undefined' && state ? state.year : 0); if (k === netKey0) return; netKey0 = k;
+  for (const r of railPaths) r.y0 = netOpenByName(r.a, r.b, r.y00, r.hsr ? 'hsr' : 'rail'); airY0 = AIR.map(([a, b, y0]) => netOpenByName(a, b, y0, y0 >= 1958 ? 'jet' : 'air')); for (const r of roadPaths) r.y0 = netOpenByName(r.a, r.b, r.y00, r.kind); }
 function updateGround(t) {
-  ensureRails(); const ra = railPaths.filter(r => LAYERS.rail && t >= r.y0), ro = roadPaths.filter(r => LAYERS.road && roadOn(r, t)), key = ra.length + ':' + ro.map(r => r.kind[0]).join('') + ':' + (t >= 1920);
+  ensureRails(); retime(); const ra = railPaths.filter(r => LAYERS.rail && t >= r.y0), ro = roadPaths.filter(r => LAYERS.road && roadOn(r, t)), key = ra.length + ':' + ro.map(r => r.kind[0]).join('') + ':' + (t >= 1920);
   if (key === groundKey) return; groundKey = key;
   for (const o of [railRib, roadRib]) if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
   railRib = ribbon(ra.map(r => [r, R * (r.hsr ? .17 : .13), r.hsr ? '#d5dae1' : t < 1900 ? '#4a3a2c' : '#3a3634']));
@@ -369,7 +374,7 @@ const LAYERS = (() => { try { return Object.assign({ rail: 1, road: 1, sea: 1, a
 window.setLayer = (k, on) => { LAYERS[k] = on ? 1 : 0; try { localStorage.setItem('aw-layers', JSON.stringify(LAYERS)); } catch (e) {} railKey = ''; seaKey = ''; airKey = ''; nightKey = ''; groundKey = ''; needs = true; if (k === 'night' && scene) { applyNight(); updateNight(view.year); requestRender(); } window.drawLayersUI && drawLayersUI(); };
 window.mapLayers = () => LAYERS;
 window.netPaths = () => { ensureRails(); return { rails: railPaths, roads: roadPaths, roadOn }; };
-window.layerCounts = t => { ensureLanes(); ensureRails(); return { rail: railPaths.filter(r => t >= r.y0).length, road: roadPaths.filter(r => roadOn(r, t)).length, sea: lanePaths.filter(l => t >= l.y0 && t <= l.y1).length, air: AIR.filter(a => t >= a[2]).length }; };
+window.layerCounts = t => { ensureLanes(); ensureRails(); return { rail: railPaths.filter(r => t >= r.y0).length, road: roadPaths.filter(r => roadOn(r, t)).length, sea: lanePaths.filter(l => t >= l.y0 && t <= l.y1).length, air: AIR.filter((a, k) => t >= airOpen(k)).length }; };
 const flowMats = [];
 function flowLines(segs, color, speed, spacing, k = 1) { // segs: [[x,y,z,d], ...] pairs
   const pos = [], dd = []; for (const [a, b] of segs) { pos.push(a[0], a[1], a[2], b[0], b[1], b[2]); dd.push(a[3], b[3]); }
@@ -387,9 +392,9 @@ function updateRouteLines(t) {
   if (sk !== seaKey) { seaKey = sk; seaLines = rebuild(seaLines, () => { if (!LAYERS.sea) return null; const s = [];
     for (const L of lanePaths) { if (t < L.y0 || t > L.y1) continue; for (let i = 1; i < L.pts.length; i++) s.push([[L.pts[i - 1][0], -1.2, L.pts[i - 1][1], L.cum[i - 1]], [L.pts[i][0], -1.2, L.pts[i][1], L.cum[i]]]); }
     return s.length ? flowLines(s, '#7cc4ff', R * 1.2, R * 14) : null; }); }
-  const ak = LAYERS.air + ':' + AIR.filter(a => t >= a[2]).length;
+  const ak = LAYERS.air + ':' + AIR.filter((a, k) => t >= airOpen(k)).length;
   if (ak !== airKey) { airKey = ak; airLines = rebuild(airLines, () => { if (!LAYERS.air) return null; const s = [];
-    for (const [a, b, y0] of AIR) { if (t < y0) continue; const A = CITIES.find(c => c.n === a), B = CITIES.find(c => c.n === b); if (!A || !B) continue; const L = Math.hypot(B.x - A.x, B.y - A.y);
+    for (const [k, [a, b, y0]] of AIR.entries()) { if (t < airOpen(k)) continue; const A = CITIES.find(c => c.n === a), B = CITIES.find(c => c.n === b); if (!A || !B) continue; const L = Math.hypot(B.x - A.x, B.y - A.y);
       let prev = null; for (let k = 0; k <= 48; k++) { const s2 = k / 48, p = [A.x + (B.x - A.x) * s2, 60 + Math.sin(Math.PI * s2) * (L * .08 + 40), A.y + (B.y - A.y) * s2, s2 * L]; if (prev) s.push([prev, p]); prev = p; } }
     return s.length ? flowLines(s, '#ffe2a6', R * 6, R * 30) : null; }); }
 }
@@ -560,7 +565,7 @@ function updateNight(t) {
   nightPts = new THREE.Points(g, nightMat); nightPts.frustumCulled = false; nightPts.renderOrder = 5; scene.add(nightPts); requestRender();
 }
 function updateTransport(time) {
-  if (!trainMesh) return; const t = view.year; updateRailLines(t); updateRouteLines(t); for (const m of flowMats) m.uniforms.uT.value = time;
+  if (!trainMesh) return; const t = view.year; if (railPaths) retime(); updateRailLines(t); updateRouteLines(t); for (const m of flowMats) m.uniforms.uT.value = time;
   const dist = camera.position.distanceTo(controls.target), near = dist < 4500; // small traffic is only drawn when close enough to see it
   trainMesh.visible = hsrMesh.visible = !!LAYERS.rail; [wagonMesh, carMesh, truckMesh].forEach(m => m.visible = !!LAYERS.road && near); planeMesh.visible = propMesh.visible = !!LAYERS.air;
   [shipSail, shipSteam, shipBox].forEach(m => m && (m.visible = !!LAYERS.sea));
@@ -586,7 +591,7 @@ function updateTransport(time) {
   // aircraft: biplanes and propeller airliners, then jets; more of them every decade
   const zf = Math.max(0.22, Math.min(1, dist / 3600)); // aircraft shrink as you zoom in, so they never swamp the map
   let m = 0, pr = 0; const jet = t >= 1958, perR = t < 1958 ? 1 : t < 1980 ? 2 : t < 2000 ? 3 : 4;
-  if (LAYERS.air) for (const [k, [a, b, y0]] of AIR.entries()) { if (t < y0) continue; const A = cityByName(a), B = cityByName(b); if (!A || !B) continue;
+  if (LAYERS.air) for (const [k, [a, b, y0]] of AIR.entries()) { if (t < airOpen(k)) continue; const A = cityByName(a), B = cityByName(b); if (!A || !B) continue;
     const L = Math.hypot(B.x - A.x, B.y - A.y), spd = R * (jet ? 6 : 3);
     for (let q = 0; q < perR; q++) { const u = (time * spd / L + k * .37 + q / perR) % 1, back = (k + q) % 2, s2 = back ? 1 - u : u, x = A.x + (B.x - A.x) * s2, z = A.y + (B.y - A.y) * s2, y = (jet ? 60 : 30) + Math.sin(Math.PI * s2) * (L * (jet ? .08 : .04) + (jet ? 40 : 20));
       const ang = Math.atan2(-(B.y - A.y), B.x - A.x) + (back ? Math.PI : 0); tmpM.compose(tmpP.set(x, y, z), tmpQ.setFromAxisAngle(Y, ang), tmpS.set(R * 1.6 * zf, R * 1.6 * zf, R * 1.6 * zf));

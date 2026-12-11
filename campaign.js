@@ -169,6 +169,30 @@ function ownedResources(t = state.year) {
     const r = by.get(name) || { name, kind, n: 0, y0, y1, land: v.land }; r.n++; by.set(name, r); }
   return [...by.values()].map(r => Object.assign(r, { prod: r.n * RES_KIND[r.kind][1] })).sort((a, b) => b.prod - a.prod);
 }
+// ---------- transport networks in your timeline ----------
+// Each kind of route waits on an invention. Discover it before history did and the routes touching your cities open early
+// (by as many years as you are ahead, up to 25). Working routes in your territory add production.
+const NET_TECH = { rail: 'railway', hsr: 'pc', road: 'automobile', motorway: 'assembly', trail: null, air: 'flight', jet: 'jet' };
+const NET_PROD = { rail: 0.0025, hsr: 0.005, road: 0.0015, motorway: 0.003, trail: 0.0005, air: 0.001, jet: 0.002 };
+const NET_ICON = { rail: '🚂', hsr: '🚄', road: '🛣', motorway: '🛣', trail: '🐎', air: '✈', jet: '✈' };
+function netRoutes() { if (window._netR) return window._netR; const R2 = [];
+  if (typeof RAIL_LINES !== 'undefined') for (const [a, b, y0, k] of RAIL_LINES) R2.push({ a, b, y0, kind: k === 'hsr' ? 'hsr' : 'rail' });
+  if (typeof ROADS !== 'undefined') for (const [a, b, y0, y1, k] of ROADS) R2.push({ a, b, y0, y1, kind: k });
+  if (typeof AIR_ROUTES !== 'undefined') for (const [a, b, y0] of AIR_ROUTES) R2.push({ a, b, y0, kind: y0 >= 1958 ? 'jet' : 'air' });
+  R2.forEach(r => { r.A = CITIES.find(c => c.n === r.a); r.B = CITIES.find(c => c.n === r.b); }); return (window._netR = R2.filter(r => r.A && r.B)); }
+let netCache = null;
+function netOpen(r) { // the year a route opens in your timeline
+  if (mode !== 'campaign' || !state || !state.techs) return r.y0;
+  const key = state.year + ':' + Object.keys(state.techs).length; if (!netCache || netCache.key !== key) netCache = { key, m: new Map(), hx: new Set(effHexes(state.year)) };
+  if (netCache.m.has(r)) return netCache.m.get(r);
+  let y = r.y0; const id = NET_TECH[r.kind], T = id && TECHS.find(x => x.id === id), d = T && state.techs[id];
+  if (d && d.y < T.y && r.y0 >= T.y && (netCache.hx.has(r.A.h) || netCache.hx.has(r.B.h))) y = Math.max(d.y, r.y0 - Math.min(25, T.y - d.y));
+  netCache.m.set(r, y); return y;
+}
+function netOn(r, t) { return t >= netOpen(r) && (!r.y1 || t <= r.y1); }
+function ownedNetwork(t = state.year) { const hs = new Set(effHexes(t)); return netRoutes().filter(r => netOn(r, t) && (hs.has(r.A.h) || hs.has(r.B.h))); }
+function networkBonus(t) { return Math.min(0.12, ownedNetwork(t).reduce((a, r) => a + NET_PROD[r.kind], 0)); }
+window.netOpenByName = (a, b, y0, kind) => { const r = netRoutes().find(x => x.a === a && x.b === b && x.y0 === y0 && (kind ? x.kind === kind : true)); return r ? netOpen(r) : y0; };
 function regionSites(hx, t = state.year) { // working sites a region would bring with it
   if (!window.siteEntries) return []; const set = new Set(hx), by = new Map();
   for (const [, v] of siteEntries()) { const [kind, name] = v.s, [y0, y1] = siteSpan(v.s); if (t < y0 || (y1 && t > y1) || !set.has(v.land)) continue;
@@ -186,6 +210,7 @@ function districtBonus(t) {
     if (d === 'INDUSTRY' || d === 'MOTOR' || d === 'ENERGY' || d === 'MINING') b.prod += 0.03; if (d === 'FINANCE' || d === 'PORT') b.g += 0.04; if (d === 'AERO' || d === 'PHARMA') b.sci += 0.02; }
   b.sci = Math.min(b.sci, 0.4); b.prod = Math.min(b.prod, 0.4); b.g = Math.min(b.g, 0.3); b.cul = Math.min(b.cul, 12);
   try { b.res = resourceBonus(t); b.prod += b.res; } catch (e) { b.res = 0; }
+  try { b.net = networkBonus(t); b.prod += b.net; } catch (e) { b.net = 0; }
   return b;
 }
 function playerStats(t = state.year) {
@@ -278,6 +303,10 @@ function endTurn() {
   diplomacyAdvance(t, state.year);
   { const hs = new Set(effHexes(state.year)); // cities that appear inside your borders this turn
     for (const cc of CITIES) if (hs.has(cc.h) && cityPop(cc, t) < 1 && cityPop(cc, state.year) >= 1) toast(`🏙 A new city: <b>${esc(cc.n)}</b>${cc.f ? ', founded ' + cc.f : ''}`); }
+  { const hs = new Set(effHexes(state.year)), opened = {}; // new railways, roads and air routes in your territory
+    for (const r of netRoutes()) { if (!(hs.has(r.A.h) || hs.has(r.B.h))) continue; const y = netOpen(r); if (y > t && y <= state.year) (opened[r.kind] = opened[r.kind] || []).push(r.a + '–' + r.b + (y < r.y0 ? ` (${r.y0 - y} yrs early)` : '')); }
+    const NM = { rail: 'railway', hsr: 'high-speed line', road: 'highway', motorway: 'motorway', trail: 'road', air: 'air route', jet: 'jet route' };
+    for (const [k, list] of Object.entries(opened)) toast(`${NET_ICON[k]} ${list.length > 1 ? list.length + ' new ' + NM[k] + 's' : 'New ' + NM[k]}: ${list.slice(0, 4).map(esc).join(' · ')}${list.length > 4 ? ' …' : ''}`); }
   state.dq = state.dq || []; state.siteKeep = state.siteKeep || {};
   for (const r of ownedResources(t)) { const s = siteByName(r.name); if (s && s[5] && s[5] > t && s[5] <= state.year && !(r.name in state.siteKeep) && !state.dq.includes(r.name)) state.dq.push(r.name); }
   { const was = new Map(ownedResources(t).map(r => [r.name, r])), now = ownedResources(state.year);
@@ -459,6 +488,8 @@ function showNation() {
   ${(() => { const r = rulerLine(state.nat.codes[0], state.year); return r ? `<div class="sub">In real history, ${state.year}: <b>${esc(r)}</b></div>` : ''; })()}
   ${state.gpDone && Object.keys(state.gpDone).length ? `<div class="sub">Great people: ${Object.keys(state.gpDone).map(id => { const p = GREAT.find(x => x.id === id); return p ? GREAT_KIND[p.k].i + ' ' + esc(p.n) : ''; }).join(' · ')}</div>` : ''}
   <div class="sub">Technologies ahead of history: <b>${lead.ahead}</b> · more than 25 years behind: <b>${lead.lag}</b> · active districts in your cities: <b>${y.d.n}</b></div>`;
+  { const NW = ownedNetwork(); if (NW.length) { const c = k => NW.filter(r => r.kind === k).length, nb = Math.min(0.12, NW.reduce((a, r) => a + NET_PROD[r.kind], 0));
+    html += `<div class="sec">Transport network · +${(nb * 100).toFixed(1)}% production</div><div class="res">${[['rail', 'Railways'], ['hsr', 'High-speed lines'], ['motorway', 'Motorways'], ['road', 'Highways'], ['trail', 'Old roads & trails'], ['air', 'Air routes'], ['jet', 'Jet routes']].filter(([k]) => c(k)).map(([k, n]) => `<div><i>${NET_ICON[k]}</i><b>${c(k)} ${n.toLowerCase()}</b><span>+${(c(k) * NET_PROD[k] * 100).toFixed(2)}%${NW.some(r => r.kind === k && netOpen(r) < r.y0) ? ' · some opened early' : ''}</span></div>`).join('')}</div>`; } }
   { const R = ownedResources(); if (R.length) html += `<div class="sec">Resources in your territory · +${(Math.min(0.2, R.reduce((a, r) => a + r.prod, 0)) * 100).toFixed(1)}% production</div><div class="res">${R.map(r => `<div><i>${RES_KIND[r.kind][0]}</i><b>${esc(r.name)}</b><span>${r.n} tile${r.n > 1 ? 's' : ''} · +${(r.prod * 100).toFixed(1)}%${r.y1 ? ' · until ' + r.y1 : ''}</span></div>`).join('')}</div>`; }
   if (H.length > 1) { const yrs = H.map(h => h.y); html += `<div class="sec">GDP: your timeline <span class="k1">━</span> vs real history <span class="k2">┅</span></div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}`; }
   html += `<div class="sec">Ambitions · +${AMB_PTS} legacy each, your nation's own +${NAT_AMB_PTS}</div>${ambitionsHTML()}`;
