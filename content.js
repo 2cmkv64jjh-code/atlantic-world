@@ -772,6 +772,8 @@ const EXTRA_CITIES = [
   ['Cardiff', 'GBR', 51.48, -3.18, [1, 1, 2, 18, 164, 250, 330, 480, 520], [['PORT', 1850]]],
   ['Aberdeen', 'GBR', 57.15, -2.09, [7, 16, 27, 72, 154, 185, 190, 220, 230], [['ENERGY', 1975]]],
   ['Plymouth', 'GBR', 50.37, -4.14, [8, 15, 43, 90, 107, 210, 245, 265, 270], [['MIL', 1700]]],
+  ['Southampton', 'GBR', 50.90, -1.40, [3, 4, 8, 35, 105, 178, 220, 250, 270], [['PORT', 1840]]],
+  ['Dover', 'GBR', 51.13, 1.31, [4, 5, 7, 22, 42, 36, 34, 32, 34], [['PORT', 1700]]],
   ['Milton Keynes', 'GBR', 52.04, -0.76, [0, 0, 0, 0, 0, 0, 200, 290, 350], [['TECH', 1990]]],
   ['Cork', 'IRL', 51.90, -8.47, [20, 35, 57, 80, 76, 110, 190, 230, 260], [['PORT', 1700]]],
   ['Nantes', 'FRA', 47.22, -1.55, [42, 58, 74, 96, 133, 260, 710, 1000, 1100], [['PORT', 1700]]],
@@ -846,4 +848,5 @@ const FOUNDED = { 'Las Vegas': 1905, 'Anchorage': 1914, 'Miami': 1896, 'Phoenix'
   'Tulsa': 1882, 'Oklahoma City': 1889, 'Wichita': 1870, 'Fargo': 1871, 'Sioux Falls': 1876, 'Billings': 1877, 'Boise': 1863, 'Spokane': 1873, 'Reno': 1868, 'Fresno': 1872,
   'Bakersfield': 1869, 'Riverside': 1870, 'El Paso': 1873, 'Colorado Springs': 1871, 'Lubbock': 1890, 'Midland': 1881, 'Amarillo': 1887, 'Fort Myers': 1886, 'McAllen': 1904,
   'Orlando': 1875, 'Tampa': 1849, 'Duluth': 1870, 'Mexicali': 1903, 'Tijuana': 1889, 'Saskatoon': 1883, 'Regina': 1882, 'Edmonton': 1795, 'Kelowna': 1892, 'Thunder Bay': 1870,
-  'Sudbury': 1883, 'Victoria': 1843, 'Wolfsburg': 1938, 'Eisenhüttenstadt': 1950, 'Milton Keynes': 1967, 'Almere': 1976, 'Donetsk': 1869, 'Dnipro': 1776, 'Rostov-on-Don': 1749, 'Severodvinsk': 1936, 'Togliatti': 1737, 'Constanța': 1878, 'Łódź': 1820, 'Winnipeg': 1812, 'Omaha': 1854, 'Austin': 1839, 'Charlotte': 1768, 'Chattanooga': 1839, 'Corpus Christi': 1839, 'Torreón': 1893 };
+  'Sudbury': 1883, 'Victoria': 1843, 'Wolfsburg': 1938, 'Eisenhüttenstadt': 1950, 'Milton Keynes': 1967, 'Almere': 1976, 'Donetsk': 1869, 'Dnipro': 1776, 'Rostov-on-Don': 1749, 'Severodvinsk': 1936, 'Togliatti': 1737, 'Constanța': 1878, 'Łódź': 1820, 'Winnipeg': 1812, 'Omaha': 1854, 'Austin': 1839, 'Charlotte': 1768, 'Chattanooga': 1839, 'Corpus Christi': 1839, 'Torreón': 1893 , // founded between 1800 and 1850, so they grow from their founding
+  'Chicago': 1833, 'Milwaukee': 1835, 'Minneapolis': 1849, 'Atlanta': 1837, 'Houston': 1836, 'Dallas': 1841, 'Kansas City': 1838, 'Portland': 1845, 'San Francisco': 1835, 'Buffalo': 1801, 'Rochester': 1817, 'Columbus': 1812, 'Indianapolis': 1821, 'Memphis': 1819, 'Jacksonville': 1822, 'Sacramento': 1848, 'Toledo': 1833, 'Akron': 1825, 'Syracuse': 1825, 'Grand Rapids': 1838, 'Madison': 1837, 'Ottawa': 1826, 'Hamilton': 1816, 'Montgomery': 1819, 'Tallahassee': 1824, 'Des Moines': 1843, 'Little Rock': 1821, 'Dayton': 1805, 'Jackson': 1821, 'Shreveport': 1836, 'Flint': 1836, 'Cleveland': 1800 };

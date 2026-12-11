@@ -318,3 +318,10 @@ A 90-second guided flight from 1700 to 2060. It starts from the start screen or 
 - The 3D city view now lays one track per real line leaving the city that year (RAIL_LINES plus your own built lines), each pointing toward the city it goes to, with trains running out and back. High-speed lines get white high-speed trainsets from the 1980s.
 - The "What you're seeing" panel names the lines and their opening years, e.g. Chicago 1900: Cleveland and Detroit (1852), Indianapolis, Milwaukee, St. Louis.
 - Google Fonts now load without blocking the page (desktop ready 3.6 s → 3.1 s).
+
+## Round: a fuller rail network
+- About 130 more real lines with their opening years: London's lines to Bristol, Southampton, Dover and Cardiff; the Rhine, Alpine and Austrian lines; Italy's Adriatic line; the American South and Texas; the Canadian prairies and northern Ontario; northern Mexico. Plus more high-speed lines: LGV Est, LGV Atlantique, HS1, Hanover–Berlin, Cologne–Brussels, Madrid–Málaga and Madrid–Zaragoza, Milan–Bologna–Florence, Nuremberg–Munich. 331 lines in total.
+- New cities: Southampton and Dover.
+- Tracks in the city view have a wide ballast bed, so they can be seen from the overview camera. The city view can show up to 6 lines, listed by opening year.
+- Fix: a town that first appears in the data used to reach only 30% of its first recorded size and then jump; it now grows smoothly to it. Cities founded 1800–1850 now grow from their real founding year (Chicago 1833, Atlanta 1837, Houston 1836…), so Chicago's 1850–1900 growth reads 5,566% instead of 18,778%.
+- Fix: the city view crashed for port cities without river data (Dover).

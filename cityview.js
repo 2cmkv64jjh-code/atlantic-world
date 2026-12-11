@@ -1249,7 +1249,7 @@ function build(c, y) {
     ['AERO', 1.45, 1.7, 0], ['MIL', 0.7, 1.0, 70], ['ENT', 0.45, 0.8, 80], ['MEDIA', 0.35, 0.7, 30], ['PHARMA', 0.55, 0.9, 60], ['TECH', 0.65, 1.0, 90], ['MINING', 1.1, 1.4, 70]];
   for (const [k, a, b, rad] of DIST) {
     if (!ds.has(k) || k === 'FINANCE') continue;
-    if (k === 'PORT') { if (site.water || site.river || built.geo.rivers.length) L.port(root, Rc, built, systems, reserve, isWater, r); continue; }
+    if (k === 'PORT') { if (site.water || site.river || (built.geo.rivers || []).length) L.port(root, Rc, built, systems, reserve, isWater, r); continue; }
     if (k === 'AERO') { if (T('flight', 1915) || WK.airport) L.airport(root, Rc, built, systems, reserve, isWater, r); continue; }
     const spot = landSpot(a, b) || landSpot(a, b * 1.6);
     if (!spot) continue; reserve(spot[0], spot[1], rad * lmScale);
@@ -1296,7 +1296,7 @@ function build(c, y) {
       const ang = Math.atan2(o.y - c.y, o.x - c.x), same = out.find(q => Math.abs(Math.atan2(Math.sin(q.ang - ang), Math.cos(q.ang - ang))) < 0.45);
       if (same) { if (l.hsr && !same.hsr) Object.assign(same, { hsr: true, to: o.n, y: Math.min(same.y, l.y) }); else if (!same.to2 && same.to !== o.n) same.to2 = o.n; continue; }
       out.push({ ang, to: o.n, y: l.y, hsr: l.hsr }); }
-    out.sort((p, q) => (q.hsr - p.hsr) || (p.y - q.y)); return out.slice(0, 4).map(l => ({ ...l, to: l.to2 ? l.to + ' and ' + l.to2 : l.to })); })();
+    out.sort((p, q) => (q.hsr - p.hsr) || (p.y - q.y)); return out.slice(0, 6).map(l => ({ ...l, to: l.to2 ? l.to + ' and ' + l.to2 : l.to })); })();
   const hasRail = WK.terminus || WK.metro || railTo.length ? true : PZ ? T('railway') && popK > 40 : y >= 1860 && popK > 250;
   if (hasRail) L.railway(root, Rc, built, systems, isWater, reserve, railTo);
 
@@ -2001,7 +2001,7 @@ function landmarkKit(era, site, c, y, r) {
       maglev: [merge([box(3.4, 3.6, 24, '#f4f6f6', 0, 0.6), box(3.5, 1, 24.1, '#2a6db0', 0, 2.4), cone(1.9, 6, '#f4f6f6', 0, -1, 14, 4).rotateX(Math.PI / 2).translate(0, 2.4, 0)]), merge([box(3.4, 3.6, 24, '#f4f6f6', 0, 0.6), box(3.5, 1, 24.1, '#2a6db0', 0, 2.4)]), 25, 140, 8] };
     const runs = [];
     lines.forEach((ln, li) => { const ca = Math.cos(ln.ang), sa = Math.sin(ln.ang), kind = ln.hsr && era >= 3 ? 'hsr' : baseKind, s0 = li === 0 && lines.length === 1 ? -L : 0, el = kind === 'maglev' ? elevated : 0;
-      for (let s = s0; s < L; s += 20) { const x = sx + ca * s, z = sz + sa * s; if (isWater(x, z)) continue; bed.push(at(paint(new THREE.BoxGeometry(20.5, 0.6, 7), kind === 'hsr' ? '#8a8f94' : '#6a6258'), x, 0.3 + el, z, 0, -ln.ang)); if (el && Math.round(s) % 60 === 0) bed.push(at(paint(new THREE.BoxGeometry(2, el, 2), '#d8dcdc'), x, el / 2, z)); }
+      for (let s = s0; s < L; s += 20) { const x = sx + ca * s, z = sz + sa * s; if (isWater(x, z)) continue; bed.push(at(paint(new THREE.BoxGeometry(20.5, 0.6, 7), kind === 'hsr' ? '#8a8f94' : '#6a6258'), x, 0.3 + el, z, 0, -ln.ang), at(paint(new THREE.BoxGeometry(20.5, 0.25, 15), kind === 'hsr' ? '#b9bec2' : '#4a3d33'), x, 0.12, z, 0, -ln.ang)); if (el && Math.round(s) % 60 === 0) bed.push(at(paint(new THREE.BoxGeometry(2, el, 2), '#d8dcdc'), x, el / 2, z)); }
       for (const o of [-1.5, 1.5]) for (let s = s0; s < L; s += 60) { const x = sx + ca * s - sa * o, z = sz + sa * s + ca * o; bed.push(at(paint(new THREE.BoxGeometry(60, 0.4, 0.3), '#3a3a3a'), x, 0.8 + el, z, 0, -ln.ang)); }
       runs.push({ ca, sa, ang: ln.ang, kind, s0, el, n: li === 0 ? 2 : 1 }); });
     const m0 = mk(bed); root.add(m0); reserve(sx, sz, 40);
@@ -2013,7 +2013,7 @@ function landmarkKit(era, site, c, y, r) {
         const [lx, lz] = put(ml, ti, tr.s); tr.e.x = lx + run.ca * 4 * tr.d; tr.e.z = lz + run.sa * 4 * tr.d; for (let k = 0; k < cars; k++) put(mc, ti * cars + k, tr.s - tr.d * len * (k + 1)); }); ml.instanceMatrix.needsUpdate = mc.instanceMatrix.needsUpdate = true; } }); }
     built.landmarks.push({ k: 'RAILSTN', x: sx, z: sz });
     const named = lines.filter(l => l.to); const hs = named.filter(l => l.hsr && era >= 3);
-    built.notes.push((baseKind === 'steam' ? 'Steam trains and a railway station' : baseKind === 'maglev' ? 'Elevated maglev line (projected)' : 'Electric trains and a central station') + (named.length ? ': lines to ' + named.map(l => l.to + (l.y ? ' (' + l.y + ')' : '')).join(', ') : ''));
+    built.notes.push((baseKind === 'steam' ? 'Steam trains and a railway station' : baseKind === 'maglev' ? 'Elevated maglev line (projected)' : 'Electric trains and a central station') + (named.length ? ': lines to ' + named.slice().sort((p, q) => p.y - q.y).map(l => l.to + (l.y ? ' (' + l.y + ')' : '')).join(', ') : ''));
     if (hs.length) built.notes.push('High-speed trains to ' + hs.map(l => l.to).join(', '));
   };
 
