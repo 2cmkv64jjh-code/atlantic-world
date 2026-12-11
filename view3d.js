@@ -290,7 +290,7 @@ function updateShips(time) {
 // ---------- railways, roads and airliners (data in transport.js) ----------
 const RAILS = typeof RAIL_LINES !== 'undefined' ? RAIL_LINES : [];
 const ROADW = typeof ROADS !== 'undefined' ? ROADS : [];
-const AIR = typeof AIR_ROUTES !== 'undefined' ? AIR_ROUTES : [];
+const AIR = typeof AIR_ROUTES !== 'undefined' ? AIR_ROUTES.slice() : []; // own copy: the player's air routes are added to it
 let railLines = null, railPaths = null, roadPaths = null, trainMesh, hsrMesh, planeMesh, propMesh, wagonMesh, carMesh, truckMesh, railKey = '', groundKey = '', railRib = null, roadRib = null;
 const cityByName = n => CITIES.find(c => c.n === n), pathCache = new Map();
 // cheapest overland route: plains are cheap, hills and mountains dear, short water crossings (bridges, ferries, tunnels) possible
@@ -354,7 +354,10 @@ let netKey0 = '', airY0 = null;
 const airOpen = k => airY0 ? airY0[k] : AIR[k][2];
 function retime() { // routes follow the campaign's own dates (inventions ahead of history open them early)
   if (typeof netOpenByName !== 'function' || typeof siteSpanKey !== 'function') return; const k = siteSpanKey() + ':' + (typeof state !== 'undefined' && state ? state.year : 0); if (k === netKey0) return; netKey0 = k;
-  if (typeof state !== 'undefined' && state && state.customNet) for (const c of state.customNet) { const key = c.kind + ':' + c.a + '|' + c.b; if (railPaths.some(r => r.ck === key) || roadPaths.some(r => r.ck === key)) continue; // lines the player built
+  { const keep = new Set((typeof state !== 'undefined' && state && state.customNet || []).map(c => c.kind + ':' + c.a + '|' + c.b)); // drop lines from another game
+    for (const arr of [railPaths, roadPaths, AIR]) for (let i = arr.length - 1; i >= 0; i--) if (arr[i].ck && !keep.has(arr[i].ck)) arr.splice(i, 1); railKey = ''; groundKey = ''; }
+  if (typeof state !== 'undefined' && state && state.customNet) for (const c of state.customNet) { const key = c.kind + ':' + c.a + '|' + c.b; if (railPaths.some(r => r.ck === key) || roadPaths.some(r => r.ck === key) || AIR.some(r => r.ck === key)) continue; // lines the player built
+    if (c.kind === 'air') { AIR.push(Object.assign([c.a, c.b, c.y], { ck: key })); continue; }
     const p = routePath(c.a, c.b); if (!p || p.length < 2) continue;
     if (c.kind === 'motorway') roadPaths.push({ ...smoothPath(p, -R * .34), y0: c.y, y00: c.y, kind: 'motorway', a: c.a, b: c.b, ck: key }); else railPaths.push({ ...smoothPath(p, c.kind === 'hsr' ? R * .16 : 0), y0: c.y, y00: c.y, hsr: c.kind === 'hsr', a: c.a, b: c.b, ck: key }); }
   for (const r of railPaths) r.y0 = netOpenByName(r.a, r.b, r.y00, r.hsr ? 'hsr' : 'rail'); airY0 = AIR.map(([a, b, y0]) => netOpenByName(a, b, y0, y0 >= 1958 ? 'jet' : 'air')); for (const r of roadPaths) r.y0 = netOpenByName(r.a, r.b, r.y00, r.kind); }
@@ -608,9 +611,9 @@ function updateTransport(time) {
 let follow = null;
 const RIDE_KINDS = ['rail', 'road', 'air', 'sea'], RIDE_IC = { rail: '🚂', road: '🚗', air: '✈️', sea: '🚢' };
 function rideLabel(f) { const t = Math.round(view.year);
-  if (f.kind === 'rail') return `${RIDE_IC.rail} ${f.r.hsr ? 'High-speed train' : t < 1900 ? 'Steam train' : t < 1960 ? 'Express train' : 'Train'} · ${f.r.a} – ${f.r.b} · line opened ${f.r.y00}`;
+  if (f.kind === 'rail') return `${RIDE_IC.rail} ${f.r.hsr ? 'High-speed train' : t < 1900 ? 'Steam train' : t < 1960 ? 'Express train' : 'Train'} · ${f.r.a} – ${f.r.b} · ${f.r.ck ? 'your line, ' : ''}line opened ${f.r.y00}`;
   if (f.kind === 'road') { const r = f.r, cc = cityByName(r.a)?.c, MW = { USA: r.y0 >= 1956 ? 'Interstate' : 'Turnpike', DEU: 'Autobahn', AUT: 'Autobahn', PRU: 'Autobahn', FRA: 'Autoroute', ITA: 'Autostrada', ESP: 'Autopista', MEX: 'Autopista', CAN: 'Highway', GBR: 'Motorway', NLD: 'Snelweg' }, nm = r.kind === 'motorway' ? MW[cc] || 'Motorway' : r.kind === 'road' ? (cc === 'USA' ? 'US Highway' : 'Highway') : 'Post road'; return `${t < 1910 || r.kind === 'trail' && t < 1930 ? '🐎 Stagecoach' : RIDE_IC.road + (t < 1950 ? ' Motor car' : ' Car')} · ${nm} · ${r.a} – ${r.b} · open since ${r.y0}`; }
-  if (f.kind === 'air') { const [a, b] = AIR[f.k]; return `${RIDE_IC.air} ${t < 1958 ? 'Propeller airliner' : 'Jet airliner'} · ${a} – ${b} · route opened ${airOpen(f.k)}`; }
+  if (f.kind === 'air') { const [a, b] = AIR[f.k]; return `${RIDE_IC.air} ${t < 1958 ? 'Propeller airliner' : 'Jet airliner'} · ${a} – ${b} · ${AIR[f.k].ck ? 'your airline, ' : ''}route opened ${airOpen(f.k)}`; }
   const L = f.L; return `${RIDE_IC.sea} ${t < 1860 ? 'Sailing ship' : t < 1965 ? 'Steamship' : 'Container ship'} · ${L.a} – ${L.b}`; }
 function rideBar() { let el = document.getElementById('ride'); if (!el) { el = document.createElement('div'); el.id = 'ride'; document.body.appendChild(el); }
   if (!follow) { el.style.display = 'none'; return; } el.style.display = '';

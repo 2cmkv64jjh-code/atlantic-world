@@ -341,3 +341,8 @@ A 90-second guided flight from 1700 to 2060. It starts from the start screen or 
 - Ride along has a 🚗 car: it follows the first car on the nearest motorway, or a stagecoach before motor traffic. The caption names the road the local way (Interstate, Turnpike, Autobahn, Autoroute, Autostrada, Autopista, Motorway, US Highway, Post road).
 - Traffic caps raised: 3,200 cars and 1,400 lorries. Frame time is 1.1 ms with about 2,500 cars on screen in 2020.
 - Balance: the network bonus rises 2–4 points after 1980 for FRA/GBR/MEX/CAN; USA was already at the 12% cap. USA and France techpace to 2060 clean.
+
+## Round: your own airline
+- Once you have Flight, the build panel ("Railways, motorways & air routes") offers air routes from one of your big cities (100k+) to any big city (300k+), at home or abroad. Each adds production like the real network, and an airliner flies it on the 3D map.
+- Range follows the era (one tile ≈ 60 km): short hops before 1935 (Mexico City–Guadalajara), about 2,500 km from 1935 (Mexico City–Havana, St. Louis), US and Europe-wide from 1946, anywhere in the jet age (1958, or 1952 if you have the jet engine early). Transatlantic routes wait for the post-war airliners.
+- Ride along names your own routes and lines ("your airline", "your line"). The 3D map drops a previous game's player-built lines when a new game starts.

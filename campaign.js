@@ -446,8 +446,8 @@ function showBuild() {
     ${av ? `<button ${state.prod >= c ? '' : 'disabled'} onclick="buildWonder('${w.id}')">Build · ${c.toFixed(0)} ⚒</button>` : ''}</div>`; }
   html += `</div><div class="sec">National Projects</div><div class="civics">`;
   for (const p of PROJECTS) { const c = projectCost(p); html += `<div class="civic"><b>${esc(p.n)}</b><em>${esc(p.d)}</em><span>Completed ${state.projects[p.id] || 0}×${p.id === 'army' ? ` · army strength ${Math.round(state.army || 0)}` : ''}</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildProject('${p.id}')">Build · ${c.toFixed(0)} ⚒</button></div>`; }
-  { const L = lineOptions(); html += `</div><div class="sec">Railways & motorways</div><p class="note">Lay your own lines between your cities. Each adds production like the real network, and trains and traffic run on it.</p><div class="civics">`;
-    html += L.length ? L.map(o => { const c = lineCost(o.kind, o.A, o.B); return `<div class="civic"><b>${NET_ICON[o.kind]} ${LINE_KIND[o.kind].n}: ${esc(o.A.n)}–${esc(o.B.n)}</b><em>+${(NET_PROD[o.kind] * 100).toFixed(2)}% production</em><span>${Math.round(o.d)} tiles · links ${fmtN(cityPop(o.A, state.year) * 1000)} and ${fmtN(cityPop(o.B, state.year) * 1000)} people</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildLine('${o.kind}','${o.A.n.replace(/'/g, "\\'")}','${o.B.n.replace(/'/g, "\\'")}')">Build · ${c.toFixed(0)} ⚒</button></div>`; }).join('')
+  { const L = lineOptions(); html += `</div><div class="sec">Railways, motorways & air routes</div><p class="note">Lay your own lines between your cities, or open air routes from them to big cities anywhere. Each adds production like the real network, and trains, traffic and airliners run on it.</p><div class="civics">`;
+    html += L.length ? L.map(o => { const c = lineCost(o.kind, o.A, o.B); return `<div class="civic"><b>${NET_ICON[o.kind]} ${LINE_KIND[o.kind].n}: ${esc(o.A.n)}–${esc(o.B.n)}</b><em>+${(NET_PROD[o.kind] * 100).toFixed(2)}% production</em><span>${Math.round(o.d)} tiles${o.abroad ? ' · international' : ''} · links ${fmtN(cityPop(o.A, state.year) * 1000)} and ${fmtN(cityPop(o.B, state.year) * 1000)} people</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildLine('${o.kind}','${o.A.n.replace(/'/g, "\\'")}','${o.B.n.replace(/'/g, "\\'")}')">Build · ${c.toFixed(0)} ⚒</button></div>`; }).join('')
       : `<p class="note">${state.techs.railway ? 'Your main cities are already linked.' : 'Discover the railway to lay lines.'}</p>`;
     html += (state.customNet || []).length ? `<p class="note">Built so far: ${state.customNet.map(c => NET_ICON[c.kind] + ' ' + esc(c.a) + '–' + esc(c.b) + ' (' + c.y + ')').join(' · ')}</p>` : ''; }
   html += `</div><div class="sec">City Works</div><p class="note">Build parks, universities, stations, stadiums and skylines in individual cities — open a city to build there.</p><div class="list"><button onclick="showCities()">🏙 Choose a city<span>${worksBuilt()} works built</span></button>`;
@@ -456,11 +456,17 @@ function showBuild() {
   openPanel(html, 'wide');
 }
 // ---------- lay your own railways and motorways between your cities ----------
-const LINE_KIND = { rail: { tech: 'railway', n: 'Railway', k: 0.6 }, motorway: { tech: 'assembly', n: 'Motorway', k: 0.8 }, hsr: { tech: 'pc', n: 'High-speed line', k: 1.2 } };
-function lineCost(kind, A, B) { const y = yields(), hexes = Math.hypot(A.x - B.x, A.y - B.y) / HW; return Math.max(1, y.prod) * LINE_KIND[kind].k * (1 + hexes * 0.12); }
+const LINE_KIND = { rail: { tech: 'railway', n: 'Railway', k: 0.6 }, motorway: { tech: 'assembly', n: 'Motorway', k: 0.8 }, hsr: { tech: 'pc', n: 'High-speed line', k: 1.2 }, air: { tech: 'flight', n: 'Air route', k: 0.3 } };
+function lineCost(kind, A, B) { const y = yields(), hexes = Math.hypot(A.x - B.x, A.y - B.y) / HW; return Math.max(1, y.prod) * LINE_KIND[kind].k * (1 + hexes * (kind === 'air' ? 0.015 : 0.12)); }
 function lineOptions() {
   const t = state.year, cs = playerCities(t).filter(c => cityPop(c, t) >= 20).slice(0, 16), have = new Set(allRoutes().filter(r => netOn(r, t)).map(r => r.kind + ':' + [r.a, r.b].sort().join('|'))), out = [];
   for (const kind of Object.keys(LINE_KIND)) { if (!state.techs[LINE_KIND[kind].tech]) continue;
+    if (kind === 'air') { // an airline: from one of your big cities to any big city, at home or abroad
+      const mine = cs.filter(c => cityPop(c, t) >= 100).slice(0, 8), dest = CITIES.filter(c => cityPop(c, t) >= 300),
+        range = t >= 1958 || state.techs.jet && t >= 1952 ? 999 : t >= 1946 || state.techs.jet ? 110 : t >= 1935 ? 40 : 14; // tiles of about 60 km: early airliners hopped, the Atlantic waited for the DC-4 and Constellation
+      for (const A of mine) for (const B of dest) { if (A === B) continue; const d = Math.hypot(A.x - B.x, A.y - B.y) / HW; if (d < 5 || d > range || have.has('air:' + [A.n, B.n].sort().join('|')) || out.some(o => o.kind === 'air' && o.A === B && o.B === A)) continue;
+        out.push({ kind, A, B, d, v: Math.sqrt(cityPop(A, t) * cityPop(B, t)) * (1 + d / 120) / 40, abroad: !cs.includes(B) }); }
+      continue; }
     for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) { const A = cs[i], B = cs[j], d = Math.hypot(A.x - B.x, A.y - B.y) / HW;
       if (d > 16 || d < 1.5 || have.has(kind + ':' + [A.n, B.n].sort().join('|'))) continue; if (kind === 'hsr' && (cityPop(A, t) < 500 || cityPop(B, t) < 500)) continue;
       out.push({ kind, A, B, d, v: Math.sqrt(cityPop(A, t) * cityPop(B, t)) / (d + 2) }); } }
