@@ -627,7 +627,7 @@ function showStart() {
   const firstShow = !window._introDone; window._introDone = true; if (firstShow && !matchMedia('(prefers-reduced-motion: reduce)').matches) { let tries = 0; const go = () => { if (window.V3 && V3.active && V3.intro) V3.intro(); else if (tries++ < 60) setTimeout(go, 100); }; setTimeout(go, 30); }
   $('#start').innerHTML = `<div class="hero${firstShow ? ' intro' : ''}"><div class="star">★</div><h1>The Atlantic World</h1><div class="tag">1700 – 2060 · a strategy game built from real public data</div>
   <div class="row col"><button class="btn gold big" onclick="showNationPick()">New Campaign</button>${sv && !sv.over ? `<button class="btn big" onclick="restore(loadSave())">Continue · ${esc(NATIONS.find(n => n.id === sv.natId).n)} ${sv.year}</button>` : ''}
-  <button class="btn big" onclick="enterExplore(1700)">Explore the Atlas</button><button class="btn ghost" onclick="showHelp()">How it works & data sources</button></div></div>`;
+  <button class="btn big" onclick="startTour()">🎬 Watch history<span class="btn-sub">a 90-second flight, 1700–2060</span></button><button class="btn big" onclick="enterExplore(1700)">Explore the Atlas</button><button class="btn ghost" onclick="showHelp()">How it works & data sources</button></div></div>`;
   view.year = 1700; baseKey = ''; fitView(); if (window.V3) V3.sync(); draw();
 }
 function showNationPick() {
@@ -657,7 +657,7 @@ function showHelp(brief) {
 function menu() {
   openPanel(`<div class="kicker">Menu</div><h2 class="title">The Atlantic World</h2><div class="list">
   ${mode === 'campaign' ? '<button onclick="showNation()">Nation overview<span>stats, ranking, chronicle</span></button><button onclick="toggleAuto()">Auto-research next tech<span>' + (state.autoResearch === false ? 'off' : 'on') + '</span></button>' : ''}
-  <button onclick="Sound.setMusic(!Sound.music);menu()">Music<span>${window.Sound && Sound.music ? 'on · ' + Sound.eraName(state ? state.year : view.year) : 'off'}</span></button><button onclick="Sound.setSfx(!Sound.sfx);menu()">Sound effects<span>${window.Sound && Sound.sfx ? 'on' : 'off'}</span></button><button onclick="showHelp()">How it works & sources<span></span></button><button onclick="showStart()">Main menu<span>${mode === 'campaign' ? 'game is saved' : ''}</span></button></div>`);
+  ${mode !== 'campaign' ? '<button onclick="closePanel();startTour()">🎬 Watch history<span>90-second flight</span></button>' : ''}<button onclick="Sound.setMusic(!Sound.music);menu()">Music<span>${window.Sound && Sound.music ? 'on · ' + Sound.eraName(state ? state.year : view.year) : 'off'}</span></button><button onclick="Sound.setSfx(!Sound.sfx);menu()">Sound effects<span>${window.Sound && Sound.sfx ? 'on' : 'off'}</span></button><button onclick="showHelp()">How it works & sources<span></span></button><button onclick="showStart()">Main menu<span>${mode === 'campaign' ? 'game is saved' : ''}</span></button></div>`);
 }
 function toggleAuto() { state.autoResearch = state.autoResearch === false ? true : false; saveGame(); menu(); }
 

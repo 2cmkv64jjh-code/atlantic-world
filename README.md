@@ -307,3 +307,9 @@ The Build panel has a "Railways & motorways" section. It suggests the most usefu
 A line costs about a turn's production or more, depending on its length. Once built, it adds production like the real network, and trains or traffic run on it in 3D and 2D (`state.customNet`, `lineOptions`, `buildLine`). The chronicle and log record each one.
 
 There are 14 more events (199 in all), and boomtowns now grow more gradually after their founding (Gary 8k in 1910, 35k in 1920).
+
+## Watch history (tour.js)
+A 90-second guided flight from 1700 to 2060. It starts from the start screen or the menu outside a campaign.
+- **Scenes:** 15 shots (`TOUR`), from the Atlantic of sail, New France, coal and steam, independence and 1789, through the first railway, the transcontinental, the great migration, the Great War and recovery, to the jet age, the Sun Belt, Europe's night lights, today and 2060.
+- **Motion:** the camera glides between them (`V3.glide`: eased target, distance and heading, with a lift on long moves) while the years run. Cities, borders, networks and traffic grow on their own, and night lights switch on for the last shots.
+- **Screen:** captions appear over a dark gradient and the map's own controls hide. Stop, Escape or a tap ends the tour, and the 2D map pans and zooms on phones.
