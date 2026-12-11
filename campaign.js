@@ -678,6 +678,6 @@ function drawLayersUI() {
   const box = document.getElementById('layers'); if (!box) return;
   if (!window.V3 || !V3.active || !window.mapLayers || mode === 'start') { box.style.display = 'none'; return; }
   const L = mapLayers(), cnt = window.layerCounts ? layerCounts(Math.round(view.year)) : {};
-  box.style.display = ''; const html = LAYER_DEF.map(([k, ic, n, sub]) => `<button class="${L[k] ? '' : 'off'}" onclick="setLayer('${k}', ${L[k] ? 0 : 1})" title="${n}"><span class="ic">${ic}</span><b>${n}</b><span>${sub(cnt[k] || 0)}</span></button>`).join(''); if (box._h !== html) { box._h = html; box.innerHTML = html; }
+  box.style.display = ''; const html = LAYER_DEF.map(([k, ic, n, sub]) => `<button class="${L[k] ? '' : 'off'}" onclick="setLayer('${k}', ${L[k] ? 0 : 1})" title="${n}"><span class="ic">${ic}</span><b>${n}</b><span>${sub(cnt[k] || 0)}</span></button>`).join('') + `<button class="ridebtn${V3.riding ? ' on' : ''}" onclick="V3.riding ? V3.ride(null) : V3.ride('rail')" title="Follow a real train, plane or ship of this year (Esc to stop)"><span class="ic">🎥</span><b>${V3.riding ? 'Stop riding' : 'Ride along'}</b><span>${V3.riding ? 'Esc to stop' : 'follow a train'}</span></button>`; if (box._h !== html) { box._h = html; box.innerHTML = html; }
 }
-setInterval(() => { try { drawLayersUI(); } catch (e) {} }, 1500);
+setInterval(() => { try { drawLayersUI(); } catch (e) {} }, 1500); window.addEventListener('ride-change', () => { try { drawLayersUI(); } catch (e) {} });

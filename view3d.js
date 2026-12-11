@@ -269,7 +269,7 @@ function ensureLanes() {
   if (lanePaths) return; lanePaths = [];
   for (const [a, b, y0, y1, k] of LANES.concat(typeof SEA_LANES !== 'undefined' ? SEA_LANES : [])) { const p = waterPath(a, b); if (!p || p.length < 4) continue;
     const pts = p.map(i => [HX[i], HY[i]]), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    lanePaths.push({ pts, cum, len: cum[cum.length - 1], y0, y1, k, seed: lanePaths.length * 0.37 }); }
+    lanePaths.push({ pts, cum, len: cum[cum.length - 1], y0, y1, k, a, b, seed: lanePaths.length * 0.37 }); }
 }
 function updateShips(time) {
   if (!shipSail) return; ensureLanes();
@@ -282,7 +282,8 @@ function updateShips(time) {
       let i = 1; while (i < L.cum.length - 1 && L.cum[i] < d) i++;
       const [x0, z0] = L.pts[i - 1], [x1, z1] = L.pts[i], u = (d - L.cum[i - 1]) / Math.max(1e-6, L.cum[i] - L.cum[i - 1]), x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u;
       const ang = Math.atan2(-(z1 - z0), x1 - x0) + (back ? Math.PI : 0);
-      tmpM.compose(tmpP.set(x, -1.4 + Math.sin(time * 1.7 + s) * 0.15, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), tmpS.set(size, size, size)); mesh.setMatrixAt(n++, tmpM); } }
+      tmpM.compose(tmpP.set(x, -1.4 + Math.sin(time * 1.7 + s) * 0.15, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), tmpS.set(size, size, size)); mesh.setMatrixAt(n++, tmpM);
+      if (s === 0 && follow && follow.kind === 'sea' && follow.L === L) { follow.pos.set(x, 0, z); follow.has = true; } } }
   mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
 }
 
@@ -579,6 +580,7 @@ function updateTransport(time) {
   for (const [k, r] of railPaths.entries()) { if (t < r.y0 || !LAYERS.rail) continue;
     const per = r.hsr ? 3 : t < 1870 ? 1 : t < 1920 ? 2 : 3, sp = R * (r.hsr ? 4.2 : t < 1900 ? .8 : t < 1960 ? 1.3 : 2);
     for (let q = 0; q < per; q++) { const back = (k + q) % 2, u = (time * sp / r.len + k * .29 + q / per) % 1, d = (back ? 1 - u : u) * r.len, [x, z, y, ang] = along(r, d);
+      if (q === 0 && follow && follow.kind === 'rail' && follow.r === r) { follow.pos.set(x, y, z); follow.has = true; }
       tmpM.compose(tmpP.set(x, y + .25, z), tmpQ.setFromAxisAngle(Y, ang + (back ? Math.PI : 0)), tmpS.set(size, size, size));
       if (r.hsr) { if (h < 200) hsrMesh.setMatrixAt(h++, tmpM); } else if (n < 700) { trainMesh.setMatrixAt(n, tmpM); trainMesh.setColorAt(n, tmpC.set(liv[(k + q) % liv.length])); n++; } } }
   trainMesh.count = n; hsrMesh.count = h; trainMesh.instanceMatrix.needsUpdate = hsrMesh.instanceMatrix.needsUpdate = true; if (trainMesh.instanceColor) trainMesh.instanceColor.needsUpdate = true;
@@ -597,10 +599,45 @@ function updateTransport(time) {
   if (LAYERS.air) for (const [k, [a, b, y0]] of AIR.entries()) { if (t < airOpen(k)) continue; const A = cityByName(a), B = cityByName(b); if (!A || !B) continue;
     const L = Math.hypot(B.x - A.x, B.y - A.y), spd = R * (jet ? 6 : 3);
     for (let q = 0; q < perR; q++) { const u = (time * spd / L + k * .37 + q / perR) % 1, back = (k + q) % 2, s2 = back ? 1 - u : u, x = A.x + (B.x - A.x) * s2, z = A.y + (B.y - A.y) * s2, y = (jet ? 60 : 30) + Math.sin(Math.PI * s2) * (L * (jet ? .08 : .04) + (jet ? 40 : 20));
-      const ang = Math.atan2(-(B.y - A.y), B.x - A.x) + (back ? Math.PI : 0); tmpM.compose(tmpP.set(x, y, z), tmpQ.setFromAxisAngle(Y, ang), tmpS.set(R * 1.6 * zf, R * 1.6 * zf, R * 1.6 * zf));
+      const ang = Math.atan2(-(B.y - A.y), B.x - A.x) + (back ? Math.PI : 0); if (q === 0 && follow && follow.kind === 'air' && follow.k === k) { follow.pos.set(x, y, z); follow.has = true; } tmpM.compose(tmpP.set(x, y, z), tmpQ.setFromAxisAngle(Y, ang), tmpS.set(R * 1.6 * zf, R * 1.6 * zf, R * 1.6 * zf));
       if (jet) { if (m < 400) planeMesh.setMatrixAt(m++, tmpM); } else if (pr < 200) propMesh.setMatrixAt(pr++, tmpM); } }
   planeMesh.count = m; propMesh.count = pr; planeMesh.instanceMatrix.needsUpdate = propMesh.instanceMatrix.needsUpdate = true;
 }
+// ---------- ride along: the camera follows one real train, plane or ship of this year ----------
+let follow = null;
+const RIDE_KINDS = ['rail', 'air', 'sea'], RIDE_IC = { rail: '🚂', air: '✈️', sea: '🚢' };
+function rideLabel(f) { const t = Math.round(view.year);
+  if (f.kind === 'rail') return `${RIDE_IC.rail} ${f.r.hsr ? 'High-speed train' : t < 1900 ? 'Steam train' : t < 1960 ? 'Express train' : 'Train'} · ${f.r.a} – ${f.r.b} · line opened ${f.r.y00}`;
+  if (f.kind === 'air') { const [a, b] = AIR[f.k]; return `${RIDE_IC.air} ${t < 1958 ? 'Propeller airliner' : 'Jet airliner'} · ${a} – ${b} · route opened ${airOpen(f.k)}`; }
+  const L = f.L; return `${RIDE_IC.sea} ${t < 1860 ? 'Sailing ship' : t < 1965 ? 'Steamship' : 'Container ship'} · ${L.a} – ${L.b}`; }
+function rideBar() { let el = document.getElementById('ride'); if (!el) { el = document.createElement('div'); el.id = 'ride'; document.body.appendChild(el); }
+  if (!follow) { el.style.display = 'none'; return; } el.style.display = '';
+  el.innerHTML = `<span>${rideLabel(follow)}</span>` + RIDE_KINDS.map(k => `<button class="${follow.kind === k ? 'on' : ''}" title="Ride a ${k === 'rail' ? 'train' : k === 'air' ? 'plane' : 'ship'}" onclick="V3.ride('${k}', true)">${RIDE_IC[k]}</button>`).join('') + `<button title="Stop (Esc)" onclick="V3.ride(null)">✕</button>`; }
+function ride(kind, next) { // kind: 'rail' | 'air' | 'sea' | null to stop; next picks the following vehicle of that kind
+  if (!active) return null;
+  if (!kind) { follow = null; rideBar(); window.dispatchEvent(new Event('ride-change')); return null; }
+  const t = view.year, tg = controls.target, cand = [];
+  const near = pts => { let m = 1e12; for (let i = 0; i < pts.length; i += 3) { const d = Math.hypot(pts[i][0] - tg.x, pts[i][1] - tg.z); if (d < m) m = d; } return m; };
+  if (kind === 'rail') { ensureRails(); retime(); for (const r of railPaths) if (t >= r.y0) cand.push([near(r.pts), { kind, r }]); }
+  if (kind === 'air') AIR.forEach(([a, b], k) => { if (t < airOpen(k)) return; const A = cityByName(a), B = cityByName(b); if (A && B) cand.push([near([[A.x, A.y], [(A.x + B.x) / 2, (A.y + B.y) / 2], [B.x, B.y]]), { kind, k }]); });
+  if (kind === 'sea') { ensureLanes(); for (const L of lanePaths) if (t >= L.y0 && t <= L.y1) cand.push([near(L.pts), { kind, L }]); }
+  if (!cand.length) { follow = null; rideBar(); window.dispatchEvent(new Event('ride-change')); window.toast && toast(kind === 'air' ? `No airliners fly yet in ${Math.round(t)}.` : kind === 'rail' ? `No railways run yet in ${Math.round(t)}.` : `No ships sail here in ${Math.round(t)}.`); return null; }
+  cand.sort((p, q) => p[0] - q[0]); let i = 0;
+  if (next && follow && follow.kind === kind) { const id = o => o.r || o.L || 'k' + o.k, cur = cand.findIndex(c => id(c[1]) === id(follow)); i = (cur + 1) % Math.min(cand.length, 12); }
+  if (kind === 'rail') LAYERS.rail || setLayer('rail', 1); if (kind === 'air') LAYERS.air || setLayer('air', 1); if (kind === 'sea') LAYERS.sea || setLayer('sea', 1);
+  follow = Object.assign(cand[i][1], { pos: new THREE.Vector3(), has: false, t0: performance.now(), dist: kind === 'air' ? R * 34 : kind === 'sea' ? R * 22 : R * 13 });
+  zoomTo = null; rideBar(); window.dispatchEvent(new Event('ride-change')); needs = true; return rideLabel(follow); }
+let rideRing = null;
+function followStep(dt) { if (rideRing) rideRing.visible = !!(follow && follow.has); if (!follow) return; if (!follow.has) { ride(null); return; }
+  if (!rideRing) { rideRing = new THREE.Mesh(new THREE.RingGeometry(R * .55, R * .75, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf5d37a, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide })); rideRing.renderOrder = 5; scene.add(rideRing); }
+  { const ph = performance.now() / 1000, sc = 1 + 0.18 * Math.sin(ph * 4); rideRing.position.copy(follow.pos); rideRing.position.y += follow.kind === 'sea' ? 1.6 : .6; rideRing.scale.setScalar(sc * (follow.kind === 'air' ? 1.6 : 1)); rideRing.material.opacity = .65 + .3 * Math.sin(ph * 4); }
+  const tg = controls.target, want = follow.pos.clone(); if (follow.kind !== 'air') want.y = 0; else want.y *= 0.6;
+  const k = performance.now() - follow.t0 < 1200 ? Math.min(1, dt * 4) : Math.min(1, dt * 10), d = want.sub(tg).multiplyScalar(k);
+  tg.add(d); camera.position.add(d);
+  if (!follow.d0) follow.d0 = camera.position.distanceTo(tg);
+  { const e = Math.min(1, (performance.now() - follow.t0) / 1600); if (e < 1 || !follow.zoomed) { const w = e * e * (3 - 2 * e), off = camera.position.clone().sub(tg); off.setLength(follow.d0 + (follow.dist - follow.d0) * w); camera.position.copy(tg).add(off); if (e >= 1) follow.zoomed = true; } }
+  controls.update(); needs = true; if (Math.round(view.year) !== follow.yr) { follow.yr = Math.round(view.year); rideBar(); } }
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && follow) ride(null); });
 function frame(now) {
   if (!active) return; raf = requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
@@ -617,7 +654,7 @@ function frame(now) {
     if (Math.abs(nd - zoomTo.d) < zoomTo.d * 0.002) zoomTo = null; needs = true; }
   controls.update();
   waterMat.uniforms.uTime.value = now / 1000;
-  updateShips(now / 1000); updateTransport(now / 1000); updateBlades(now / 1000);
+  if (follow) follow.has = false; updateShips(now / 1000); updateTransport(now / 1000); updateBlades(now / 1000); followStep(dt);
   // sun & shadow box follow the view
   const tg = controls.target, dist = camera.position.distanceTo(tg), box = Math.min(9000, Math.max(500, Math.pow(1.25, Math.ceil(Math.log(dist * 1.25) / Math.log(1.25)))));
   { const tx = box * 2 / 4096, sx = Math.round(tg.x / tx) * tx, sz = Math.round(tg.z / tx) * tx; // move the shadow map only in whole texels, so shadows do not crawl
@@ -673,7 +710,7 @@ function intro(ms = 4200) {
     camera.lookAt(controls.target); needs = true;
     if (u < 1) requestAnimationFrame(step); else { controls.enabled = true; controls.update(); introOn = false; } })(t0i);
 }
-function exit() {
+function exit() { if (follow) { follow = null; rideBar(); }
   active = false; view.is3D = false; cancelAnimationFrame(raf); document.body.classList.remove('is3d');
   const dist = camera.position.distanceTo(controls.target); cam.x = controls.target.x; cam.y = controls.target.z;
   cam.s = VH / (2 * Math.tan(FOV / 2 * Math.PI / 180) * dist); clampCam(); baseKey = ''; resize(); drawNow();
@@ -689,6 +726,6 @@ function glide(x, z, dist, ms, turn = 0) { if (!active) return Promise.resolve()
   return new Promise(res => { (function st(now) { const u = Math.min(1, (now - s0) / ms), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2, lift = Math.sin(Math.PI * u) * Math.max(0, Math.min(1, t0.distanceTo(t1) / 4000)) * 0.6;
     controls.target.lerpVectors(t0, t1, e); const d = Math.exp(Math.log(d0) * (1 - e) + Math.log(dist) * e) * (1 + lift), dir = dir0.clone().lerp(dir1, e).normalize();
     camera.position.copy(controls.target).addScaledVector(dir, d); controls.update(); needs = true; if (u < 1 && active) requestAnimationFrame(st); else res(); })(performance.now()); }); }
-window.V3 = { enter, exit, update, sync, flyTo, intro, glide, get active() { return active; }, _lanes: () => (ensureLanes(), lanePaths.map(l => l.pts.length)), _look: (x, z, d) => { controls.target.set(x, 0, z); camera.position.set(x - d * .3, d * .8, z + d * .6); controls.update(); needs = true; }, _rails: () => (ensureRails(), railPaths.length), _wp: (a, b) => { const p = waterPath(a, b); return p ? p.length : null; }, _cam: () => [camera.position.toArray(), controls.target.toArray()], _perf: (n = 60) => { const t0 = performance.now(); for (let k = 0; k < n; k++) { updateShips(k * .05); updateTransport(k * .05); } return { ms: (performance.now() - t0) / n, trains: trainMesh.count + hsrMesh.count, cars: carMesh.count + truckMesh.count + wagonMesh.count, planes: planeMesh.count + propMesh.count, ships: [shipSail, shipSteam, shipBox].reduce((a, m) => a + m.count, 0) }; } };
+window.V3 = { enter, exit, update, sync, flyTo, intro, glide, ride, get riding() { return follow ? follow.kind : null; }, _ride: () => follow && [follow.pos.toArray(), controls.target.toArray(), camera.position.distanceTo(controls.target)], get active() { return active; }, _lanes: () => (ensureLanes(), lanePaths.map(l => l.pts.length)), _look: (x, z, d) => { controls.target.set(x, 0, z); camera.position.set(x - d * .3, d * .8, z + d * .6); controls.update(); needs = true; }, _rails: () => (ensureRails(), railPaths.length), _wp: (a, b) => { const p = waterPath(a, b); return p ? p.length : null; }, _cam: () => [camera.position.toArray(), controls.target.toArray()], _perf: (n = 60) => { const t0 = performance.now(); for (let k = 0; k < n; k++) { updateShips(k * .05); updateTransport(k * .05); } return { ms: (performance.now() - t0) / n, trains: trainMesh.count + hsrMesh.count, cars: carMesh.count + truckMesh.count + wagonMesh.count, planes: planeMesh.count + propMesh.count, ships: [shipSail, shipSteam, shipBox].reduce((a, m) => a + m.count, 0) }; } };
 window.toggle3D = () => { active ? exit() : enter(); const b = document.getElementById('btn3d'); if (b) b.textContent = active ? '2D' : '3D'; try { localStorage.setItem('atlantic-3d', active ? '1' : '0'); } catch (e) {} };
 document.dispatchEvent(new Event('v3ready'));

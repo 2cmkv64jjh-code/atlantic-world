@@ -325,3 +325,9 @@ A 90-second guided flight from 1700 to 2060. It starts from the start screen or 
 - Tracks in the city view have a wide ballast bed, so they can be seen from the overview camera. The city view can show up to 6 lines, listed by opening year.
 - Fix: a town that first appears in the data used to reach only 30% of its first recorded size and then jump; it now grows smoothly to it. Cities founded 1800–1850 now grow from their real founding year (Chicago 1833, Atlanta 1837, Houston 1836…), so Chicago's 1850–1900 growth reads 5,566% instead of 18,778%.
 - Fix: the city view crashed for port cities without river data (Dover).
+
+## Round: ride along
+- 🎥 **Ride along** (bottom of the layer buttons on the 3D map) follows a real train near the centre of the view, with a pulsing gold ring on it. A bar at the top names the vehicle and route ("Steam train · Liverpool – Birmingham · line opened 1837"), and its buttons switch to a plane (✈️) or ship (🚢). Pressing the same button again moves on to the next nearest vehicle. Esc or ✕ stops.
+- Vehicle types follow the year: steam, express and high-speed trains; propeller airliners, then jets; sailing ships, steamships, container ships. If none of the chosen kind runs that year (planes in 1900), you get a short notice instead.
+- Rail route audit: every line's routed path is within 1.8× of the straight-line distance except Guadalajara–Mazatlán (1.76×, which matches the real winding line). Brussels–Antwerp is not drawn because both cities share a map tile.
+- `V3.ride(kind, next)`, `V3.riding`, `V3._ride()` for tests.
