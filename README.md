@@ -352,3 +352,8 @@ A UI-driven play-through as the USA (1776–1866, 18 turns) turned up:
 - **Secession now changes the map.** "Let them go" in the Civil War used to cost 28% of the population while the South stayed in your colours. Now the eleven Confederate states (without West Virginia, Kentucky, Maryland or the western territories) leave as the Confederate States, with Richmond, New Orleans, Charleston, Atlanta and Nashville. That is 727 tiles: population falls 29.8M → 21M and GDP $132B → $94B through the lost land itself, so the old flat penalty is gone. The choice says so on the card. A general `cede` choice key and `CEDE_REGIONS` make this reusable for other events.
 - A chart error: sparklines drew the "projection" band with a negative width when the chart ended before 2025.
 - The nation panel's transport section showed +12% railways and +0.85% roads under a +12% total. It now says when the network is at its cap, and the build panel tells you when new lines only add to the map.
+
+## Round: winning the South back
+- If you let the South go, the Confederate States appear in Diplomacy as a hostile neighbour (relations 15), with population, GDP and strength measured from the land they hold (1861: 8.7M people, $39B, strength 64; the real figure was about 9.1M).
+- A war against a breakaway state is fought for whole regions: each victory takes at least a third of its land, and it is annexed outright once it is down to about 260 tiles and you are stronger. In the test, four victories reunited the country (1,755 → 2,482 tiles, 21M → 29.8M people). Defeats still cost tiles, as in any war.
+- Buying land back needs relations of 40 or more, as with any neighbour.

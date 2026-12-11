@@ -406,7 +406,7 @@ const CEDE_REGIONS = { 'Confederate States': ([lon, lat]) => // the eleven state
 function cedeRegion(name) { const pid = G.pnames.indexOf(name), f = CEDE_REGIONS[name]; if (pid < 0 || !f) return;
   const hx = effHexes(state.year).filter(h => isLand(h) && f(llOf(h))); if (!hx.length) return;
   const lostC = CITIES.filter(c => hx.includes(c.h) && cityPop(c, state.year) > 0).sort((a, b) => cityPop(b, state.year) - cityPop(a, state.year)).slice(0, 4).map(c => c.n);
-  giveTiles(hx, pid); logMsg(`The ${name} leave: ${hx.length} tiles${lostC.length ? ' incl. ' + lostC.join(', ') : ''}.`); toast(`${name} secede · ${hx.length} tiles leave your nation`); }
+  giveTiles(hx, pid); (state.rel = state.rel || {})[pid] = 15; logMsg(`The ${name} leave: ${hx.length} tiles${lostC.length ? ' incl. ' + lostC.join(', ') : ''}.`); toast(`${name} secede · ${hx.length} tiles leave your nation — Diplomacy lets you win them back`); }
 function chooseEvent(k, j) {
   const e = EVENTS[k], c = e.c[j]; state.evDone[k] = 1; state.queue.shift();
   if (!c.h && e.c.some(x => x.h)) mark(e.y, 'div', `${e.t}: ${c.t}`);

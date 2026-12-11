@@ -158,7 +158,10 @@ function aggShares(shares, t) {
   for (const [c, sh] of shares) { const s = CINFO[c].s; if (!s) continue; const p = sv(s.pop, t) * s.f * sh; pop += p; gdp += p * sv(s.gdp, t); le += p * sv(s.le, t); lit += p * sv(s.lit, t); }
   return pop > 0 ? { pop, gdp, gdppc: gdp / pop, le: le / pop, lit: lit / pop } : { pop: 0, gdp: 0, gdppc: 0, le: 0, lit: 0 };
 }
-function polityStats(p, t) { const sh = polityShares(snapIndex(t))[p]; return sh ? aggShares(sh, t) : null; }
+function polityStats(p, t) { const sh = polityShares(snapIndex(t))[p]; if (sh) return aggShares(sh, t);
+  // a state that exists only in this game (e.g. the Confederate States if you let the South go): measured from the land it holds
+  if (typeof state !== 'undefined' && state && state.lost && typeof sharesOf === 'function') { const hx = []; for (const h in state.lost) if (state.lost[h] === p) hx.push(+h); if (hx.length) return aggShares(sharesOf(hx), t); }
+  return null; }
 function pcode(p) { return G.pnames[p]; }
 function eraName(code, t) { const e = ERA_NAMES[code]; if (!e) return code; let n = e[0][1]; e.forEach(([y, nm]) => { if (t >= y) n = nm; }); return n; }
 function pdisplay(p, t) { const c = pcode(p); return ERA_NAMES[c] ? eraName(c, t) : c; }

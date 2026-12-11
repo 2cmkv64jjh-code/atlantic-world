@@ -68,7 +68,9 @@ function warPlan(pid) {
   const mp = myPower(), rough = regionOf(pid, 40, effSet()), hilly = rough.filter(i => TER[i] >= 11 && TER[i] <= 12).length / Math.max(1, rough.length);
   const ep = polPower(pid) * (1 + 0.3 * hilly) * (1 + 0.3 * (state.aggr || 0)), ratio = mp / ep, total = polityTiles(pid);
   let n = Math.round(Math.max(3, Math.min(15, 2 + 5 * ratio)));
-  const annex = ratio > 2.5 && total <= 12; if (annex) n = total;
+  let annex = ratio > 2.5 && total <= 12;
+  if (!polityShares(snapIndex(state.year))[pid]) { n = Math.max(n, Math.ceil(total * 0.35)); if (ratio > 1.2 && total <= 260) annex = true; } // a breakaway state of this game: a war to bring it back is fought for whole regions
+  if (annex) n = total;
   return { mp, ep, ratio, p: odds(mp, ep), n: Math.min(n, total), annex, total };
 }
 function purchasePlan(pid) {
