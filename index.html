@@ -27,6 +27,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #yearbox{padding:6px 14px;text-align:center;min-width:96px}
 #yearbig{font-size:26px;font-weight:700;color:var(--gold);line-height:1.05}
 #yearsub{font-size:10.5px;color:var(--dim);max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#yearbox.ev{cursor:pointer;pointer-events:auto}#yearbox.ev #yearsub{text-decoration:underline dotted rgba(245,231,192,.5);text-underline-offset:2px}#yearbox.ev:hover #yearsub{color:#f5e7c0}
 #title-n{font-size:13px;font-weight:600;letter-spacing:.06em;padding:4px 12px;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 #topstats{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
@@ -249,7 +250,7 @@ body.cv-open #layers,body.mode-start #layers{display:none}
 <canvas id="map"></canvas><div id="agevig"></div>
 <div id="loading">Surveying the continents…</div>
 <div id="top">
-  <div class="plate" id="yearbox"><div id="yearbig">1700</div><div id="yearsub"></div></div>
+  <div class="plate" id="yearbox" onclick="window.showSubEvent && showSubEvent()" title="What happened this year"><div id="yearbig">1700</div><div id="yearsub"></div></div>
   <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0">
     <div class="plate" id="title-n" style="align-self:flex-start">The Atlantic World</div>
     <div id="topstats"></div>

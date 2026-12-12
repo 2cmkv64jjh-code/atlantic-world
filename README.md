@@ -474,3 +474,6 @@ The line under the year used to name the latest event anywhere (over America in 
 - Canada 2016 → "The Fort McMurray Fire"
 - Spain 2010 → "The Euro Debt Crisis"
 - Mexico 1950 → blank (it used to show NATO)
+
+## Round: tap the headline
+When the year box shows an event (dotted underline), tapping it opens a card: the year and nations, the event's description, **What happened** (the ★ historical choice) and **The other road** (the alternatives). Outside a campaign it adds "Start a campaign to make this choice yourself".

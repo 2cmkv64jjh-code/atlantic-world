@@ -625,7 +625,11 @@ function viewCodes(t) { if (mode === 'campaign' && state && state.nat) return ne
 function yearSub(t) { if (t > 2025) return 'projected';
   const codes = viewCodes(t), recent = EVENTS.filter(e => e.y <= t && t - e.y < 8 && !e.proj);
   const score = e => { if (e.who === 'all') return 1; const w = Array.isArray(e.who) ? e.who : [e.who]; return w.some(c => codes.has(c)) ? (w.length <= 6 ? 3 : 2) : 0; };
-  const e = recent.filter(e => score(e) > 0).sort((a, b) => score(b) - score(a) || b.y - a.y)[0]; return e ? e.t : ''; } // nothing about the place in view: no headline, rather than someone else's
+  const e = recent.filter(e => score(e) > 0).sort((a, b) => score(b) - score(a) || b.y - a.y)[0]; window._subEvent = e || null; const yb = document.getElementById('yearbox'); if (yb) yb.classList.toggle('ev', !!e); return e ? e.t : ''; }
+// tap the headline: what that event was and what really happened
+function showSubEvent() { const e = window._subEvent; if (!e) return; const real = (e.c || []).find(c => c.h), others = (e.c || []).filter(c => !c.h);
+  const who = e.who === 'all' ? 'The whole Atlantic world' : (Array.isArray(e.who) ? e.who : [e.who]).map(c => { const n = NATIONS.find(n => n.codes.includes(c)); return n ? n.n : eraName(c, e.y); }).join(', ');
+  openPanel(`<div class="kicker">${e.y} · ${esc(who)}</div><h2 class="title">${esc(e.t)}</h2><p>${esc(e.x || '')}</p>${real ? `<div class="sec">What happened</div><p>★ ${esc(real.t)}</p>` : ''}${others.length ? `<div class="sec">The other road</div><p>${others.map(c => esc(c.t)).join(' · ')}</p>` : ''}<p class="note">${mode === 'campaign' ? 'In your campaign this choice is yours when the moment comes.' : 'Start a campaign to make this choice yourself.'}</p>`); } // nothing about the place in view: no headline, rather than someone else's
 setInterval(() => { try { if (mode !== 'campaign') { const el = $('#yearsub'), v = yearSub(view.year); if (el && el.textContent !== v) el.textContent = v; } } catch (e) {} }, 1500); // follows the camera
 function enterExplore(t) {
   mode = 'explore'; state = null; rebuildOverride();
