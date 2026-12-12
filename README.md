@@ -483,3 +483,8 @@ In explore mode the timeline carries a small mark for every event of the nation 
 
 ## Round: story playback
 Pressing ▶ in explore mode now holds for 2.2 seconds on each event of the nation in view. The year box glows gold and shows the event's title, and a tap opens its card. Between events the years run at the usual pace. The hold is time-based, so slow devices don't stall on it.
+
+## Round: a French play-through
+- UI play-through as France, 1700–1770 (14 turns): no errors. The Seven Years' War and the 1763 treaty play out (Britain takes Canada, Spain takes Louisiana). `tools/playtest_fra.py`.
+- City labels on both maps now also avoid the turn report and other notices (`#toasts`), unless those are hidden.
+- Story playback rings a soft bell on each pause, if sound effects are on.

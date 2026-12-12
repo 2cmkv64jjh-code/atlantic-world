@@ -439,7 +439,7 @@ function drawNow() {
   drawMiniLegend();
 }
 function uiBoxes() { // the on-screen interface, so map names are never drawn underneath it (shared with the 3D labels' rule)
-  const out = []; for (const el of document.querySelectorAll('#layers button, #top > *, .side, #ride, .lens, #bottom > :not(#lenses), .zoom')) { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue; const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push([r.left - 4, r.top - 4, r.right + 4, r.bottom + 4]); } return out; }
+  const out = []; for (const el of document.querySelectorAll('#layers button, #top > *, .side, #ride, .lens, #bottom > :not(#lenses), .zoom, #toasts > *')) { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue; const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push([r.left - 4, r.top - 4, r.right + 4, r.bottom + 4]); } return out; }
 function drawCities(g, s, ox, oy, t) {
   const list = []; for (const c of CITIES) { const p = cityPop(c, t); if (p >= 1) list.push([c, p]); }
   list.sort((a, b) => b[1] - a[1]);

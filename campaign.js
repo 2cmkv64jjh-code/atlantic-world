@@ -647,7 +647,7 @@ function togglePlay() { if (playTimer) { clearInterval(playTimer); playTimer = n
   $('#play').textContent = '❚❚'; playTimer = setInterval(() => { if (holdUntil) { if (performance.now() < holdUntil) return; holdUntil = 0; $('#yearbox').classList.remove('flash'); }
     let t = +$('#slider').value + 1; if (t > 2060) { togglePlay(); return; } $('#slider').value = t; setYear(t);
     const codes = viewCodes(t), e = EVENTS.find(e => e.y === t && !e.proj && (Array.isArray(e.who) ? e.who : [e.who]).some(c => codes.has(c)));
-    if (e) { window._subEvent = e; $('#yearsub').textContent = e.t; $('#yearbox').classList.add('ev', 'flash'); holdUntil = performance.now() + 2200; } }, 140); }
+    if (e) { window._subEvent = e; $('#yearsub').textContent = e.t; $('#yearbox').classList.add('ev', 'flash'); holdUntil = performance.now() + 2200; sfx('click'); } }, 140); }
 function enterCampaign() {
   mode = 'campaign'; $('#start').className = 'overlay'; $('#hud-c').style.display = 'flex'; $('#hud-e').style.display = 'none';
   $('#focus').innerHTML = Object.entries(FOCUS).map(([k, f]) => `<option value="${k}">${f.n} focus</option>`).join(''); $('#focus').value = state.focus;
