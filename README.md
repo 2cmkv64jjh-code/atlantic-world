@@ -397,3 +397,19 @@ Borders are taken from the year before the event, since the map's snapshot for t
 - The Geneva canton was French or unowned in several snapshots. Switzerland's tiles are now Swiss from 1815.
 - Sofia: the source had 46k in 1800 and 20k in 1850. It now has about 20k throughout.
 - Checked and left as they are: the fast growth of Chicago, Las Vegas and Togliatti, and the 2025 jumps of fast-growing metros (Austin, Charlotte, Cancún, Antalya).
+
+## Round: the 21st century
+Counting events per nation and era showed 2000–2060 was nearly empty (one or two per nation, none for Mexico). Added 26 events (225 in total):
+- **History, 2000–2025:**
+  - Mexico: the end of one-party rule; the Drug War.
+  - North America: renegotiating NAFTA (USA/MEX/CAN); Hurricane Katrina; the Affordable Care Act; the Fort McMurray fire.
+  - Britain: the Scottish referendum; the London Olympics.
+  - France: the Yellow Vests; Notre-Dame burns.
+  - Southern Europe: the euro debt crisis; the Catalan referendum; Portugal's great fires; the Apennine earthquakes.
+  - Germany: the Energiewende.
+  - Europe and Turkey: the refugee crisis; rearmament after 2022.
+  - Turkey: the coup attempt; the Kahramanmaraş earthquake.
+  - Russia: the Crimea crisis; sanctions.
+  - Netherlands: the nitrogen ruling.
+- **Projected:** fast trains for North America (2035), the Colorado runs dry (2038), rising seas (2048), fusion power (2055).
+Each historical event has the real choice and an alternative. Events are appended, so saved games keep working. All 225 cards render without errors.
