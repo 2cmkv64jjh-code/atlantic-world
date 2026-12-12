@@ -726,6 +726,7 @@ function menu() {
 // ===================== FEEDBACK (for playtesters) =====================
 // No account or server: the notes go out through the tester's own email app (or are copied), with the game details filled in
 const BUILD = '2026-12-12';
+const FB_TO = ['forehandg', 'icloud.com'].join('@'); // where playtest feedback goes (kept in pieces to deter address scrapers)
 const RECENT_ERRS = []; window.addEventListener('error', e => { RECENT_ERRS.push(String(e.message || e).slice(0, 160)); if (RECENT_ERRS.length > 5) RECENT_ERRS.shift(); });
 window.addEventListener('unhandledrejection', e => { RECENT_ERRS.push('promise: ' + String(e.reason && e.reason.message || e.reason).slice(0, 160)); if (RECENT_ERRS.length > 5) RECENT_ERRS.shift(); });
 const FB_TAGS = ['🐞 Bug', '📜 History looks wrong', '🤔 Confusing', '💡 Idea', '❤️ Loved it'];
@@ -741,9 +742,9 @@ function showFeedback() {
   <textarea id="fbnote" class="fbnote" rows="6" placeholder="e.g. In 1850 Prussia's border looked wrong near… / The research panel was confusing because… / I loved riding the trains…"></textarea>
   <details class="fbdet"><summary>Included automatically</summary><pre>${esc(fbDetails())}</pre></details>
   <div class="row" style="gap:8px;margin-top:10px"><button class="btn gold" onclick="fbEmail()">✉️ Email it</button><button class="btn" onclick="fbCopy()">📋 Copy</button></div>
-  <p class="dim" style="font-size:12px;margin-top:8px">“Email it” opens your email app with everything filled in — just add the address of the person who sent you the game. Or copy it and paste it into a reply or a text.</p>`);
+  <p class="dim" style="font-size:12px;margin-top:8px">“Email it” opens your email app with everything filled in, ready to send to the game's maker. Or copy it and paste it into a reply or a text.</p>`);
   setTimeout(() => { const n = $('#fbnote'); if (n && innerWidth >= 700) n.focus(); }, 50); }
-function fbEmail() { const subj = 'Atlantic World feedback' + (mode === 'campaign' && state ? ` — ${state.nat.n} ${state.year}` : ''); location.href = 'mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(fbText()); }
+function fbEmail() { const subj = 'Atlantic World feedback' + (mode === 'campaign' && state ? ` — ${state.nat.n} ${state.year}` : ''); location.href = 'mailto:' + FB_TO + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(fbText()); }
 async function fbCopy() { const t = fbText(); try { await navigator.clipboard.writeText(t); toast('📋 Feedback copied — paste it into an email or message'); }
   catch (e) { const n = $('#fbnote'); if (n) { n.value = t; n.select(); } toast('Select the text and copy it'); } }
 function toggleAuto() { state.autoResearch = state.autoResearch === false ? true : false; saveGame(); menu(); }
