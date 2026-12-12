@@ -55,6 +55,8 @@ const AMBITIONS = [
   {id:'stable', n:'Steady hand', d:'Stability at 50 or more every turn from 1900 to 1950', chk: t => t >= 1900 && t <= 1950 && state.stab < 50 ? -1 : t >= 1950 ? 1 : 0},
   {id:'wonders3', n:'Monument builder', d:'Complete three wonders yourself', chk: t => Object.values(state.wonders).filter(w => w.who === 'player').length >= 3 ? 1 : t >= 2060 ? -1 : 0},
   {id:'pioneer10', n:'Ahead of its time', d:'Ten inventions before their real date', chk: t => Object.values(state.techs).filter(x => x.pioneer).length >= 10 ? 1 : t >= 2060 ? -1 : 0},
+  {id:'iron', n:'Iron horse', d:'Lay five railways or motorways of your own by 1900', chk: t => (state.customNet || []).filter(c => c.kind !== 'air' && c.y <= 1900).length >= 5 ? 1 : t > 1900 ? -1 : 0},
+  {id:'flag', n:'Flag carrier', d:'Open three international air routes by 1970', chk: t => { const mine = effSet(), abroad = (state.customNet || []).filter(c => c.kind === 'air' && c.y <= 1970 && [c.a, c.b].some(n => { const C = CITIES.find(x => x.n === n); return C && !mine.has(C.h); })); return abroad.length >= 3 ? 1 : t > 1970 ? -1 : 0; }},
   {id:'genius', n:'Patron of genius', d:'Welcome every great person of your nation', chk: t => { if (typeof GREAT === 'undefined') return 0; const mine = GREAT.filter(p => p.y >= state.nat.start && p.who.some(c => state.nat.codes.includes(c)));
     return mine.length && mine.every(p => state.gpDone && state.gpDone[p.id]) ? 1 : t >= 2060 ? -1 : 0; }},
 ];

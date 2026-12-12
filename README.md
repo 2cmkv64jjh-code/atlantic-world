@@ -424,3 +424,8 @@ Each historical event has the real choice and an alternative. Events are appende
 - **Sardinia:** the Restoration (1814), the Piedmontese Revolution (1821), the Statuto Albertino and the war of 1848.
 - **Sweden:** the State Railways (1856), the Riksdag reform (1866), the Scandinavian Monetary Union (1873, also Denmark).
 - **Portugal:** the Regeneration (1851), the Porto revolt (1891), the state bankruptcy (1892).
+
+## Round: transport ambitions
+- **Iron horse:** lay five railways or motorways of your own by 1900 (+40 legacy).
+- **Flag carrier:** open three international air routes by 1970 (+40 legacy).
+- The nation-specific land ambitions can now be met through the "keep it" choices: Keep the colonies (Britain 1790), Keep Belgium (Netherlands 1840), Keep Norway (Denmark 1820), Keep the north (Mexico 1855).
