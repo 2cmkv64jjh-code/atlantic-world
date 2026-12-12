@@ -577,10 +577,15 @@ function updateNight(t) {
 // ---------- airports: every city with an open air route gets one on a land tile beside it; planes take off and land there ----------
 const APT = new Map(), UPV = new THREE.Vector3(0, 1, 0); let aptMesh = null, aptKey = '';
 const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-function airportOf(C) { if (APT.has(C.n)) return APT.get(C.n); const hs = hashStr(C.n), nb = neighbors(C.h).filter(j => TER[j] >= 3 && !CHEX[j]);
+function airportOf(C) { if (APT.has(C.n)) return APT.get(C.n); const hs = hashStr(C.n);
+  const real = typeof AIRPORTS !== 'undefined' && AIRPORTS[C.n]; if (real) { const [x, z] = projectLL(real[1], real[0]), j = pickHex(x, z); // the real airport (Heathrow, O'Hare, JFK…)
+    const a = { x, z, g: TOP && j >= 0 && TER[j] >= 3 ? TOP[j] : (TOP && C.h >= 0 ? TOP[C.h] : 0), ang: (hs % 180) * Math.PI / 180 }; APT.set(C.n, a); return a; }
+  const nb = neighbors(C.h).filter(j => TER[j] >= 3 && !CHEX[j]);
   const j = nb.length ? nb[hs % nb.length] : C.h, x = C.x + (HX[j] - C.x) * 0.7, z = C.y + (HY[j] - C.y) * 0.7, g = TOP ? (j >= 0 ? TOP[j] : 0) : 0;
   const a = { x, z, g, ang: (hs % 180) * Math.PI / 180 }; APT.set(C.n, a); return a; }
-function updateAirports(t) { if (!aptMesh) { const run = new THREE.BoxGeometry(R * 1.3, 0.25, R * 0.15), run2 = new THREE.BoxGeometry(R * 0.85, 0.24, R * 0.12).rotateY(0.9).translate(R * 0.15, 0, -R * 0.12), apron = new THREE.BoxGeometry(R * 0.36, 0.3, R * 0.24).translate(-R * 0.1, 0, R * 0.24); // two runways and an apron, in light concrete
+let aptTop = false;
+function updateAirports(t) { if (TOP && !aptTop) { aptTop = true; APT.clear(); aptKey = ''; airKey = ''; } // heights are known once the terrain is built
+  if (!aptMesh) { const run = new THREE.BoxGeometry(R * 1.3, 0.25, R * 0.15), run2 = new THREE.BoxGeometry(R * 0.85, 0.24, R * 0.12).rotateY(0.9).translate(R * 0.15, 0, -R * 0.12), apron = new THREE.BoxGeometry(R * 0.36, 0.3, R * 0.24).translate(-R * 0.1, 0, R * 0.24); // two runways and an apron, in light concrete
     aptMesh = new THREE.InstancedMesh(mergeGeometries([run, run2, apron]), new THREE.MeshStandardMaterial({ color: '#c4c8cc', roughness: 0.85 }), 300); aptMesh.receiveShadow = true; aptMesh.frustumCulled = false; scene.add(aptMesh); }
   const open = []; AIR.forEach(([a, b], k) => { if (t >= airOpen(k)) for (const n of [a, b]) if (!open.includes(n)) open.push(n); });
   const key = open.join('|') + (TOP ? 'T' : ''); aptMesh.visible = !!LAYERS.air && open.length > 0; if (key === aptKey) return; aptKey = key; let n = 0;

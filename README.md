@@ -501,3 +501,7 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 - Airliners fly airport to airport. They take off, climb over the first stretch (≈4 tiles for propeller planes, 6 for jets), cruise, and descend to land. The air-route lines follow the same climb and descent, so the routes fan out from each airport.
 - Airports appear and disappear with the Air routes layer and with the years their routes open.
 - Frame time 0.9 ms with 138 planes (2020 Chicago view).
+
+## Round: real airports
+- 79 cities now have their airport at its real location (`AIRPORTS` in transport.js, the main jet-age airport): Heathrow, Charles de Gaulle, JFK, O'Hare, LAX, Schiphol, Frankfurt, Barajas, Fiumicino, Sheremetyevo, Mexico City, Pearson and more. Other cities keep the automatic tile beside them.
+- Airport heights are recomputed once the terrain is built, so runways never sit at sea level on high ground.

@@ -200,3 +200,23 @@ const SEA_LANES = [
   ['Gothenburg', 'London', 1750, 2060, 1], ['Reykjavik', 'Copenhagen', 1700, 2060, 1], ['Antwerp', 'New York', 1873, 1934, 2], ['Genoa', 'New York', 1880, 1960, 2], ['Rotterdam', 'Houston', 1970, 2060, 2],
   ['Antwerp', 'Savannah', 1980, 2060, 2], ['Rotterdam', 'Norfolk', 1970, 2060, 2], ['Barcelona', 'New York', 1970, 2060, 1], ['Hamburg', 'Montreal', 1970, 2060, 1], ['Algiers', 'Marseille', 1962, 2060, 1],
 ];
+
+// real airports of the biggest air cities [lat, lon] (the main airport of the jet age; the 3D map puts the runways here)
+const AIRPORTS = {
+  'London': [51.47, -0.45], 'Paris': [49.01, 2.55], 'New York': [40.64, -73.78], 'Chicago': [41.98, -87.9], 'Los Angeles': [33.94, -118.41],
+  'Amsterdam': [52.31, 4.76], 'Frankfurt': [50.03, 8.56], 'Madrid': [40.47, -3.56], 'Rome': [41.8, 12.25], 'Moscow': [55.97, 37.41],
+  'Mexico City': [19.44, -99.07], 'Toronto': [43.68, -79.63], 'Montreal': [45.47, -73.74], 'Washington': [38.85, -77.04], 'Boston': [42.36, -71.01],
+  'Atlanta': [33.64, -84.43], 'Dallas': [32.9, -97.04], 'Miami': [25.8, -80.29], 'San Francisco': [37.62, -122.38], 'Berlin': [52.47, 13.4],
+  'Copenhagen': [55.62, 12.65], 'Stockholm': [59.65, 17.92], 'Lisbon': [38.77, -9.13], 'Istanbul': [40.98, 28.82], 'Vienna': [48.11, 16.57],
+  'Munich': [48.35, 11.79], 'Zurich': [47.46, 8.55], 'Brussels': [50.9, 4.48], 'Dublin': [53.42, -6.27], 'Milan': [45.63, 8.72],
+  'Barcelona': [41.3, 2.08], 'Houston': [29.99, -95.34], 'Seattle': [47.45, -122.31], 'Denver': [39.86, -104.67], 'Vancouver': [49.19, -123.18],
+  'Havana': [22.99, -82.41], 'Philadelphia': [39.87, -75.24], 'Detroit': [42.21, -83.35], 'Minneapolis': [44.88, -93.22], 'St. Louis': [38.75, -90.37],
+  'New Orleans': [29.99, -90.26], 'Las Vegas': [36.08, -115.15], 'Phoenix': [33.43, -112.01], 'Calgary': [51.13, -114.01], 'Glasgow': [55.87, -4.43],
+  'Manchester': [53.35, -2.27], 'Hamburg': [53.63, 9.99], 'Warsaw': [52.17, 20.97], 'Prague': [50.1, 14.26], 'Budapest': [47.43, 19.26],
+  'Athens': [37.94, 23.94], 'Oslo': [60.19, 11.1], 'Helsinki': [60.32, 24.95], 'Kyiv': [50.34, 30.89], 'Cancún': [21.04, -86.87],
+  'Guadalajara': [20.52, -103.31], 'Monterrey': [25.78, -100.11], 'Edinburgh': [55.95, -3.37], 'Lyon': [45.73, 5.08], 'Marseille': [43.44, 5.22],
+  'Nice': [43.66, 7.21], 'Cologne': [50.87, 7.14], 'Stuttgart': [48.69, 9.22], 'Naples': [40.88, 14.29], 'Seville': [37.42, -5.9],
+  'Porto': [41.24, -8.68], 'San Diego': [32.73, -117.19], 'Orlando': [28.43, -81.31], 'Tampa': [27.98, -82.53], 'Charlotte': [35.21, -80.94],
+  'Pittsburgh': [40.49, -80.23], 'Cleveland': [41.41, -81.85], 'Kansas City': [39.3, -94.71], 'Salt Lake City': [40.79, -111.98], 'Portland': [45.59, -122.6],
+  'Ottawa': [45.32, -75.67], 'Winnipeg': [49.91, -97.24], 'Edmonton': [53.31, -113.58], 'Halifax': [44.88, -63.51], 'Quebec City': [46.79, -71.39],
+};
