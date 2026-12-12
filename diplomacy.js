@@ -15,7 +15,7 @@ function effHexes(t = state.year) {
 }
 function effSet(t = state.year) { effHexes(t); return effCache.set; }
 function playerCities(t = state.year) { const s = effSet(t); return CITIES.filter(c => s.has(c.h) && cityPop(c, t) > 0).sort((a, b) => cityPop(b, t) - cityPop(a, t)); }
-function sharesOf(hexes) { const m = {}; for (const i of hexes) { const c = CTY[i]; if (c >= 0) m[c] = (m[c] || 0) + 1; } return Object.entries(m).map(([c, n]) => [+c, n / CINFO[c].n]); }
+function sharesOf(hexes) { const m = {}, hs = hexes instanceof Set ? hexes : new Set(hexes); for (const i of hs) { const c = CTY[i]; if (c >= 0) m[c] = (m[c] || 0) + 1; } const cin = {}; for (const c of CITIES) if (hs.has(c.h) && CTY[c.h] >= 0) (cin[CTY[c.h]] = cin[CTY[c.h]] || []).push(c); return Object.entries(m).map(([c, n]) => [+c, n / CINFO[c].n, cin[c] || []]); }
 function playerReal(t = state.year) { return aggShares(sharesOf(effHexes(t)), t); }
 function myPid(t = state.year) {
   const si = snapIndex(t), cnt = {};

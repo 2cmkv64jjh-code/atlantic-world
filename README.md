@@ -440,3 +440,16 @@ Each historical event has the real choice and an alternative. Events are appende
 - Names never sit under the interface (title, timeline, lens buttons, side rail, zoom buttons), the same rule as the 3D map (`uiBoxes()`).
 - Name boxes are more opaque (0.92), and dots shrink when zoomed out (×0.55 below scale 0.07, ×0.72 below 0.12), so a zoomed-out map, especially on a phone, is no longer a wall of dots.
 - `tools/look2d.py` takes desktop and phone screenshots of three 2D views.
+
+## Round: Help, 1776, and where people lived
+- **Help** now covers railways, roads and air routes (and building your own), Ride along, and the choices that keep or give up land. Its data sources list 356 cities with founding years, the transport data, and the border corrections.
+- **The United States in 1776:** a new snapshot gives the thirteen seaboard states (to the Appalachians, without Florida) to the USA. Before, the map drew them as British until 1783, while a USA game started with the whole 1783 territory to the Mississippi.
+- **Population follows settlement:** when a nation holds only part of a modern country, its share of that country's people and GDP is now 45% by land area and 55% by where that year's city population lived (it was area only). A whole country still adds up exactly. Error against known populations fell by more than half (tools/share_tune.py):
+  | | before | now | real |
+  |---|---|---|---|
+  | USA 1776 | 0.3M | 2.3M | 2.5M |
+  | USA 1800 | 1.7M | 4.2M | 5.3M |
+  | Sardinia 1850 | 5.5M | 4.5M | 4.9M |
+  | Britain 1950 | 73M | 53.5M | 50.6M + colonies |
+  | Prussia 1850 | 14.6M | 22M | 16.3M (still high: Prussia held the Rhineland and Ruhr cities) |
+- **Germany 1949:** the 1945 occupation zones lasted until the next snapshot, so Britain held 41% of Germany in 1950. West and East Germany now start in 1949.

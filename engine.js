@@ -81,6 +81,7 @@ async function loadData() {
     // 1800: Louisiana back to France (with New Orleans); the Floridas Spanish; France holds the left bank of the Rhine
     { const F = FRA(1800); edit(1800, (i, v, l) => wfl(CTY[i], l) ? (orl(l) ? F : ESP) : fla(CTY[i], l) ? ESP : CTY[i] === C('DEU') && l[0] < 7.5 && l[1] > 49.1 && l[1] < 51.9 ? F : undefined);
       add(1803, (i, v) => v === F && CTY[i] === usa ? USP : v === F && CTY[i] === can ? GB15 : undefined); } // the Louisiana Purchase
+    add(1776, (i, v, l) => v === GB15 && CTY[i] === usa && l[1] >= 30.7 && l[1] < 47.5 && l[0] > (l[1] < 35 ? -83.2 : l[1] < 37 ? -81.5 : -80.6) ? USP : undefined); // the Thirteen Colonies declare independence: the seaboard up to the Appalachians, without Florida
     add(1809, (i, v) => CTY[i] === C('FIN') && v >= 0 ? RUS : undefined); // Finland to Russia
     edit(1815, (i, v, l) => fla(CTY[i], l) || wfl(CTY[i], l) ? ESP : undefined);
     add(1821, (i, v, l) => v === ESP && (CTY[i] === mex || (CTY[i] === usa && l[0] < -93.5)) ? MXP : v === ESP && CTY[i] === usa ? USP : undefined); // Mexico independent; Florida to the USA
@@ -122,6 +123,7 @@ async function loadData() {
       { const hx = flick(1914, 'Morocco', 'ESP'); setIn(hx, 1915, 1955, 'Morocco', 'ESP'); } // the Spanish protectorate, 1912–1956
       { const hx = flick(1914, 'FRA', 'DEU'); setIn(hx, 1871, 1913, 'FRA', 'DEU'); } // Strasbourg and Alsace were German 1871–1918
       { const hx = flick(1938, 'GBR', 'Egypt'); setIn(hx, 1923, 1955, 'GBR', 'Egypt'); } // Egypt independent from 1922
+      { const k49 = K(1949), k60 = K(1960), de = C('DEU'); if (k49 >= 0 && k60 >= 0 && de >= 0) for (let i = 0; i < N; i++) if (CTY[i] === de) POL[k49][i] = POL[k60][i]; } // the occupation zones end in 1949: West and East Germany
       { const ch = P('CHE'), cc = C('CHE'); if (ch >= 0 && cc >= 0) for (let k = 0; k < Y.length; k++) if (Y[k] >= 1815) for (let i = 0; i < N; i++) if (CTY[i] === cc && POL[k][i] !== ch) POL[k][i] = ch; } // Switzerland's borders, Geneva included, unchanged since 1815
     }
   }
@@ -179,12 +181,20 @@ function polityShares(si) {
   const arr = POL[si], m = {};
   for (let i = 0; i < N; i++) { const p = arr[i], c = CTY[i]; if (p < 0 || c < 0) continue; (m[p] = m[p] || {}); m[p][c] = (m[p][c] || 0) + 1; }
   const out = {};
-  for (const p in m) out[p] = Object.entries(m[p]).map(([c, n]) => [+c, n / CINFO[c].n]);
+  const cin = {}; for (const c of CITIES) { const p = arr[c.h], k = CTY[c.h]; if (p < 0 || k < 0) continue; ((cin[p] = cin[p] || {})[k] = cin[p][k] || []).push(c); }
+  for (const p in m) out[p] = Object.entries(m[p]).map(([c, n]) => [+c, n / CINFO[c].n, (cin[p] && cin[p][c]) || []]);
   return (shareCache[si] = out);
 }
+// a part of a country holds its share of the land AND of the people where they actually lived: 25% by area, 75% by that year's city population
+// (the Thirteen Colonies held almost all of America's people in 1776 on a small part of its land). A whole country still adds up to exactly 1.
+const ccityCache = {}; let ccityAll = null;
+function countryCityPop(c, t) { const k = c + ':' + t; if (k in ccityCache) return ccityCache[k];
+  if (!ccityAll) { ccityAll = {}; for (const x of CITIES) { const kk = CTY[x.h]; if (kk >= 0) (ccityAll[kk] = ccityAll[kk] || []).push(x); } }
+  let v = 0; for (const x of ccityAll[c] || []) v += cityPop(x, t); return (ccityCache[k] = v); }
+function shareAt(entry, t) { const [c, area, cs] = entry; if (!cs) return area; const all = countryCityPop(c, t); if (!(all > 0)) return area; let inn = 0; for (const x of cs) inn += cityPop(x, t); const w = window.W_CITY ?? 0.55; return (1 - w) * area + w * inn / all; }
 function aggShares(shares, t) {
   let pop = 0, gdp = 0, le = 0, lit = 0;
-  for (const [c, sh] of shares) { const s = CINFO[c].s; if (!s) continue; const p = sv(s.pop, t) * s.f * sh; pop += p; gdp += p * sv(s.gdp, t); le += p * sv(s.le, t); lit += p * sv(s.lit, t); }
+  for (const e of shares) { const c = e[0], s = CINFO[c].s; if (!s) continue; const sh = shareAt(e, t); const p = sv(s.pop, t) * s.f * sh; pop += p; gdp += p * sv(s.gdp, t); le += p * sv(s.le, t); lit += p * sv(s.lit, t); }
   return pop > 0 ? { pop, gdp, gdppc: gdp / pop, le: le / pop, lit: lit / pop } : { pop: 0, gdp: 0, gdppc: 0, le: 0, lit: 0 };
 }
 function polityStats(p, t) { const sh = polityShares(snapIndex(t))[p]; if (sh) return aggShares(sh, t);
@@ -205,7 +215,7 @@ function nationHexes(nat, t) {
   let si = snapIndex(t);
   const pid = new Set(G.pnames.map((n, k) => codes.has(n) ? k : -1).filter(k => k >= 0));
   const out = [];
-  if (nat.id === 'USA' && t < 1783) si = G.years.indexOf(1783);
+  if (nat.id === 'USA' && t < 1776) si = G.years.indexOf(1776); // the Thirteen Colonies of 1776 (its own snapshot); the 1783 treaty adds the West
   if (nat.id === 'PRU' && t < 1783) si = G.years.indexOf(1783); // Brandenburg-Prussia sits inside the Holy Roman Empire polygon in earlier snapshots
   if (nat.id === 'CAN' && t < 1878) si = G.years.indexOf(1878);
   if (nat.id === 'PRU' && G.years[si] === 1945) si = G.years.indexOf(1960); // occupied Germany has no polygon in the 1945 snapshot: use West Germany
@@ -224,7 +234,7 @@ function llOf(i) { // inverse: approximate via search on cached grid of lon/lat 
   return (llCache[i] = [lon, lat]);
 }
 const natHexCache = {};
-function nationHexesC(nat, t) { const key = nat.id + ':' + snapIndex(t) + (t < 1783 && nat.id === 'USA' ? 'x' : '') + (t < 1878 && nat.id === 'CAN' ? 'x' : '') + (t >= 1861 && t < 1878 && nat.id === 'SAR' ? 'i' : '') + (t < 1783 && nat.id === 'PRU' ? 'x' : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
+function nationHexesC(nat, t) { const key = nat.id + ':' + snapIndex(t) + (t < 1776 && nat.id === 'USA' ? 'x' : '') + (t < 1878 && nat.id === 'CAN' ? 'x' : '') + (t >= 1861 && t < 1878 && nat.id === 'SAR' ? 'i' : '') + (t < 1783 && nat.id === 'PRU' ? 'x' : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
 function nationShares(nat, t) {
   const hx = nationHexesC(nat, t), m = {};
   for (const i of hx) { const c = CTY[i]; if (c >= 0) m[c] = (m[c] || 0) + 1; }
