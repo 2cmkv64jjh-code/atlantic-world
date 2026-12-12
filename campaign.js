@@ -686,7 +686,7 @@ function showStart() {
   const firstShow = !window._introDone; window._introDone = true; if (firstShow && !matchMedia('(prefers-reduced-motion: reduce)').matches) { let tries = 0; const go = () => { if (window.V3 && V3.active && V3.intro) V3.intro(); else if (tries++ < 60) setTimeout(go, 100); }; setTimeout(go, 30); }
   $('#start').innerHTML = `<div class="hero${firstShow ? ' intro' : ''}"><div class="star">★</div><h1>The Atlantic World</h1><div class="tag">1700 – 2060 · a strategy game built from real public data</div>
   <div class="row col"><button class="btn gold big" onclick="showNationPick()">New Campaign</button>${sv && !sv.over ? `<button class="btn big" onclick="restore(loadSave())">Continue · ${esc(NATIONS.find(n => n.id === sv.natId).n)} ${sv.year}</button>` : ''}
-  <button class="btn big" onclick="startTour()">🎬 Watch history<span class="btn-sub">a 90-second flight, 1700–2060</span></button><button class="btn big" onclick="enterExplore(1700)">Explore the Atlas</button><button class="btn ghost" onclick="showHelp()">How it works & data sources</button></div></div>`;
+  <button class="btn big" onclick="startTour()">🎬 Watch history<span class="btn-sub">a 90-second flight, 1700–2060</span></button><button class="btn big" onclick="enterExplore(1700)">Explore the Atlas</button><button class="btn ghost" onclick="showHelp()">How it works & data sources</button><button class="btn ghost" onclick="showFeedback()">💬 Send feedback</button></div></div>`;
   view.year = 1700; baseKey = ''; fitView(); if (window.V3) V3.sync(); draw();
 }
 function showNationPick() {
@@ -721,8 +721,31 @@ function showHelp(brief) {
 function menu() {
   openPanel(`<div class="kicker">Menu</div><h2 class="title">The Atlantic World</h2><div class="list">
   ${mode === 'campaign' ? '<button onclick="showNation()">Nation overview<span>stats, ranking, chronicle</span></button><button onclick="toggleAuto()">Auto-research next tech<span>' + (state.autoResearch === false ? 'off' : 'on') + '</span></button>' : ''}
-  ${mode !== 'campaign' ? '<button onclick="closePanel();startTour()">🎬 Watch history<span>90-second flight</span></button>' : ''}<button onclick="Sound.setMusic(!Sound.music);menu()">Music<span>${window.Sound && Sound.music ? 'on · ' + Sound.eraName(state ? state.year : view.year) : 'off'}</span></button><button onclick="Sound.setSfx(!Sound.sfx);menu()">Sound effects<span>${window.Sound && Sound.sfx ? 'on' : 'off'}</span></button><button onclick="showHelp()">How it works & sources<span></span></button><button onclick="showStart()">Main menu<span>${mode === 'campaign' ? 'game is saved' : ''}</span></button></div>`);
+  ${mode !== 'campaign' ? '<button onclick="closePanel();startTour()">🎬 Watch history<span>90-second flight</span></button>' : ''}<button onclick="Sound.setMusic(!Sound.music);menu()">Music<span>${window.Sound && Sound.music ? 'on · ' + Sound.eraName(state ? state.year : view.year) : 'off'}</span></button><button onclick="Sound.setSfx(!Sound.sfx);menu()">Sound effects<span>${window.Sound && Sound.sfx ? 'on' : 'off'}</span></button><button onclick="showHelp()">How it works & sources<span></span></button><button onclick="showFeedback()">💬 Send feedback<span>for playtesters</span></button><button onclick="showStart()">Main menu<span>${mode === 'campaign' ? 'game is saved' : ''}</span></button></div>`);
 }
+// ===================== FEEDBACK (for playtesters) =====================
+// No account or server: the notes go out through the tester's own email app (or are copied), with the game details filled in
+const BUILD = '2026-12-12';
+const RECENT_ERRS = []; window.addEventListener('error', e => { RECENT_ERRS.push(String(e.message || e).slice(0, 160)); if (RECENT_ERRS.length > 5) RECENT_ERRS.shift(); });
+window.addEventListener('unhandledrejection', e => { RECENT_ERRS.push('promise: ' + String(e.reason && e.reason.message || e.reason).slice(0, 160)); if (RECENT_ERRS.length > 5) RECENT_ERRS.shift(); });
+const FB_TAGS = ['🐞 Bug', '📜 History looks wrong', '🤔 Confusing', '💡 Idea', '❤️ Loved it'];
+function fbDetails() { const v = window.V3 && V3.active ? '3D' : '2D', ph = innerWidth < 700 ? 'phone' : 'desktop';
+  const where = mode === 'campaign' && state ? `Campaign: ${state.nat.n}, ${state.year} (turn ${Math.ceil((state.year - state.nat.start) / 5) + 1})` : `Viewing ${mode || 'map'}, year ${Math.round(view.year)}`;
+  return `${where}\nView: ${v} map, ${ph} ${innerWidth}×${innerHeight}\nBrowser: ${navigator.userAgent.slice(0, 140)}\nBuild: ${BUILD}${RECENT_ERRS.length ? '\nRecent errors: ' + RECENT_ERRS.join(' | ') : ''}`; }
+function fbText() { const tags = [...document.querySelectorAll('#fbtags .on')].map(b => b.dataset.t).join(', '), note = ($('#fbnote') || {}).value || '';
+  return `${tags ? 'About: ' + tags + '\n\n' : ''}${note.trim() || '(no comments)'}\n\n--- game details ---\n${fbDetails()}`; }
+function showFeedback() {
+  openPanel(`<div class="kicker">Playtest</div><h2 class="title">Send feedback</h2>
+  <p class="dim" style="margin:0 0 10px">What worked, what didn't, what looks historically wrong? Anything helps.</p>
+  <div id="fbtags" class="fbtags">${FB_TAGS.map(t => `<button data-t="${t}" onclick="this.classList.toggle('on')">${t}</button>`).join('')}</div>
+  <textarea id="fbnote" class="fbnote" rows="6" placeholder="e.g. In 1850 Prussia's border looked wrong near… / The research panel was confusing because… / I loved riding the trains…"></textarea>
+  <details class="fbdet"><summary>Included automatically</summary><pre>${esc(fbDetails())}</pre></details>
+  <div class="row" style="gap:8px;margin-top:10px"><button class="btn gold" onclick="fbEmail()">✉️ Email it</button><button class="btn" onclick="fbCopy()">📋 Copy</button></div>
+  <p class="dim" style="font-size:12px;margin-top:8px">“Email it” opens your email app with everything filled in — just add the address of the person who sent you the game. Or copy it and paste it into a reply or a text.</p>`);
+  setTimeout(() => { const n = $('#fbnote'); if (n && innerWidth >= 700) n.focus(); }, 50); }
+function fbEmail() { const subj = 'Atlantic World feedback' + (mode === 'campaign' && state ? ` — ${state.nat.n} ${state.year}` : ''); location.href = 'mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(fbText()); }
+async function fbCopy() { const t = fbText(); try { await navigator.clipboard.writeText(t); toast('📋 Feedback copied — paste it into an email or message'); }
+  catch (e) { const n = $('#fbnote'); if (n) { n.value = t; n.select(); } toast('Select the text and copy it'); } }
 function toggleAuto() { state.autoResearch = state.autoResearch === false ? true : false; saveGame(); menu(); }
 
 // ===================== BOOT =====================
