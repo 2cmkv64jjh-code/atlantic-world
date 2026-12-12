@@ -97,6 +97,24 @@ async function loadData() {
     edit(1900, (i, v) => CTY[i] === C('CUB') && v >= 0 ? USP : undefined); add(1902, (i, v) => CTY[i] === C('CUB') && v >= 0 ? CUB : undefined); // US occupation, then Cuba
     add(1905, (i, v) => CTY[i] === C('NOR') && v >= 0 ? NOR : undefined); // Norway independent
     add(1991, (i) => (CTY[i] === C('CZE') || CTY[i] === C('SVK')) && P94[i] >= 0 ? CSK : P94[i]); // USSR gone, Germany reunited; Czechoslovakia until 1993
+    // one-snapshot flickers in the source (found by scanning every tile for A → B → A): put the odd snapshot right
+    { const P = nm => G.pnames.indexOf(nm), K = y => Y.indexOf(y);
+      const flick = (y, A, B) => { const k = K(y), a = P(A), b = P(B), out = []; if (k < 1 || k >= Y.length - 1 || a < 0 || b < 0) return out; for (let i = 0; i < N; i++) if (POL[k - 1][i] === a && POL[k][i] === b && POL[k + 1][i] === a) out.push(i); return out; };
+      const setIn = (hx, y0, y1, from, to) => { const f = P(from), t = P(to); if (f < 0 || t < 0) return; for (let k = 0; k < Y.length; k++) if (Y[k] >= y0 && Y[k] <= y1) for (const i of hx) if (POL[k][i] === f) POL[k][i] = t; };
+      const mid = (y, A, B) => setIn(flick(y, A, B), y, y, B, A); // the middle snapshot was wrong
+      { const k = K(1930), k2 = K(1938), r = P('RUS'), sv = P('SOV'); if (k >= 0 && k2 >= 0 && r >= 0 && sv >= 0) for (let i = 0; i < N; i++) if (POL[k][i] === r && POL[k2][i] === sv) POL[k][i] = sv; } // in 1930 the Soviet Union, Ukraine and Belarus included, does not revert to 'Russia'
+      mid(1800, 'GBR', 'FRA'); // Canada was British from 1763
+      mid(1815, 'USA', 'ESP'); // New Orleans was American from 1803
+      mid(1878, 'USA', 'RUS'); // Alaska was American from 1867
+      mid(1878, 'Egypt', 'TUR'); // the Khedivate kept its own government under nominal Ottoman rule
+      mid(1938, 'Iceland', 'DNK'); // the Kingdom of Iceland, sovereign since 1918
+      mid(1938, 'TUR', 'Greece'); // Izmir was Turkish again from 1922
+      { const hx = flick(1878, 'TUR', 'Bulgaria'); setIn(hx, 1879, 1990, 'TUR', 'Bulgaria'); } // Bulgaria autonomous 1878, independent 1908
+      { const hx = flick(1878, 'TUR', 'Greece'); setIn(hx, 1881, 1990, 'TUR', 'Greece'); } // Thessaly, Greek from 1881
+      { const hx = flick(1914, 'Morocco', 'ESP'); setIn(hx, 1915, 1955, 'Morocco', 'ESP'); } // the Spanish protectorate, 1912–1956
+      { const hx = flick(1914, 'FRA', 'DEU'); setIn(hx, 1871, 1913, 'FRA', 'DEU'); } // Strasbourg and Alsace were German 1871–1918
+      { const hx = flick(1938, 'GBR', 'Egypt'); setIn(hx, 1923, 1955, 'GBR', 'Egypt'); } // Egypt independent from 1922
+    }
   }
   CINFO = CTAB.map(code => ({ code, n: 0, s: S.countries[code] }));
   for (let i = 0; i < N; i++) if (CTY[i] >= 0) CINFO[CTY[i]].n++;

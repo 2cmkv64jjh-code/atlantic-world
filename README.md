@@ -376,3 +376,16 @@ Borders are taken from the year before the event, since the map's snapshot for t
 - **France 1962:** "Fight on" keeps Algeria.
 - Border fix: Algeria showed as independent in the 1900 snapshot and in the one covering 1961. It is now French from 1848 to 1961, with an added 1962 snapshot for independence after the Évian Accords.
 - `tools/hold_check_empires.py` tests all three.
+
+## Round: border flicker scan
+`tools/flicker_scan.py` scans every tile for an owner that changes for a single snapshot and then changes back (A → B → A). Real cases stay (British Florida 1763–83, the Anschluss, the Sudetenland, Vienna Award, the 1920 border wars). Data errors are fixed at load in engine.js:
+- Canada shown as French in 1800 → British.
+- New Orleans shown as Spanish in 1815 → American.
+- Alaska shown as Russian in 1878 → American.
+- Egypt shown as Ottoman in 1878 → the Khedivate; and British in 1930/1945 → independent from 1922.
+- Iceland shown as Danish in 1938 → the Kingdom of Iceland.
+- Izmir shown as Greek in 1938 → Turkish.
+- The Soviet Union, Ukraine and Belarus included, shown as "Russia" in 1930 → Soviet Union.
+- Bulgaria (1878) and Thessaly (1881) reverting to Ottoman in 1900 → kept.
+- Spanish Morocco reverting to Morocco 1920–49 → the Spanish protectorate until 1956.
+- Strasbourg shown as French in 1905 → German 1871–1918.
