@@ -480,3 +480,6 @@ When the year box shows an event (dotted underline), tapping it opens a card: th
 
 ## Round: events on the timeline
 In explore mode the timeline carries a small mark for every event of the nation in view (gold) and every world event (grey); 42 for the United States. The marks change as you move the camera. Hover shows the year and title. Tapping one stops playback, jumps to that year and opens the event card. Each mark has a wider invisible touch area for phones.
+
+## Round: story playback
+Pressing ▶ in explore mode now holds for 2.2 seconds on each event of the nation in view. The year box glows gold and shows the event's title, and a tap opens its card. Between events the years run at the usual pace. The hold is time-based, so slow devices don't stall on it.
