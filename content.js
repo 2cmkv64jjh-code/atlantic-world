@@ -955,6 +955,23 @@ const EXTRA_CITIES = [
   ['Adana', 'TUR', 37.00, 35.32, [10, 12, 15, 20, 45, 120, 1100, 1800, 2100], [['INDUSTRY', 1950]]],
   ['Trabzon', 'TUR', 41.00, 39.72, [25, 25, 25, 35, 40, 40, 220, 300, 330], [['PORT', 1700]]],
   ['Antalya', 'TUR', 36.90, 30.70, [8, 8, 8, 10, 20, 30, 600, 1400, 1800], [['ENT', 1980]]],
+  // planned new towns and boomtowns of the 20th century (each appears on its founding date)
+  ['Port St. Lucie', 'USA', 27.29, -80.35, [0, 0, 0, 0, 0, 0, 270, 520, 700], [['ENT', 1970]]],
+  ['Ciudad Obregón', 'MEX', 27.48, -109.93, [0, 0, 0, 0, 0, 30, 250, 330, 380], [['INDUSTRY', 1950]]],
+  ['Los Mochis', 'MEX', 25.79, -108.99, [0, 0, 0, 0, 0, 25, 230, 300, 330], [['INDUSTRY', 1905]]],
+  ['Poza Rica', 'MEX', 20.53, -97.46, [0, 0, 0, 0, 0, 0, 180, 200, 210], [['ENERGY', 1951]]],
+  ['Lázaro Cárdenas', 'MEX', 17.96, -102.2, [0, 0, 0, 0, 0, 0, 170, 200, 230], [['PORT', 1974], ['INDUSTRY', 1976]]],
+  ['Yellowknife', 'CAN', 62.45, -114.37, [0, 0, 0, 0, 0, 3, 17, 22, 26], [['MINING', 1934], ['GOV', 1967]]],
+  ['Timmins', 'CAN', 48.48, -81.33, [0, 0, 0, 0, 0, 27, 43, 42, 40], [['MINING', 1912]]],
+  ['Whitehorse', 'CAN', 60.72, -135.06, [0, 0, 0, 0, 2, 3, 23, 30, 34], [['MINING', 1898], ['GOV', 1953]]],
+  ['Stevenage', 'GBR', 51.9, -0.2, [1, 1, 2, 2, 4, 7, 80, 90, 100], [['TECH', 1960]]],
+  ['Telford', 'GBR', 52.68, -2.45, [0, 0, 0, 0, 0, 0, 140, 185, 210], [['INDUSTRY', 1970]]],
+  ['Salzgitter', 'DEU', 52.15, 10.33, [0, 0, 0, 0, 0, 105, 110, 104, 100], [['INDUSTRY', 1942]]],
+  ['Lelystad', 'NLD', 52.52, 5.47, [0, 0, 0, 0, 0, 0, 70, 80, 95], [['GOV', 1986]]],
+  ['Gdańsk', 'POL', 54.35, 18.65, [50, 50, 40, 65, 140, 195, 460, 470, 460], [['PORT', 1700]]],
+  ['Gdynia', 'POL', 54.52, 18.53, [0, 0, 0, 0, 0, 100, 255, 245, 230], [['PORT', 1926]]],
+  ['Latina', 'ITA', 41.47, 12.9, [0, 0, 0, 0, 0, 20, 110, 127, 130], [['GOV', 1934]]],
+  ['Naberezhnye Chelny', 'RUS', 55.74, 52.41, [0, 0, 1, 2, 3, 20, 510, 550, 520], [['MOTOR', 1976]]],
 ];
 
 // founding years for cities that sprang up between the data points: from this year a city grows fast toward its next figure
@@ -964,4 +981,5 @@ const FOUNDED = { 'Las Vegas': 1905, 'Anchorage': 1914, 'Miami': 1896, 'Phoenix'
   'Bakersfield': 1869, 'Riverside': 1870, 'El Paso': 1873, 'Colorado Springs': 1871, 'Lubbock': 1890, 'Midland': 1881, 'Amarillo': 1887, 'Fort Myers': 1886, 'McAllen': 1904,
   'Orlando': 1875, 'Tampa': 1849, 'Duluth': 1870, 'Mexicali': 1903, 'Tijuana': 1889, 'Saskatoon': 1883, 'Regina': 1882, 'Edmonton': 1795, 'Kelowna': 1892, 'Thunder Bay': 1870,
   'Sudbury': 1883, 'Victoria': 1843, 'Wolfsburg': 1938, 'Eisenhüttenstadt': 1950, 'Milton Keynes': 1967, 'Almere': 1976, 'Donetsk': 1869, 'Dnipro': 1776, 'Rostov-on-Don': 1749, 'Severodvinsk': 1936, 'Togliatti': 1737, 'Constanța': 1878, 'Łódź': 1820, 'Winnipeg': 1812, 'Omaha': 1854, 'Austin': 1839, 'Charlotte': 1768, 'Chattanooga': 1839, 'Corpus Christi': 1839, 'Torreón': 1893 , // founded between 1800 and 1850, so they grow from their founding
-  'Chicago': 1833, 'Milwaukee': 1835, 'Minneapolis': 1849, 'Atlanta': 1837, 'Houston': 1836, 'Dallas': 1841, 'Kansas City': 1838, 'Portland': 1845, 'San Francisco': 1835, 'Buffalo': 1801, 'Rochester': 1817, 'Columbus': 1812, 'Indianapolis': 1821, 'Memphis': 1819, 'Jacksonville': 1822, 'Sacramento': 1848, 'Toledo': 1833, 'Akron': 1825, 'Syracuse': 1825, 'Grand Rapids': 1838, 'Madison': 1837, 'Ottawa': 1826, 'Hamilton': 1816, 'Montgomery': 1819, 'Tallahassee': 1824, 'Des Moines': 1843, 'Little Rock': 1821, 'Dayton': 1805, 'Jackson': 1821, 'Shreveport': 1836, 'Flint': 1836, 'Cleveland': 1800 };
+  'Chicago': 1833, 'Milwaukee': 1835, 'Minneapolis': 1849, 'Atlanta': 1837, 'Houston': 1836, 'Dallas': 1841, 'Kansas City': 1838, 'Portland': 1845, 'San Francisco': 1835, 'Buffalo': 1801, 'Rochester': 1817, 'Columbus': 1812, 'Indianapolis': 1821, 'Memphis': 1819, 'Jacksonville': 1822, 'Sacramento': 1848, 'Toledo': 1833, 'Akron': 1825, 'Syracuse': 1825, 'Grand Rapids': 1838, 'Madison': 1837, 'Ottawa': 1826, 'Hamilton': 1816, 'Montgomery': 1819, 'Tallahassee': 1824, 'Des Moines': 1843, 'Little Rock': 1821, 'Dayton': 1805, 'Jackson': 1821, 'Shreveport': 1836, 'Flint': 1836, 'Cleveland': 1800 , // 20th-century new towns
+  'Port St. Lucie': 1961, 'Ciudad Obregón': 1927, 'Los Mochis': 1903, 'Poza Rica': 1951, 'Lázaro Cárdenas': 1970, 'Yellowknife': 1934, 'Timmins': 1912, 'Whitehorse': 1898, 'Telford': 1968, 'Salzgitter': 1942, 'Lelystad': 1967, 'Gdynia': 1926, 'Latina': 1932 };

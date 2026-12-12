@@ -453,3 +453,10 @@ Each historical event has the real choice and an alternative. Events are appende
   | Britain 1950 | 73M | 53.5M | 50.6M + colonies |
   | Prussia 1850 | 14.6M | 22M | 16.3M (still high: Prussia held the Rhineland and Ruhr cities) |
 - **Germany 1949:** the 1945 occupation zones lasted until the next snapshot, so Britain held 41% of Germany in 1950. West and East Germany now start in 1949.
+
+## Round: 20th-century new towns
+16 more cities (372 in total), most appearing on their founding date with the "New city" tag:
+- **North America:** Port St. Lucie (1961), Ciudad Obregón (1927), Los Mochis (1903), Poza Rica (1951 oil town), Lázaro Cárdenas (1970 port and steelworks), Yellowknife (1934), Timmins (1912), Whitehorse (1898).
+- **Europe:** Stevenage (first British new town, grows from 1946), Telford (1968), Salzgitter (1942), Lelystad (1967, on land reclaimed from the sea), Gdańsk, Gdynia (1926), Latina (1932), Naberezhnye Chelny (the KAMAZ truck city).
+- Suburbs inside metros already on the map (Reston, Irvine, Mississauga, Cergy-Pontoise…) are left out so people are not counted twice.
+- Fix: Wolfsburg and Salzgitter sat on East German tiles 1949–89. A `SIDE` rule now places them on a tile that was West German during the Cold War.

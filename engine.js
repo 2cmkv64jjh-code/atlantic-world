@@ -32,7 +32,9 @@ async function loadData() {
       used.add(h); have.add(n); CITIES.push({ n, c, x, y: y - R, h, p, d, extra: 1, f: typeof FOUNDED !== 'undefined' ? FOUNDED[n] : undefined }); } }
   { // a border city whose tile belongs to the neighbouring country (Buffalo, El Paso, Tijuana, Geneva, Malmö…), or that shares a tile: move it to the nearest free tile of its own country
     const used = new Map(); for (const c of CITIES) if (!used.has(c.h)) used.set(c.h, c);
-    const LAST = POL[POL.length - 1], polOk = (c, j) => G.pnames.indexOf(c.c) < 0 || G.pnames[LAST[j]] === c.c; // where the state's own name is a polity, today's border must agree too
+    const LAST = POL[POL.length - 1], COLD = POL[(() => { let k = 0; G.years.forEach((y, i) => { if (y <= 1975) k = i; }); return k; })()];
+    const SIDE = { Wolfsburg: 'DEU', Salzgitter: 'DEU' }; // West German towns a few km from the inner border: on a 78 km grid their tile can fall in the East
+    const polOk = (c, j) => (G.pnames.indexOf(c.c) < 0 || G.pnames[LAST[j]] === c.c) && (!SIDE[c.n] || G.pnames[COLD[j]] === SIDE[c.n]); // where the state's own name is a polity, today's border must agree too
     for (const c of CITIES) { const want = CTAB.indexOf(c.c), dup = used.get(c.h) !== c; if (!dup && (want < 0 || CTY[c.h] === want && polOk(c, c.h))) continue;
       const ring = new Set([c.h]); let frontier = [c.h]; for (let d = 0; d < 3; d++) { const nx = []; for (const h of frontier) for (const j of neighbors(h)) if (!ring.has(j)) { ring.add(j); nx.push(j); } frontier = nx; }
       const ok = [...ring].filter(j => !used.has(j) && (want < 0 ? TER[j] >= 3 : CTY[j] === want)).sort((a, b) => (polOk(c, b) - polOk(c, a)) || Math.hypot(HX[a] - HX[c.h], HY[a] - HY[c.h]) - Math.hypot(HX[b] - HX[c.h], HY[b] - HY[c.h]));
