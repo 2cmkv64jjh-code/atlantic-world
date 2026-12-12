@@ -413,3 +413,14 @@ Counting events per nation and era showed 2000–2060 was nearly empty (one or t
   - Netherlands: the nitrogen ruling.
 - **Projected:** fast trains for North America (2035), the Colorado runs dry (2038), rising seas (2048), fusion power (2055).
 Each historical event has the real choice and an alternative. Events are appended, so saved games keep working. All 225 cards render without errors.
+
+## Round: filling the thin stretches
+30 more events (255 in total), each with the historical choice and an alternative:
+- **Denmark:** plague in Copenhagen and Stockholm (1711), the Treaty of Frederiksborg (1720), the Copenhagen fire (1728).
+- **Ottomans and Russia:** the Russo-Turkish War (1768), Pugachev's Rebellion (1773), the annexation of the Crimea (1783), Napoleon in Egypt (1798).
+- **USA:** the Whiskey Rebellion (1794), abolishing the slave trade (1807, also Britain), the War of 1812, the Erie Canal (1825), the Indian Removal Act (1830), the California Gold Rush (1848).
+- **Britain:** Union with Ireland (1801), the Great Reform Act (1832), the Rebellions in the Canadas (1837), the Province of Canada (1841), Repeal of the Corn Laws (1846).
+- **Mexico:** the Federal Constitution (1824), the Spanish landing at Tampico (1829), the Pastry War (1838).
+- **Sardinia:** the Restoration (1814), the Piedmontese Revolution (1821), the Statuto Albertino and the war of 1848.
+- **Sweden:** the State Railways (1856), the Riksdag reform (1866), the Scandinavian Monetary Union (1873, also Denmark).
+- **Portugal:** the Regeneration (1851), the Porto revolt (1891), the state bankruptcy (1892).
