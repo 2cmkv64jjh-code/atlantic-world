@@ -188,6 +188,7 @@ window.cityFirst = cityFirst;
 function cityTag(c, t) { const f0 = cityFirst(c); if (f0 > 1700 && t >= f0 && t - f0 < 15) return 'New city · ' + (c.f || f0); const has = new Set((c.d || []).filter(d => d[1] <= t).map(d => d[0])); for (const [k, n] of SPEC) if (has.has(k)) return k === 'FINANCE' ? (has.has('GOV') ? 'Finance capital' : 'Finance city') : n; return ''; }
 function cityGrowth(c, t) { const a = cityPop(c, Math.max(1700, t - 10)), b = cityPop(c, t); return a > 0 && t - 10 >= 1700 ? (Math.pow(b / a, 1 / 10) - 1) * 100 : null; }
 window.cityTag = cityTag; window.cityGrowth = cityGrowth;
+const uiRects = { t: 0, w: 0, r: [] }; // interface boxes, measured at most every 300 ms
 function updateLabels() {
   const t = view.year, si = snapIndex(t), list = [];
   for (const c of CITIES) { const p = cityPop(c, t); if (p >= 1) list.push([c, p]); }
@@ -195,6 +196,7 @@ function updateLabels() {
   const dist = camera.position.distanceTo(controls.target), maxN = Math.round(Math.max(16, Math.min(220, 150 * Math.pow(2500 / dist, 0.85))));
   const W = glCanvas.clientWidth, H = glCanvas.clientHeight, placed = []; let k = 0;
   const topEl = document.getElementById('topstats'), hudB = topEl && topEl.offsetParent ? topEl.getBoundingClientRect().bottom + 4 : 0; // keep names out from under the stat chips
+  const now = performance.now(); if (!uiRects.t || now - uiRects.t > 300 || uiRects.w !== W) { uiRects.t = now; uiRects.w = W; uiRects.r = []; } const ui = uiRects.r; if (!ui.length) for (const el of document.querySelectorAll('#layers button, #top > *, .side, #ride, .lens, #bottom > :not(#lenses), #panel')) { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || (el.id === 'panel' && cs.transform !== 'none')) continue; const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0 && r.right > 0 && r.left < W) ui.push([r.left - 4, r.top - 4, r.right + 4, r.bottom + 4]); } // names never sit under the interface
   for (const [c, p] of list) { if (k >= maxN) break;
     const lg = Math.log10(p + 1), hh = 4 + lg * lg * (t > 1880 ? 3.4 : 1.6);
     tmpP.set(c.x, TOP[c.h] + hh + 8, c.y).project(camera);
@@ -202,6 +204,7 @@ function updateLabels() {
     const tag0 = dist < 6500 ? cityTag(c, t) : '', tag = k < 30 || tag0.startsWith('New city') ? tag0 : '', gr = dist < 6500 ? cityGrowth(c, t) : null;
     const sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, bw = (c.n.length * 7.6 + 58 + (gr != null ? 38 : 0)), bx = sx - bw / 2, by = sy - 18;
     if (by < hudB && bx + bw > 0) continue;
+    if (ui.some(r => bx < r[2] && bx + bw > r[0] && by - 12 < r[3] && by + 17 > r[1])) continue;
     const bt = tag ? 11 : 0; // a tag sits above the banner
     if (placed.some(b => bx < b[0] + b[2] && bx + bw > b[0] && by - bt < b[1] + 17 && by + 17 > b[1] - b[3])) continue; placed.push([bx, by, bw, bt]); shown.add(c);
     let el = pool[k]; if (!el) { el = document.createElement('div'); el.className = 'l3'; el.innerHTML = '<i></i><b></b><span></span><em></em><u></u>'; labelBox.appendChild(el); pool[k] = el; }

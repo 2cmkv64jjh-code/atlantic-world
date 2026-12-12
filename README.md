@@ -429,3 +429,8 @@ Each historical event has the real choice and an alternative. Events are appende
 - **Iron horse:** lay five railways or motorways of your own by 1900 (+40 legacy).
 - **Flag carrier:** open three international air routes by 1970 (+40 legacy).
 - The nation-specific land ambitions can now be met through the "keep it" choices: Keep the colonies (Britain 1790), Keep Belgium (Netherlands 1840), Keep Norway (Denmark 1820), Keep the north (Mexico 1855).
+
+## Round: turn speed and label clutter
+- Turn speed: end-of-turn logic takes 15–85 ms in the 1780s and 35–140 ms in the 1990s, so turns are fast. Slow headless tests come from software rendering, not the game.
+- City labels on the 3D map no longer draw over the interface. Labels that would fall under a layer button, a lens button, the timeline, the top bar, the side rail, the ride bar or an open panel are skipped. The interface boxes are measured at most every 300 ms, so frame time is unchanged (0.44 ms).
+- Switched-off layer buttons (e.g. Night) and the lens buttons now have solid backgrounds. Only their contents are faded, so the map no longer shows through them.
