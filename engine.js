@@ -85,6 +85,8 @@ async function loadData() {
     add(1846, (i, v) => v === TX ? USP : undefined); // Texas joins the Union (Dec 1845)
     add(1848, (i, v) => v === MXP && CTY[i] === usa ? USP : undefined); // the Mexican Cession
     { const ALG = pidAt(1815, 3.06, 36.75); edit(1848, (i, v) => v === ALG ? FRA(1831) : undefined); } // the Regency of Algiers conquered by 1847
+    { const AL = G.pnames.indexOf('Algeria'); if (AL >= 0) { const was = new Set(); for (const y of Y) { const k = Y.indexOf(y); if (y > 1848) for (let i = 0; i < N; i++) if (POL[k][i] === AL) was.add(i); }
+      for (const y of [...Y]) if (y > 1848 && y < 1962) edit(y, (i, v) => v === AL ? FRA(y) : undefined); add(1962, (i, v) => was.has(i) && v >= 0 ? AL : undefined); } } // French Algeria until the Évian Accords (independence July 1962)
     add(1861, (i, v, l) => P78[i] === ITA && CTY[i] === C('ITA') && !(l[0] > 10.6 && l[1] > 44.9) && !box(l, 11.4, 14.0, 41.2, 42.85) ? ITA : undefined); // Kingdom of Italy, without Venetia and Rome
     add(1867, (i, v, l) => v === ALK && CTY[i] === usa ? USP : CTY[i] === can && v >= 0 && v !== USP ? CANP : P78[i] === ITA && CTY[i] === C('ITA') && l[0] > 10.6 && l[1] > 44.9 ? ITA : undefined); // Alaska, Canada, Venetia
     add(1871, (i, v) => P78[i] === DEU ? DEU : P78[i] === ITA && CTY[i] === C('ITA') ? ITA : undefined); // German Empire; Rome to Italy

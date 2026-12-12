@@ -407,6 +407,9 @@ const CEDE_REGIONS = { 'Confederate States': ([lon, lat]) => // the eleven state
 const lerpLon = (pts, lat) => { for (let i = 1; i < pts.length; i++) if (lat <= pts[i][0]) { const [a0, b0] = pts[i - 1], [a1, b1] = pts[i]; return b0 + (b1 - b0) * Math.max(0, Math.min(1, (lat - a0) / (a1 - a0))); } return pts[pts.length - 1][1]; };
 const HOLD_REGIONS = {
   'Texas': ([lon, lat]) => lon < -93.5 && lon > (lat <= 32 ? -106.6 : -103.06) && lat < (lon < -100 ? 36.55 : 34.2) && lat > 25.9 + (lon + 97.2) * -0.634, // the Rio Grande, the New Mexico line, the Red River and the panhandle
+  'British North America': ([lon]) => lon < -50, // the Thirteen Colonies, Florida and Canada: everything Britain held in America in 1774
+  'New Spain': ([lon]) => lon < -50, // Mexico, Central America and the borderlands Spain held in 1820
+  'Algeria': ([lon, lat]) => lat < 37.3 && lon > -2.3 && lon < 9,
   'the southern provinces (Belgium)': ([lon, lat]) => lon > 2.5 && lon < 6.5 && lat > 49.4 && lat < 51.5,
   'Norway': ([lon, lat]) => lat > 57.9 && lon > 4 && (lat > 69.1 || lon < lerpLon([[58.9, 11.4], [61, 12.5], [63, 12.2], [65, 14.2], [67, 16.3], [68.4, 18.6], [69.1, 20.6]], lat)) };
 const HOLD_ALSO = { 'Norway': ['NOR'] }; // the data shows the Swedish–Norwegian union as two states: keeping the union takes Norway's own tiles

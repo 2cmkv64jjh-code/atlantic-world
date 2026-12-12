@@ -369,3 +369,10 @@ Choices can now keep a region on the map for the rest of the game, through a `ho
 - **Denmark 1814:** "Back a Norwegian rising" keeps Norway.
 - **Sweden 1905:** "Mobilise the army" keeps the union with Norway (the data shows Norway as its own state, so this takes Norway's tiles).
 Borders are taken from the year before the event, since the map's snapshot for that year already shows the loss. The event card says the region stays. `tools/hold_check.py` tests all four.
+
+## Round: keeping an empire
+- **Britain 1775:** "Offer self-government within the Empire" keeps British North America (the Thirteen Colonies as they stood in 1774, Florida and Canada). Boston, New York, Philadelphia and Charleston stay British for the rest of the game, and grow as the real cities did.
+- **Spain 1821:** "Send expeditions to reconquer" keeps New Spain: Mexico, Central America and the borderlands, from Guatemala City to Los Angeles and San Antonio.
+- **France 1962:** "Fight on" keeps Algeria.
+- Border fix: Algeria showed as independent in the 1900 snapshot and in the one covering 1961. It is now French from 1848 to 1961, with an added 1962 snapshot for independence after the Évian Accords.
+- `tools/hold_check_empires.py` tests all three.
