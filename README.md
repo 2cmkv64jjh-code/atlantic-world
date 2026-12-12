@@ -505,3 +505,9 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 ## Round: real airports
 - 79 cities now have their airport at its real location (`AIRPORTS` in transport.js, the main jet-age airport): Heathrow, Charles de Gaulle, JFK, O'Hare, LAX, Schiphol, Frankfurt, Barajas, Fiumicino, Sheremetyevo, Mexico City, Pearson and more. Other cities keep the automatic tile beside them.
 - Airport heights are recomputed once the terrain is built, so runways never sit at sea level on high ground.
+
+## Round: airports by era
+- 37 cities now move to the airport that was really their main one in each period: Paris (Le Bourget → Orly 1952 → Charles de Gaulle 1974), London (Croydon → Heathrow 1946), New York (Newark → LaGuardia 1939 → Idlewild 1948, renamed JFK), Chicago (Midway → O'Hare 1962), Berlin (Tempelhof → Tegel 1975 → BER 2020), Munich (Riem → new airport 1992), Denver (Stapleton → DIA 1995), Montreal (Dorval, Mirabel 1975–97), Istanbul, Athens, Oslo, Milan, Dallas, Houston and more (`AIRPORT_ERAS` in transport.js).
+- Every one of the 79 real airports now has its name (`AIRPORT_NAMES`); `airportAt(city, year)` returns the airport of that year.
+- Runways, airliners and air-route lines rebuild when an airport moves. The ride-along bar names both airports ("London (Heathrow) – New York (JFK)"), and the city 3D notes name the city's airport.
+- Test: `tools/airport_era_check.py`.

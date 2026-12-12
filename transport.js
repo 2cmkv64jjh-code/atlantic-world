@@ -220,3 +220,57 @@ const AIRPORTS = {
   'Pittsburgh': [40.49, -80.23], 'Cleveland': [41.41, -81.85], 'Kansas City': [39.3, -94.71], 'Salt Lake City': [40.79, -111.98], 'Portland': [45.59, -122.6],
   'Ottawa': [45.32, -75.67], 'Winnipeg': [49.91, -97.24], 'Edmonton': [53.31, -113.58], 'Halifax': [44.88, -63.51], 'Quebec City': [46.79, -71.39],
 };
+// Cities whose main airport moved: [from year, lat, lon, name]. The last entry is the airport of today.
+const AIRPORT_ERAS = {
+  'Paris': [[0, 48.97, 2.44, 'Le Bourget'], [1952, 48.72, 2.38, 'Orly'], [1974, 49.01, 2.55, 'Charles de Gaulle']],
+  'London': [[0, 51.36, -0.12, 'Croydon'], [1946, 51.47, -0.45, 'Heathrow']],
+  'New York': [[0, 40.69, -74.17, 'Newark'], [1939, 40.78, -73.87, 'LaGuardia'], [1948, 40.64, -73.78, 'Idlewild'], [1964, 40.64, -73.78, 'JFK']],
+  'Chicago': [[0, 41.79, -87.75, 'Midway'], [1962, 41.98, -87.9, "O'Hare"]],
+  'Frankfurt': [[0, 50.12, 8.63, 'Rebstock'], [1936, 50.03, 8.56, 'Rhein-Main']],
+  'Rome': [[0, 41.8, 12.59, 'Ciampino'], [1961, 41.8, 12.25, 'Fiumicino']],
+  'Moscow': [[0, 55.79, 37.53, 'Khodynka'], [1941, 55.59, 37.27, 'Vnukovo'], [1960, 55.97, 37.41, 'Sheremetyevo']],
+  'Toronto': [[0, 43.63, -79.4, 'Toronto Island'], [1939, 43.68, -79.63, 'Malton'], [1984, 43.68, -79.63, 'Pearson']],
+  'Montreal': [[0, 45.52, -73.42, 'Saint-Hubert'], [1941, 45.47, -73.74, 'Dorval'], [1975, 45.68, -74.04, 'Mirabel'], [1997, 45.47, -73.74, 'Dorval'], [2004, 45.47, -73.74, 'Trudeau']],
+  'Washington': [[0, 38.87, -77.05, 'Hoover Field'], [1941, 38.85, -77.04, 'National'], [1962, 38.95, -77.46, 'Dulles']],
+  'Atlanta': [[0, 33.64, -84.43, 'Candler Field'], [1971, 33.64, -84.43, 'Hartsfield']],
+  'Dallas': [[0, 32.85, -96.85, 'Love Field'], [1974, 32.9, -97.04, 'DFW']],
+  'Houston': [[0, 29.65, -95.28, 'Hobby'], [1969, 29.99, -95.34, 'Intercontinental']],
+  'Denver': [[0, 39.77, -104.88, 'Stapleton'], [1995, 39.86, -104.67, 'Denver International']],
+  'Berlin': [[0, 52.47, 13.4, 'Tempelhof'], [1975, 52.56, 13.29, 'Tegel'], [2020, 52.36, 13.5, 'BER']],
+  'Munich': [[0, 48.18, 11.55, 'Oberwiesenfeld'], [1939, 48.13, 11.7, 'Riem'], [1992, 48.35, 11.79, 'Franz Josef Strauss']],
+  'Milan': [[0, 45.45, 9.28, 'Linate'], [1998, 45.63, 8.72, 'Malpensa']],
+  'Oslo': [[0, 59.9, 10.62, 'Fornebu'], [1998, 60.19, 11.1, 'Gardermoen']],
+  'Athens': [[0, 37.89, 23.73, 'Hellinikon'], [2001, 37.94, 23.94, 'Eleftherios Venizelos']],
+  'Istanbul': [[0, 40.98, 28.82, 'Yeşilköy'], [1985, 40.98, 28.82, 'Atatürk'], [2019, 41.26, 28.74, 'Istanbul Airport']],
+  'Lyon': [[0, 45.73, 4.94, 'Bron'], [1975, 45.73, 5.08, 'Satolas'], [2000, 45.73, 5.08, 'Saint-Exupéry']],
+  'Kansas City': [[0, 39.12, -94.59, 'Municipal'], [1972, 39.3, -94.71, 'KCI']],
+  'Edmonton': [[0, 53.57, -113.52, 'Blatchford Field'], [1960, 53.31, -113.58, 'Edmonton International']],
+  'Stockholm': [[0, 59.35, 17.94, 'Bromma'], [1962, 59.65, 17.92, 'Arlanda']],
+  'Vienna': [[0, 48.23, 16.5, 'Aspern'], [1954, 48.11, 16.57, 'Schwechat']],
+  'Zurich': [[0, 47.4, 8.65, 'Dübendorf'], [1948, 47.46, 8.55, 'Kloten']],
+  'Brussels': [[0, 50.89, 4.42, 'Haren'], [1958, 50.9, 4.48, 'Zaventem']],
+  'Prague': [[0, 50.12, 14.54, 'Kbely'], [1937, 50.1, 14.26, 'Ruzyně']],
+  'Budapest': [[0, 47.45, 18.98, 'Budaörs'], [1950, 47.43, 19.26, 'Ferihegy']],
+  'Helsinki': [[0, 60.25, 25.04, 'Malmi'], [1952, 60.32, 24.95, 'Helsinki-Vantaa']],
+  'Kyiv': [[0, 50.4, 30.45, 'Zhuliany'], [1965, 50.34, 30.89, 'Boryspil']],
+  'Seattle': [[0, 47.53, -122.3, 'Boeing Field'], [1947, 47.45, -122.31, 'Sea-Tac']],
+  'Detroit': [[0, 42.41, -83.01, 'City Airport'], [1947, 42.24, -83.53, 'Willow Run'], [1958, 42.21, -83.35, 'Detroit Metro']],
+  'Pittsburgh': [[0, 40.35, -79.93, 'Allegheny County'], [1952, 40.49, -80.23, 'Greater Pittsburgh']],
+  'New Orleans': [[0, 30.04, -90.03, 'Shushan'], [1946, 29.99, -90.26, 'Moisant'], [2001, 29.99, -90.26, 'Louis Armstrong']],
+  'Orlando': [[0, 28.55, -81.33, 'Herndon'], [1981, 28.43, -81.31, 'Orlando International']],
+  'Glasgow': [[0, 55.87, -4.4, 'Renfrew'], [1966, 55.87, -4.43, 'Abbotsinch']],
+};
+// The name of every other city's airport
+const AIRPORT_NAMES = { 'Los Angeles': 'LAX', 'Amsterdam': 'Schiphol', 'Madrid': 'Barajas', 'Mexico City': 'Benito Juárez', 'Boston': 'Logan', 'Miami': 'Miami International',
+  'San Francisco': 'SFO', 'Copenhagen': 'Kastrup', 'Lisbon': 'Portela', 'Dublin': 'Dublin Airport', 'Barcelona': 'El Prat', 'Vancouver': 'YVR', 'Havana': 'José Martí',
+  'Philadelphia': 'Philadelphia International', 'Minneapolis': 'MSP', 'St. Louis': 'Lambert', 'Las Vegas': 'McCarran', 'Phoenix': 'Sky Harbor', 'Calgary': 'Calgary International',
+  'Manchester': 'Ringway', 'Hamburg': 'Fuhlsbüttel', 'Warsaw': 'Okęcie', 'Cancún': 'Cancún International', 'Guadalajara': 'Miguel Hidalgo', 'Monterrey': 'Mariano Escobedo',
+  'Edinburgh': 'Turnhouse', 'Marseille': 'Marignane', 'Nice': "Côte d'Azur", 'Cologne': 'Cologne Bonn', 'Stuttgart': 'Echterdingen', 'Naples': 'Capodichino', 'Seville': 'San Pablo',
+  'Porto': 'Pedras Rubras', 'San Diego': 'Lindbergh Field', 'Tampa': 'Tampa International', 'Charlotte': 'Douglas', 'Cleveland': 'Hopkins', 'Salt Lake City': 'Salt Lake International',
+  'Portland': 'PDX', 'Ottawa': 'Uplands', 'Winnipeg': 'Stevenson', 'Halifax': 'Halifax International', 'Quebec City': 'Ancienne-Lorette' };
+// The airport a city used in year t: {lat, lon, name, era}; null for cities with no known airport
+function airportAt(n, t) { const E = AIRPORT_ERAS[n];
+  if (E) { let i = 0; for (let k = 1; k < E.length; k++) if (t >= E[k][0]) i = k; return { lat: E[i][1], lon: E[i][2], name: E[i][3], era: i }; }
+  const a = AIRPORTS[n]; return a ? { lat: a[0], lon: a[1], name: AIRPORT_NAMES[n] || null, era: 0 } : null; }
+// A signature that changes whenever any city's airport changes, so the map rebuilds its airports and routes
+function airportEraSig(t) { let s = ''; for (const n in AIRPORT_ERAS) s += airportAt(n, t).era; return s; }

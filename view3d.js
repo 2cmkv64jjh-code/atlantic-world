@@ -402,7 +402,7 @@ function updateRouteLines(t) {
   if (sk !== seaKey) { seaKey = sk; seaLines = rebuild(seaLines, () => { if (!LAYERS.sea) return null; const s = [];
     for (const L of lanePaths) { if (t < L.y0 || t > L.y1) continue; for (let i = 1; i < L.pts.length; i++) s.push([[L.pts[i - 1][0], -1.2, L.pts[i - 1][1], L.cum[i - 1]], [L.pts[i][0], -1.2, L.pts[i][1], L.cum[i]]]); }
     return s.length ? flowLines(s, '#7cc4ff', R * 1.2, R * 14) : null; }); }
-  const ak = LAYERS.air + ':' + AIR.filter((a, k) => t >= airOpen(k)).length;
+  const ak = LAYERS.air + ':' + AIR.filter((a, k) => t >= airOpen(k)).length + ':' + (typeof airportEraSig === 'function' ? airportEraSig(t) : '');
   if (ak !== airKey) { airKey = ak; airLines = rebuild(airLines, () => { if (!LAYERS.air) return null; const s = [];
     for (const [k, [a, b, y0]] of AIR.entries()) { if (t < airOpen(k)) continue; const C1 = CITIES.find(c => c.n === a), C2 = CITIES.find(c => c.n === b); if (!C1 || !C2) continue; const A = airportOf(C1), B = airportOf(C2), L = Math.hypot(B.x - A.x, B.z - A.z), climb = R * 6; // airport to airport, with the climb and descent
       let prev = null; for (let k = 0; k <= 48; k++) { const s2 = k / 48, f = Math.min(1, Math.min(s2, 1 - s2) * L / climb), fe = f * f * (3 - 2 * f), p = [A.x + (B.x - A.x) * s2, A.g + (B.g - A.g) * s2 + 0.8 + fe * (60 + Math.sin(Math.PI * s2) * (L * .08 + 40)), A.z + (B.z - A.z) * s2, s2 * L]; if (prev) s.push([prev, p]); prev = p; } }
@@ -577,18 +577,19 @@ function updateNight(t) {
 // ---------- airports: every city with an open air route gets one on a land tile beside it; planes take off and land there ----------
 const APT = new Map(), UPV = new THREE.Vector3(0, 1, 0); let aptMesh = null, aptKey = '';
 const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-function airportOf(C) { if (APT.has(C.n)) return APT.get(C.n); const hs = hashStr(C.n);
-  const real = typeof AIRPORTS !== 'undefined' && AIRPORTS[C.n]; if (real) { const [x, z] = projectLL(real[1], real[0]), j = pickHex(x, z); // the real airport (Heathrow, O'Hare, JFK…)
-    const a = { x, z, g: TOP && j >= 0 && TER[j] >= 3 ? TOP[j] : (TOP && C.h >= 0 ? TOP[C.h] : 0), ang: (hs % 180) * Math.PI / 180 }; APT.set(C.n, a); return a; }
+function airportOf(C) { const real = typeof airportAt === 'function' ? airportAt(C.n, view.year) : null, key = C.n + '#' + (real ? real.era : 0); if (APT.has(key)) return APT.get(key); const hs = hashStr(C.n);
+  if (real) { const [x, z] = projectLL(real.lon, real.lat), j = pickHex(x, z); // the real airport of that year (Croydon, then Heathrow; Le Bourget, Orly, then Charles de Gaulle…)
+    const a = { x, z, g: TOP && j >= 0 && TER[j] >= 3 ? TOP[j] : (TOP && C.h >= 0 ? TOP[C.h] : 0), ang: (hashStr(real.name || C.n) % 180) * Math.PI / 180, name: real.name }; APT.set(key, a); return a; }
   const nb = neighbors(C.h).filter(j => TER[j] >= 3 && !CHEX[j]);
   const j = nb.length ? nb[hs % nb.length] : C.h, x = C.x + (HX[j] - C.x) * 0.7, z = C.y + (HY[j] - C.y) * 0.7, g = TOP ? (j >= 0 ? TOP[j] : 0) : 0;
-  const a = { x, z, g, ang: (hs % 180) * Math.PI / 180 }; APT.set(C.n, a); return a; }
-let aptTop = false;
+  const a = { x, z, g, ang: (hs % 180) * Math.PI / 180 }; APT.set(key, a); return a; }
+let aptTop = false, aptYear = NaN, aptSig = '';
 function updateAirports(t) { if (TOP && !aptTop) { aptTop = true; APT.clear(); aptKey = ''; airKey = ''; } // heights are known once the terrain is built
+  const yi = Math.floor(t); if (yi !== aptYear) { aptYear = yi; aptSig = typeof airportEraSig === 'function' ? airportEraSig(t) : ''; } // a city's airport can move with the years
   if (!aptMesh) { const run = new THREE.BoxGeometry(R * 1.3, 0.25, R * 0.15), run2 = new THREE.BoxGeometry(R * 0.85, 0.24, R * 0.12).rotateY(0.9).translate(R * 0.15, 0, -R * 0.12), apron = new THREE.BoxGeometry(R * 0.36, 0.3, R * 0.24).translate(-R * 0.1, 0, R * 0.24); // two runways and an apron, in light concrete
     aptMesh = new THREE.InstancedMesh(mergeGeometries([run, run2, apron]), new THREE.MeshStandardMaterial({ color: '#c4c8cc', roughness: 0.85 }), 300); aptMesh.receiveShadow = true; aptMesh.frustumCulled = false; scene.add(aptMesh); }
   const open = []; AIR.forEach(([a, b], k) => { if (t >= airOpen(k)) for (const n of [a, b]) if (!open.includes(n)) open.push(n); });
-  const key = open.join('|') + (TOP ? 'T' : ''); aptMesh.visible = !!LAYERS.air && open.length > 0; if (key === aptKey) return; aptKey = key; let n = 0;
+  const key = open.join('|') + (TOP ? 'T' : '') + aptSig; aptMesh.visible = !!LAYERS.air && open.length > 0; if (key === aptKey) return; aptKey = key; let n = 0;
   for (const name of open) { const C = cityByName(name); if (!C || n >= 300) continue; const ap = airportOf(C); tmpM.compose(tmpP.set(ap.x, ap.g + 0.15, ap.z), tmpQ.setFromAxisAngle(UPV, ap.ang), tmpS.set(1, 1, 1)); aptMesh.setMatrixAt(n++, tmpM); }
   aptMesh.count = n; aptMesh.instanceMatrix.needsUpdate = true; }
 function updateTransport(time) {
@@ -635,7 +636,7 @@ const RIDE_KINDS = ['rail', 'road', 'air', 'sea'], RIDE_IC = { rail: '🚂', roa
 function rideLabel(f) { const t = Math.round(view.year);
   if (f.kind === 'rail') return `${RIDE_IC.rail} ${f.r.hsr ? 'High-speed train' : t < 1900 ? 'Steam train' : t < 1960 ? 'Express train' : 'Train'} · ${f.r.a} – ${f.r.b} · ${f.r.ck ? 'your line, ' : ''}line opened ${f.r.y00}`;
   if (f.kind === 'road') { const r = f.r, cc = cityByName(r.a)?.c, MW = { USA: r.y0 >= 1956 ? 'Interstate' : 'Turnpike', DEU: 'Autobahn', AUT: 'Autobahn', PRU: 'Autobahn', FRA: 'Autoroute', ITA: 'Autostrada', ESP: 'Autopista', MEX: 'Autopista', CAN: 'Highway', GBR: 'Motorway', NLD: 'Snelweg' }, nm = r.kind === 'motorway' ? MW[cc] || 'Motorway' : r.kind === 'road' ? (cc === 'USA' ? 'US Highway' : 'Highway') : 'Post road'; return `${t < 1910 || r.kind === 'trail' && t < 1930 ? '🐎 Stagecoach' : RIDE_IC.road + (t < 1950 ? ' Motor car' : ' Car')} · ${nm} · ${r.a} – ${r.b} · open since ${r.y0}`; }
-  if (f.kind === 'air') { const [a, b] = AIR[f.k]; return `${RIDE_IC.air} ${t < 1958 ? 'Propeller airliner' : 'Jet airliner'} · ${a} – ${b} · ${AIR[f.k].ck ? 'your airline, ' : ''}route opened ${airOpen(f.k)}`; }
+  if (f.kind === 'air') { const [a, b] = AIR[f.k], pa = typeof airportAt === 'function' && airportAt(a, t), pb = typeof airportAt === 'function' && airportAt(b, t), nm = (c, p) => p && p.name ? `${c} (${p.name})` : c; return `${RIDE_IC.air} ${t < 1958 ? 'Propeller airliner' : 'Jet airliner'} · ${nm(a, pa)} – ${nm(b, pb)} · ${AIR[f.k].ck ? 'your airline, ' : ''}route opened ${airOpen(f.k)}`; }
   const L = f.L; return `${RIDE_IC.sea} ${t < 1860 ? 'Sailing ship' : t < 1965 ? 'Steamship' : 'Container ship'} · ${L.a} – ${L.b}`; }
 function rideBar() { let el = document.getElementById('ride'); if (!el) { el = document.createElement('div'); el.id = 'ride'; document.body.appendChild(el); }
   if (!follow) { el.style.display = 'none'; return; } el.style.display = '';

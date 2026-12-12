@@ -1985,7 +1985,8 @@ function landmarkKit(era, site, c, y, r) {
       else if (T < 0.75) { const s = (T - 0.25) / 0.5, a = s * Math.PI * 2; u = len / 2 + Math.sin(a) * 900 + s * 0; v = (1 - Math.cos(a)) * 700; h = 24 + Math.sin(s * Math.PI) * 260; yaw = -a; }
       else { const s = (T - 0.75) / 0.25; u = len / 2 + 200 - s * (len + 200) * 0.9; h = Math.max(0, (1 - s) * 60 - 4); pitch = h > 1 ? 0.12 : 0; v = 0; yaw = Math.PI; }
       v = v || 0; const [px, py, pz] = W(u, h + 0.5, v); M4.compose(P3.set(px, py, pz), Q.setFromEuler(E.set(pitch, ang + Math.PI / 2 + yaw, 0, 'YXZ')), S3.set(1, 1, 1)); m.setMatrixAt(i, M4); } m.instanceMatrix.needsUpdate = true; } });
-    built.notes.push(era <= 2 ? 'Early airfield with propeller planes' : era === 3 ? 'Airport with jet airliners' : 'Vertiport with electric air taxis (projected)');
+    const ap = era <= 3 && typeof airportAt === 'function' && built.c ? airportAt(built.c.n, built.y) : null, apn = ap && ap.name ? ` — ${ap.name}` : ''; // the real airport of that year
+    built.notes.push(era <= 2 ? 'Early airfield with propeller planes' + apn : era === 3 ? 'Airport with jet airliners' + apn : 'Vertiport with electric air taxis (projected)');
   };
   // --- railway & trains: one track for each real line out of the city, laid toward the place it goes ---
   K.railway = (root, Rc, built, systems, isWater, reserve, lines) => {
