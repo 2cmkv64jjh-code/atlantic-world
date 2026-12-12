@@ -618,7 +618,15 @@ function flushToasts() {
 function setLens(l) { view.lens = l; baseKey = ''; document.querySelectorAll('.lens').forEach(b => b.classList.toggle('on', b.dataset.l === l)); $('#legend').dataset.k = ''; draw(); }
 function buildLensBar() { $('#lenses').innerHTML = Object.entries(LENSES).map(([k, v]) => `<button class="lens ${k === view.lens ? 'on' : ''}" data-l="${k}" onclick="setLens('${k}')">${v.n}</button>`).join(''); }
 function setYear(t) { view.year = t; baseKey = baseKey; $('#yearbig').textContent = Math.round(t); $('#yearsub').textContent = yearSub(t); draw(); }
-function yearSub(t) { if (t > 2025) return 'projected'; const e = EVENTS.filter(e => e.y <= t && !e.proj).sort((a, b) => a.y - b.y).slice(-1)[0]; return e && t - e.y < 8 ? e.t : ''; }
+// the headline under the year: a recent event for the nation you are looking at (yours in a campaign, else whoever holds the middle of the view), then a world event, then any
+function viewCodes(t) { if (mode === 'campaign' && state && state.nat) return new Set(state.nat.codes);
+  const c = window.V3 && V3.active && V3.center ? V3.center : [cam.x, cam.y], h = pickHex(c[0], c[1]); if (h < 0) return new Set();
+  const code = pcode(polAt(snapIndex(t), h)), nat = NATIONS.find(n => n.codes.includes(code)); return new Set(nat ? nat.codes : code ? [code] : []); }
+function yearSub(t) { if (t > 2025) return 'projected';
+  const codes = viewCodes(t), recent = EVENTS.filter(e => e.y <= t && t - e.y < 8 && !e.proj);
+  const score = e => { if (e.who === 'all') return 1; const w = Array.isArray(e.who) ? e.who : [e.who]; return w.some(c => codes.has(c)) ? (w.length <= 6 ? 3 : 2) : 0; };
+  const e = recent.filter(e => score(e) > 0).sort((a, b) => score(b) - score(a) || b.y - a.y)[0]; return e ? e.t : ''; } // nothing about the place in view: no headline, rather than someone else's
+setInterval(() => { try { if (mode !== 'campaign') { const el = $('#yearsub'), v = yearSub(view.year); if (el && el.textContent !== v) el.textContent = v; } } catch (e) {} }, 1500); // follows the camera
 function enterExplore(t) {
   mode = 'explore'; state = null; rebuildOverride();
   view.player = null; view.playerHexSet = null; view.playerHexes = null; view.highlight = null;

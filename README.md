@@ -464,3 +464,13 @@ Each historical event has the real choice and an alternative. Events are appende
 ## Round: saves and the Ruhr
 - Saved games checked against the mid-list city inserts: city works and built lines are keyed by city name, land by tile, events by append-only index. Nothing depends on a city's position in the list, so old saves are safe.
 - The "Ruhr (Essen)" urban area had 400k people in 1850. Its towns totalled about 100k before the industrial boom, so it is now 110k. Prussia's 1850 population falls from 22M to 20.7M (real 16.3M). The remaining gap reflects Prussia holding Germany's largest cities and, around 1800, Warsaw.
+
+## Round: a headline for the place in view
+The line under the year used to name the latest event anywhere (over America in 1950 it showed Turkey's first free election). It now picks a recent event for the nation you are looking at (your own in a campaign; in explore mode, whoever holds the middle of the view, 2D or 3D), then a world event, and otherwise stays blank. It updates as the camera moves (every 1.5 s). Examples:
+- America 1950 → "Fund Europe's Recovery?"
+- Turkey 1950 → "The First Free Election"
+- France 1950 → "NATO"
+- Britain 2016 → "The EU Referendum"
+- Canada 2016 → "The Fort McMurray Fire"
+- Spain 2010 → "The Euro Debt Crisis"
+- Mexico 1950 → blank (it used to show NATO)
