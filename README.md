@@ -495,3 +495,9 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 ## Round: new towns in the city view
 - All 12 recently added cities (Lelystad, Gdynia, Gdańsk, Telford, Naberezhnye Chelny, Yellowknife, Whitehorse, Poza Rica, Port St. Lucie, Latina, Salzgitter, Southampton) open in the 3D city view in 1950 and 2020 without errors.
 - North America: no generic railway station after 1960 unless a real line serves the city (Port St. Lucie had one). Trains there are described as diesel from 1940 ("Diesel trains and a central station: lines to Cleveland and Detroit (1852)…" for Chicago).
+
+## Round: airports
+- Every city with an open air route gets an airport on a land tile beside it: two crossing runways and an apron in light concrete. The tile is picked from the city's name, so it is the same every time.
+- Airliners fly airport to airport. They take off, climb over the first stretch (≈4 tiles for propeller planes, 6 for jets), cruise, and descend to land. The air-route lines follow the same climb and descent, so the routes fan out from each airport.
+- Airports appear and disappear with the Air routes layer and with the years their routes open.
+- Frame time 0.9 ms with 138 planes (2020 Chicago view).

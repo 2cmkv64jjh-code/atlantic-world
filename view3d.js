@@ -404,8 +404,8 @@ function updateRouteLines(t) {
     return s.length ? flowLines(s, '#7cc4ff', R * 1.2, R * 14) : null; }); }
   const ak = LAYERS.air + ':' + AIR.filter((a, k) => t >= airOpen(k)).length;
   if (ak !== airKey) { airKey = ak; airLines = rebuild(airLines, () => { if (!LAYERS.air) return null; const s = [];
-    for (const [k, [a, b, y0]] of AIR.entries()) { if (t < airOpen(k)) continue; const A = CITIES.find(c => c.n === a), B = CITIES.find(c => c.n === b); if (!A || !B) continue; const L = Math.hypot(B.x - A.x, B.y - A.y);
-      let prev = null; for (let k = 0; k <= 48; k++) { const s2 = k / 48, p = [A.x + (B.x - A.x) * s2, 60 + Math.sin(Math.PI * s2) * (L * .08 + 40), A.y + (B.y - A.y) * s2, s2 * L]; if (prev) s.push([prev, p]); prev = p; } }
+    for (const [k, [a, b, y0]] of AIR.entries()) { if (t < airOpen(k)) continue; const C1 = CITIES.find(c => c.n === a), C2 = CITIES.find(c => c.n === b); if (!C1 || !C2) continue; const A = airportOf(C1), B = airportOf(C2), L = Math.hypot(B.x - A.x, B.z - A.z), climb = R * 6; // airport to airport, with the climb and descent
+      let prev = null; for (let k = 0; k <= 48; k++) { const s2 = k / 48, f = Math.min(1, Math.min(s2, 1 - s2) * L / climb), fe = f * f * (3 - 2 * f), p = [A.x + (B.x - A.x) * s2, A.g + (B.g - A.g) * s2 + 0.8 + fe * (60 + Math.sin(Math.PI * s2) * (L * .08 + 40)), A.z + (B.z - A.z) * s2, s2 * L]; if (prev) s.push([prev, p]); prev = p; } }
     return s.length ? flowLines(s, '#ffe2a6', R * 6, R * 30) : null; }); }
 }
 // ---------- improvements: farms, mines, oil, wind and sun ----------
@@ -574,10 +574,22 @@ function updateNight(t) {
   nightMat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   nightPts = new THREE.Points(g, nightMat); nightPts.frustumCulled = false; nightPts.renderOrder = 5; scene.add(nightPts); requestRender();
 }
+// ---------- airports: every city with an open air route gets one on a land tile beside it; planes take off and land there ----------
+const APT = new Map(), UPV = new THREE.Vector3(0, 1, 0); let aptMesh = null, aptKey = '';
+const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+function airportOf(C) { if (APT.has(C.n)) return APT.get(C.n); const hs = hashStr(C.n), nb = neighbors(C.h).filter(j => TER[j] >= 3 && !CHEX[j]);
+  const j = nb.length ? nb[hs % nb.length] : C.h, x = C.x + (HX[j] - C.x) * 0.7, z = C.y + (HY[j] - C.y) * 0.7, g = TOP ? (j >= 0 ? TOP[j] : 0) : 0;
+  const a = { x, z, g, ang: (hs % 180) * Math.PI / 180 }; APT.set(C.n, a); return a; }
+function updateAirports(t) { if (!aptMesh) { const run = new THREE.BoxGeometry(R * 1.3, 0.25, R * 0.15), run2 = new THREE.BoxGeometry(R * 0.85, 0.24, R * 0.12).rotateY(0.9).translate(R * 0.15, 0, -R * 0.12), apron = new THREE.BoxGeometry(R * 0.36, 0.3, R * 0.24).translate(-R * 0.1, 0, R * 0.24); // two runways and an apron, in light concrete
+    aptMesh = new THREE.InstancedMesh(mergeGeometries([run, run2, apron]), new THREE.MeshStandardMaterial({ color: '#c4c8cc', roughness: 0.85 }), 300); aptMesh.receiveShadow = true; aptMesh.frustumCulled = false; scene.add(aptMesh); }
+  const open = []; AIR.forEach(([a, b], k) => { if (t >= airOpen(k)) for (const n of [a, b]) if (!open.includes(n)) open.push(n); });
+  const key = open.join('|') + (TOP ? 'T' : ''); aptMesh.visible = !!LAYERS.air && open.length > 0; if (key === aptKey) return; aptKey = key; let n = 0;
+  for (const name of open) { const C = cityByName(name); if (!C || n >= 300) continue; const ap = airportOf(C); tmpM.compose(tmpP.set(ap.x, ap.g + 0.15, ap.z), tmpQ.setFromAxisAngle(UPV, ap.ang), tmpS.set(1, 1, 1)); aptMesh.setMatrixAt(n++, tmpM); }
+  aptMesh.count = n; aptMesh.instanceMatrix.needsUpdate = true; }
 function updateTransport(time) {
   if (!trainMesh) return; const t = view.year; if (railPaths) retime(); updateRailLines(t); updateRouteLines(t); for (const m of flowMats) m.uniforms.uT.value = time;
   const dist = camera.position.distanceTo(controls.target), near = dist < 4500; // small traffic is only drawn when close enough to see it
-  trainMesh.visible = hsrMesh.visible = !!LAYERS.rail; [wagonMesh, carMesh, truckMesh].forEach(m => m.visible = !!LAYERS.road && near); planeMesh.visible = propMesh.visible = !!LAYERS.air;
+  trainMesh.visible = hsrMesh.visible = !!LAYERS.rail; if (aptMesh) aptMesh.visible = !!LAYERS.air; [wagonMesh, carMesh, truckMesh].forEach(m => m.visible = !!LAYERS.road && near); planeMesh.visible = propMesh.visible = !!LAYERS.air;
   [shipSail, shipSteam, shipBox].forEach(m => m && (m.visible = !!LAYERS.sea));
   const Y = new THREE.Vector3(0, 1, 0), size = R * 1.0;
   // trains: steam (dark), then diesel and electric liveries, then high-speed trains on their own lines
@@ -603,10 +615,12 @@ function updateTransport(time) {
   // aircraft: biplanes and propeller airliners, then jets; more of them every decade
   const zf = Math.max(0.22, Math.min(1, dist / 3600)); // aircraft shrink as you zoom in, so they never swamp the map
   let m = 0, pr = 0; const jet = t >= 1958, perR = t < 1958 ? 1 : t < 1980 ? 2 : t < 2000 ? 3 : 4;
-  if (LAYERS.air) for (const [k, [a, b, y0]] of AIR.entries()) { if (t < airOpen(k)) continue; const A = cityByName(a), B = cityByName(b); if (!A || !B) continue;
-    const L = Math.hypot(B.x - A.x, B.y - A.y), spd = R * (jet ? 6 : 3);
-    for (let q = 0; q < perR; q++) { const u = (time * spd / L + k * .37 + q / perR) % 1, back = (k + q) % 2, s2 = back ? 1 - u : u, x = A.x + (B.x - A.x) * s2, z = A.y + (B.y - A.y) * s2, y = (jet ? 60 : 30) + Math.sin(Math.PI * s2) * (L * (jet ? .08 : .04) + (jet ? 40 : 20));
-      const ang = Math.atan2(-(B.y - A.y), B.x - A.x) + (back ? Math.PI : 0); if (q === 0 && follow && follow.kind === 'air' && follow.k === k) { follow.pos.set(x, y, z); follow.has = true; } tmpM.compose(tmpP.set(x, y, z), tmpQ.setFromAxisAngle(Y, ang), tmpS.set(R * 1.6 * zf, R * 1.6 * zf, R * 1.6 * zf));
+  updateAirports(t);
+  if (LAYERS.air) for (const [k, [a, b, y0]] of AIR.entries()) { if (t < airOpen(k)) continue; const C1 = cityByName(a), C2 = cityByName(b); if (!C1 || !C2) continue; const A = airportOf(C1), B = airportOf(C2);
+    const L = Math.hypot(B.x - A.x, B.z - A.z), spd = R * (jet ? 6 : 3), climb = R * (jet ? 6 : 4);
+    for (let q = 0; q < perR; q++) { const u = (time * spd / L + k * .37 + q / perR) % 1, back = (k + q) % 2, s2 = back ? 1 - u : u, x = A.x + (B.x - A.x) * s2, z = A.z + (B.z - A.z) * s2,
+      f = Math.min(1, Math.min(s2, 1 - s2) * L / climb), fe = f * f * (3 - 2 * f), y = A.g + (B.g - A.g) * s2 + 0.8 + fe * ((jet ? 60 : 30) + Math.sin(Math.PI * s2) * (L * (jet ? .08 : .04) + (jet ? 40 : 20))); // take off, cruise, land
+      const ang = Math.atan2(-(B.z - A.z), B.x - A.x) + (back ? Math.PI : 0); if (q === 0 && follow && follow.kind === 'air' && follow.k === k) { follow.pos.set(x, y, z); follow.has = true; } tmpM.compose(tmpP.set(x, y, z), tmpQ.setFromAxisAngle(Y, ang), tmpS.set(R * 1.6 * zf, R * 1.6 * zf, R * 1.6 * zf));
       if (jet) { if (m < 400) planeMesh.setMatrixAt(m++, tmpM); } else if (pr < 200) propMesh.setMatrixAt(pr++, tmpM); } }
   planeMesh.count = m; propMesh.count = pr; planeMesh.instanceMatrix.needsUpdate = propMesh.instanceMatrix.needsUpdate = true;
 }
