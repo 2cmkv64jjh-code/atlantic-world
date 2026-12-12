@@ -540,3 +540,10 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 - New events (appended): Second Partition (1793), Third Partition (1795), Treaties of Tilsit (1807).
 - Prussia's population now follows history in shape: 1800 12.0M (real 9.8), 1810 7.5 (4.9), 1816 12.3 (10.3), 1850 17.1 (16.3), 1870 27.4 (24.6). The Duchy of Warsaw has 4.8M (real ~4.3). share_tune error 1.32.
 - Tools: `prussia_pop_check.py`, `poland_owners.py`.
+
+## Round: first-time player pass
+- Went through the title screen, nation picker and first turns on desktop and phone, as a tester would.
+- Nation baselines (`nationShares`/`nationReal`) now use land AND cities, the same measure as the player's own stats. Before, the picker showed the USA in 1776 with 328K people (land only) while the game itself had 2.3M. Rival tables, the turn-by-turn "history" comparison and science scaling all used the land-only number. Results are cached per nation and snapshot.
+- 3D and 2D city labels no longer draw over the title screen (`#start > * > *` added to the label exclusion boxes).
+- The "new age" cards no longer promise railways in 1780 or skyscrapers in 1870: the Industrial Revolution and Steel & Electricity texts now say what arrives first and what comes later.
+- Checks: techpace USA, GBR, SAR clean to 2060; a new game starts in ~1.1 s (was ~1.0 s). Tool: `tools/first_turns_phone.py`.
