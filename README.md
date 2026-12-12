@@ -1,3 +1,5 @@
+**Play it (no account needed):** https://2cmkv64jjh-code.github.io/atlantic-world/
+
 # The Atlantic World 1700–2060
 
 A Civilization-style strategy game of North America and Europe, built from real public data:
@@ -518,3 +520,8 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 - 21 German cities added: Düsseldorf, Wuppertal, Aachen, Magdeburg, Halle, Kassel, Mainz, Mannheim, Karlsruhe (founded 1715), Augsburg, Brunswick, Lübeck, Kiel, Chemnitz, Münster, Rostock, Erfurt, Saarbrücken, Würzburg, Freiburg, Bielefeld. Before this, Berlin held a third of all German townspeople.
 - Result: Prussia 1850 is 17.0M (real 16.3; was 20.7). share_tune error 1.70 → 1.40. Prussia in 1800 is still high (13.1M vs 9.8), from the Polish partition lands.
 - Tools: `tools/prussia_breakdown.py` (Prussia's people by present-day country).
+
+
+## Public link (GitHub Pages)
+- The game is served free by GitHub Pages from the `gh-pages` branch: https://2cmkv64jjh-code.github.io/atlantic-world/
+- That branch holds only the game files plus `.nojekyll`. After each round, refresh it from main with `sh tools/publish_pages.sh`.
