@@ -269,10 +269,13 @@ function llOf(i) { // inverse: approximate via search on cached grid of lon/lat 
 }
 const natHexCache = {};
 function nationHexesC(nat, t) { const key = nat.id + ':' + snapIndex(t) + (t < 1776 && nat.id === 'USA' ? 'x' : '') + (t < 1878 && nat.id === 'CAN' ? 'x' : '') + (t >= 1861 && t < 1878 && nat.id === 'SAR' ? 'i' : '') + (t < 1783 && nat.id === 'PRU' ? (t < 1742 ? 'a' : t < 1772 ? 'b' : 'x') : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
-function nationShares(nat, t) {
-  const hx = nationHexesC(nat, t), m = {};
+const natShareCache = {};
+function nationShares(nat, t) { // land share AND the cities inside, the same measure as the player's own stats (the Thirteen Colonies were small in land but held most Americans)
+  const hx = nationHexesC(nat, t), key = nat.id + ':' + snapIndex(t) + ':' + hx.length; if (natShareCache[key]) return natShareCache[key];
+  const hs = new Set(hx), m = {}, cin = {};
   for (const i of hx) { const c = CTY[i]; if (c >= 0) m[c] = (m[c] || 0) + 1; }
-  return Object.entries(m).map(([c, n]) => [+c, n / CINFO[c].n]);
+  for (const x of CITIES) if (hs.has(x.h) && CTY[x.h] >= 0) (cin[CTY[x.h]] = cin[CTY[x.h]] || []).push(x);
+  return (natShareCache[key] = Object.entries(m).map(([c, n]) => [+c, n / CINFO[c].n, cin[c] || []]));
 }
 function nationReal(nat, t) { return aggShares(nationShares(nat, t), t); }
 function nationCities(nat, t) { const hs = new Set(nationHexesC(nat, t)); return CITIES.filter(c => hs.has(c.h) && cityPop(c, t) > 0).sort((a, b) => cityPop(b, t) - cityPop(a, t)); }
@@ -471,7 +474,7 @@ function drawNow() {
   drawMiniLegend();
 }
 function uiBoxes() { // the on-screen interface, so map names are never drawn underneath it (shared with the 3D labels' rule)
-  const out = []; for (const el of document.querySelectorAll('#layers button, #top > *, .side, #ride, .lens, #bottom > :not(#lenses), .zoom, #toasts > *')) { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue; const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push([r.left - 4, r.top - 4, r.right + 4, r.bottom + 4]); } return out; }
+  const out = []; for (const el of document.querySelectorAll('#layers button, #top > *, .side, #ride, .lens, #bottom > :not(#lenses), .zoom, #toasts > *, #start > * > *')) { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue; const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push([r.left - 4, r.top - 4, r.right + 4, r.bottom + 4]); } return out; }
 function drawCities(g, s, ox, oy, t) {
   const list = []; for (const c of CITIES) { const p = cityPop(c, t); if (p >= 1) list.push([c, p]); }
   list.sort((a, b) => b[1] - a[1]);

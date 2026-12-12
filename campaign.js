@@ -334,8 +334,8 @@ function completeTech(tk, t) {
 }
 const ERA_INTRO = [
   ['The Age of Enlightenment', 'Timber, brick and stone towns inside old walls; sailing ships, horse carts and oil lanterns. Most people still farm.'],
-  ['The Industrial Revolution', 'Mills and smokestacks rise, terraces spread, steamships appear and gas lamps light the streets. Railways change what a city can be.'],
-  ['The Age of Steel & Electricity', 'Steel bridges, electric trams and the first skyscrapers. Coal smoke hangs over the cities; the motor car arrives.'],
+  ['The Industrial Revolution', 'Water mills, canals and the first steam engines arrive; brick terraces spread. In the decades ahead come steamships, gas-lit streets and, from the 1830s, railways that change what a city can be.'],
+  ['The Age of Steel & Electricity', 'Steel bridges and coal smoke; then electric light, trams and, from the 1880s, the first skyscrapers. By 1900 the motor car arrives.'],
   ['The Modern Era', 'Motorways, glass towers, suburbs and jet airports. Container ports replace the old docks.'],
   ['The Projected Future', 'Beyond today the data turns into projection: clean energy, autonomous transport, green towers — and whatever your choices make of it.'],
 ];
