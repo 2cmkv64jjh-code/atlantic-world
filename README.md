@@ -434,3 +434,9 @@ Each historical event has the real choice and an alternative. Events are appende
 - Turn speed: end-of-turn logic takes 15–85 ms in the 1780s and 35–140 ms in the 1990s, so turns are fast. Slow headless tests come from software rendering, not the game.
 - City labels on the 3D map no longer draw over the interface. Labels that would fall under a layer button, a lens button, the timeline, the top bar, the side rail, the ride bar or an open panel are skipped. The interface boxes are measured at most every 300 ms, so frame time is unchanged (0.44 ms).
 - Switched-off layer buttons (e.g. Night) and the lens buttons now have solid backgrounds. Only their contents are faded, so the map no longer shows through them.
+
+## Round: a cleaner 2D map
+- City dots are drawn first and names after, so no dot covers a name ("CHICA○ 5.00M" before).
+- Names never sit under the interface (title, timeline, lens buttons, side rail, zoom buttons), the same rule as the 3D map (`uiBoxes()`).
+- Name boxes are more opaque (0.92), and dots shrink when zoomed out (×0.55 below scale 0.07, ×0.72 below 0.12), so a zoomed-out map, especially on a phone, is no longer a wall of dots.
+- `tools/look2d.py` takes desktop and phone screenshots of three 2D views.

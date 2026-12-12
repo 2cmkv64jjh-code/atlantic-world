@@ -426,29 +426,33 @@ function drawNow() {
   if (view.sel != null) { const i = view.sel, x = HX[i] * s - ox, y = HY[i] * s - oy; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); hexPath(g, x, y, R * s); g.stroke(); }
   drawMiniLegend();
 }
+function uiBoxes() { // the on-screen interface, so map names are never drawn underneath it (shared with the 3D labels' rule)
+  const out = []; for (const el of document.querySelectorAll('#layers button, #top > *, .side, #ride, .lens, #bottom > :not(#lenses), .zoom')) { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue; const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push([r.left - 4, r.top - 4, r.right + 4, r.bottom + 4]); } return out; }
 function drawCities(g, s, ox, oy, t) {
   const list = []; for (const c of CITIES) { const p = cityPop(c, t); if (p >= 1) list.push([c, p]); }
   list.sort((a, b) => b[1] - a[1]);
   const placed = []; const showN = s < 0.06 ? 14 : s < 0.1 ? 30 : s < 0.2 ? 70 : 200;
-  let k = 0;
-  for (const [c, p] of list) {
+  const vis = [], si = snapIndex(t), cr = g.canvas.getBoundingClientRect(), ui = uiBoxes().map(b => [b[0] - cr.left, b[1] - cr.top, b[2] - cr.left, b[3] - cr.top]);
+  for (const [c, p] of list) { // dots first, smallest on top of nothing: every name is drawn after every dot
     const x = c.x * s - ox, y = c.y * s - oy; if (x < -60 || y < -30 || x > VW + 60 || y > VH + 30) continue;
-    const rad = Math.max(2.5, Math.min(9, 1.6 + Math.log10(p) * 1.9)) * (s > 0.25 ? 1.3 : 1);
+    const rad = Math.max(2.5, Math.min(9, 1.6 + Math.log10(p) * 1.9)) * (s > 0.25 ? 1.3 : s < 0.07 ? 0.55 : s < 0.12 ? 0.72 : 1); // smaller dots when zoomed out, so the map is not a wall of dots
     const isPlayer = view.playerHexSet && view.playerHexSet.has(c.h);
     g.fillStyle = isPlayer ? '#ffd166' : '#fff6dc'; g.strokeStyle = '#2a1f12'; g.lineWidth = 1.5;
-    g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill(); g.stroke();
-    if (k++ < showN) {
-      const label = c.n, pl = fmtN(p * 1000); g.font = '600 11px Cinzel,Georgia,serif';
-      const w1 = g.measureText(label.toUpperCase()).width; g.font = '600 10px Inter,system-ui'; const w2 = g.measureText(pl).width;
-      const bw = w1 + w2 + 16, bx = x - bw / 2, by = y - rad - 19;
-      if (placed.some(b => bx < b[0] + b[2] && bx + bw > b[0] && by < b[1] + 16 && by + 16 > b[1])) continue;
-      placed.push([bx, by, bw]);
-      const si = snapIndex(t), pp = polAt(si, c.h);
-      g.fillStyle = 'rgba(14,22,36,0.82)'; roundRect(g, bx, by, bw, 15, 3); g.fill();
-      g.fillStyle = pp >= 0 ? pcolor(pp) : '#888'; g.fillRect(bx, by, 3, 15);
-      g.font = '600 11px Cinzel,Georgia,serif'; g.fillStyle = '#f5e7c0'; g.textAlign = 'left'; g.fillText(label.toUpperCase(), bx + 7, by + 11.5);
-      g.font = '600 10px Inter,system-ui'; g.fillStyle = '#9fd3ff'; g.fillText(pl, bx + 11 + w1, by + 11.5);
-    }
+    g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill(); g.stroke(); vis.push([c, p, x, y, rad]); }
+  let k = 0;
+  for (const [c, p, x, y, rad] of vis) {
+    if (k++ >= showN) break;
+    const label = c.n, pl = fmtN(p * 1000); g.font = '600 11px Cinzel,Georgia,serif';
+    const w1 = g.measureText(label.toUpperCase()).width; g.font = '600 10px Inter,system-ui'; const w2 = g.measureText(pl).width;
+    const bw = w1 + w2 + 16, bx = x - bw / 2, by = y - rad - 19;
+    if (placed.some(b => bx < b[0] + b[2] && bx + bw > b[0] && by < b[1] + 16 && by + 16 > b[1])) continue;
+    if (ui.some(r => bx < r[2] && bx + bw > r[0] && by < r[3] && by + 15 > r[1])) continue;
+    placed.push([bx, by, bw]);
+    const pp = polAt(si, c.h);
+    g.fillStyle = 'rgba(14,22,36,0.92)'; roundRect(g, bx, by, bw, 15, 3); g.fill();
+    g.fillStyle = pp >= 0 ? pcolor(pp) : '#888'; g.fillRect(bx, by, 3, 15);
+    g.font = '600 11px Cinzel,Georgia,serif'; g.fillStyle = '#f5e7c0'; g.textAlign = 'left'; g.fillText(label.toUpperCase(), bx + 7, by + 11.5);
+    g.font = '600 10px Inter,system-ui'; g.fillStyle = '#9fd3ff'; g.fillText(pl, bx + 11 + w1, by + 11.5);
   }
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
