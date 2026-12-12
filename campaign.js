@@ -630,7 +630,12 @@ function yearSub(t) { if (t > 2025) return 'projected';
 function showSubEvent() { const e = window._subEvent; if (!e) return; const real = (e.c || []).find(c => c.h), others = (e.c || []).filter(c => !c.h);
   const who = e.who === 'all' ? 'The whole Atlantic world' : (Array.isArray(e.who) ? e.who : [e.who]).map(c => { const n = NATIONS.find(n => n.codes.includes(c)); return n ? n.n : eraName(c, e.y); }).join(', ');
   openPanel(`<div class="kicker">${e.y} · ${esc(who)}</div><h2 class="title">${esc(e.t)}</h2><p>${esc(e.x || '')}</p>${real ? `<div class="sec">What happened</div><p>★ ${esc(real.t)}</p>` : ''}${others.length ? `<div class="sec">The other road</div><p>${others.map(c => esc(c.t)).join(' · ')}</p>` : ''}<p class="note">${mode === 'campaign' ? 'In your campaign this choice is yours when the moment comes.' : 'Start a campaign to make this choice yourself.'}</p>`); } // nothing about the place in view: no headline, rather than someone else's
-setInterval(() => { try { if (mode !== 'campaign') { const el = $('#yearsub'), v = yearSub(view.year); if (el && el.textContent !== v) el.textContent = v; } } catch (e) {} }, 1500); // follows the camera
+let ticksKey = '';
+function drawTicks() { const box = $('#ticks'); if (!box) return; const codes = viewCodes(view.year), key = [...codes].join(','); if (key === ticksKey) return; ticksKey = key; // events of the nation in view, as marks on the timeline
+  const evs = EVENTS.map((e, k) => [e, k]).filter(([e]) => !e.proj && (e.who === 'all' || (Array.isArray(e.who) ? e.who : [e.who]).some(c => codes.has(c))));
+  box.innerHTML = evs.map(([e, k]) => `<i class="${e.who === 'all' ? 'w' : ''}" style="left:${((e.y - 1700) / 360 * 100).toFixed(2)}%" title="${e.y} · ${esc(e.t)}" onclick="jumpEvent(${k})"></i>`).join(''); }
+function jumpEvent(k) { const e = EVENTS[k]; if (!e) return; if (playTimer) togglePlay(); $('#slider').value = e.y; setYear(e.y); window._subEvent = e; showSubEvent(); }
+setInterval(() => { try { if (mode !== 'campaign') { const el = $('#yearsub'), v = yearSub(view.year); if (el && el.textContent !== v) el.textContent = v; drawTicks(); } } catch (e) {} }, 1500); // follows the camera
 function enterExplore(t) {
   mode = 'explore'; state = null; rebuildOverride();
   view.player = null; view.playerHexSet = null; view.playerHexes = null; view.highlight = null;

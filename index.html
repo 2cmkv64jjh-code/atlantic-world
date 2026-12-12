@@ -46,6 +46,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lens.on{background:linear-gradient(180deg,#f2d27a,#c99a32);color:#241805;border-color:#f2d27a}
 .bar{display:flex;align-items:center;gap:8px;padding:8px 10px}
 #hud-e input[type=range]{flex:1;accent-color:var(--gold);height:28px}
+#tlwrap{position:relative;flex:1;display:flex}#tlwrap input{flex:1;width:100%}#ticks{position:absolute;left:8px;right:8px;top:-7px;height:8px;pointer-events:none}#ticks i{position:absolute;top:0;width:3px;height:8px;margin-left:-1.5px;border-radius:2px;background:#d4af37;opacity:.8;pointer-events:auto;cursor:pointer}#ticks i.w{background:#8fa6b8;opacity:.55;height:6px;top:2px}#ticks i:hover{opacity:1;transform:scaleY(1.5)}#ticks i::after{content:'';position:absolute;left:-5px;right:-5px;top:-8px;bottom:-6px}
 .btn{padding:9px 16px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-weight:600;font-size:13px}
 .btn.gold{background:linear-gradient(180deg,#f2d27a,#c2922b);color:#241805;border-color:#f6dc8c}
 .btn.big{padding:13px 22px;font-size:15px;min-width:240px}
@@ -271,7 +272,7 @@ body.cv-open #layers,body.mode-start #layers{display:none}
   <div id="lenses"></div>
   <div id="hud-e" class="plate bar" style="display:none">
     <button class="ib" id="play" onclick="togglePlay()" aria-label="Play">▶</button>
-    <input id="slider" type="range" min="1700" max="2060" step="1" value="1700" oninput="setYear(+this.value)" aria-label="Year">
+    <div id="tlwrap"><input id="slider" type="range" min="1700" max="2060" step="1" value="1700" oninput="setYear(+this.value)" aria-label="Year"><div id="ticks"></div></div>
   </div>
   <div id="hud-c" class="plate bar" style="display:none">
     <button class="btn" onclick="showResearch()">⚗<span class="lbl"> Research</span></button>

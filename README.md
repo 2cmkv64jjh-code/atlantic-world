@@ -477,3 +477,6 @@ The line under the year used to name the latest event anywhere (over America in 
 
 ## Round: tap the headline
 When the year box shows an event (dotted underline), tapping it opens a card: the year and nations, the event's description, **What happened** (the ★ historical choice) and **The other road** (the alternatives). Outside a campaign it adds "Start a campaign to make this choice yourself".
+
+## Round: events on the timeline
+In explore mode the timeline carries a small mark for every event of the nation in view (gold) and every world event (grey); 42 for the United States. The marks change as you move the camera. Hover shows the year and title. Tapping one stops playback, jumps to that year and opens the event card. Each mark has a wider invisible touch area for phones.
