@@ -634,6 +634,13 @@ let ticksKey = '';
 function drawTicks() { const box = $('#ticks'); if (!box) return; const codes = viewCodes(view.year), key = [...codes].join(','); if (key === ticksKey) return; ticksKey = key; // events of the nation in view, as marks on the timeline
   const evs = EVENTS.map((e, k) => [e, k]).filter(([e]) => !e.proj && (e.who === 'all' || (Array.isArray(e.who) ? e.who : [e.who]).some(c => codes.has(c))));
   box.innerHTML = evs.map(([e, k]) => `<i class="${e.who === 'all' ? 'w' : ''}" style="left:${((e.y - 1700) / 360 * 100).toFixed(2)}%" title="${e.y} · ${esc(e.t)}" onclick="jumpEvent(${k})"></i>`).join(''); }
+// explore: fly to a nation's largest city in the year on screen; the headline, timeline marks and story playback then follow it
+function fillFlyTo() { const el = $('#flyto'); if (!el || el.options.length > 1) return; el.innerHTML = '<option value="">🌍 Fly to…</option>' + NATIONS.map(n => `<option value="${n.id}">${esc(n.n)}</option>`).join(''); }
+function flyToNation(id) { const nat = NATIONS.find(n => n.id === id); if (!nat) return; const t = Math.round(view.year), hs = new Set(nationHexesC(nat, Math.max(t, nat.start)));
+  const c = CITIES.filter(c => hs.has(c.h)).sort((a, b) => cityPop(b, t) - cityPop(a, t))[0]; if (!c) { toast(`${nat.n} does not exist in ${t}`); return; }
+  if (window.V3 && V3.active) V3.glide(c.x, c.y, 3800, 1600); else { cam.x = c.x; cam.y = c.y; cam.s = Math.max(cam.s, 0.22); clampCam(); draw(); }
+  ticksKey = ''; setTimeout(() => { $('#yearsub').textContent = yearSub(view.year); drawTicks(); }, 1800); }
+setTimeout(fillFlyTo, 0);
 function jumpEvent(k) { const e = EVENTS[k]; if (!e) return; if (playTimer) togglePlay(); $('#slider').value = e.y; setYear(e.y); window._subEvent = e; showSubEvent(); }
 setInterval(() => { try { if (mode !== 'campaign') { const el = $('#yearsub'), v = yearSub(view.year); if (el && el.textContent !== v) el.textContent = v; drawTicks(); } } catch (e) {} }, 1500); // follows the camera
 function enterExplore(t) {

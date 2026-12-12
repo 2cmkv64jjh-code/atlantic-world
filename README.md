@@ -488,3 +488,6 @@ Pressing ▶ in explore mode now holds for 2.2 seconds on each event of the nati
 - UI play-through as France, 1700–1770 (14 turns): no errors. The Seven Years' War and the 1763 treaty play out (Britain takes Canada, Spain takes Louisiana). `tools/playtest_fra.py`.
 - City labels on both maps now also avoid the turn report and other notices (`#toasts`), unless those are hidden.
 - Story playback rings a soft bell on each pause, if sound effects are on.
+
+## Round: fly to a nation
+Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playable nations. Choosing one glides the camera (or pans the flat map) to that nation's largest city in the year on screen. The headline, the timeline marks and story playback then follow it, e.g. Mexico 1850 → "Mexican–American War" (30 marks), Sweden 1905 → "Norway Leaves the Union", USA 1790 → "The Constitution". A nation that doesn't exist yet in that year gets a short notice.
