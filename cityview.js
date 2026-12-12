@@ -1297,8 +1297,9 @@ function build(c, y) {
       if (same) { if (l.hsr && !same.hsr) Object.assign(same, { hsr: true, to: o.n, y: Math.min(same.y, l.y) }); else if (!same.to2 && same.to !== o.n) same.to2 = o.n; continue; }
       out.push({ ang, to: o.n, y: l.y, hsr: l.hsr }); }
     out.sort((p, q) => (q.hsr - p.hsr) || (p.y - q.y)); return out.slice(0, 6).map(l => ({ ...l, to: l.to2 ? l.to + ' and ' + l.to2 : l.to })); })();
-  const hasRail = WK.terminus || WK.metro || railTo.length ? true : PZ ? T('railway') && popK > 40 : y >= 1860 && popK > 250;
+  const hasRail = WK.terminus || WK.metro || railTo.length ? true : PZ ? T('railway') && popK > 40 : y >= 1860 && popK > 250 && !(['USA', 'CAN', 'MEX'].includes(c.c) && y >= 1960); // no generic station for a North American city after passenger rail faded, unless a real line serves it
   if (hasRail) L.railway(root, Rc, built, systems, isWater, reserve, railTo);
+  if (hasRail && ['USA', 'CAN', 'MEX'].includes(c.c) && y >= 1940) built.notes = built.notes.map(n => n.replace(/^Electric trains/, 'Diesel trains')); // North American railways went diesel, not electric
 
   // ----- blocks & buildings -----
   const isNA = site.reg === 'na', growth = cityPop(c, y) / Math.max(0.1, cityPop(c, y - 10));

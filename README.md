@@ -491,3 +491,7 @@ Pressing ▶ in explore mode now holds for 2.2 seconds on each event of the nati
 
 ## Round: fly to a nation
 Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playable nations. Choosing one glides the camera (or pans the flat map) to that nation's largest city in the year on screen. The headline, the timeline marks and story playback then follow it, e.g. Mexico 1850 → "Mexican–American War" (30 marks), Sweden 1905 → "Norway Leaves the Union", USA 1790 → "The Constitution". A nation that doesn't exist yet in that year gets a short notice.
+
+## Round: new towns in the city view
+- All 12 recently added cities (Lelystad, Gdynia, Gdańsk, Telford, Naberezhnye Chelny, Yellowknife, Whitehorse, Poza Rica, Port St. Lucie, Latina, Salzgitter, Southampton) open in the 3D city view in 1950 and 2020 without errors.
+- North America: no generic railway station after 1960 unless a real line serves the city (Port St. Lucie had one). Trains there are described as diesel from 1940 ("Diesel trains and a central station: lines to Cleveland and Detroit (1852)…" for Chicago).
