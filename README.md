@@ -525,3 +525,18 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 ## Public link (GitHub Pages)
 - The game is served free by GitHub Pages from the `gh-pages` branch: https://2cmkv64jjh-code.github.io/atlantic-world/
 - That branch holds only the game files plus `.nojekyll`. After each round, refresh it from main with `sh tools/publish_pages.sh`.
+
+## Round: the Partitions of Poland and Napoleonic Prussia
+- The source map has no snapshots between 1715 and 1783, or between 1783 and 1800, and leaves Prussia in Warsaw until 1815. engine.js now adds:
+  - 1742: Silesia (Breslau) to Prussia; the source had it Austrian, then ownerless in 1783.
+  - 1783: Greater Poland (Poznań) stays Polish until 1793; Cologne, Aachen and Düsseldorf aren't Prussian until 1815; Ravensberg (Bielefeld) and Halle are Prussian.
+  - 1793: the Second Partition ("South Prussia": Poznań, Łódź, Częstochowa).
+  - 1795–1809: Kraków, Radom and Lublin are Austrian ("West Galicia"), not Prussian.
+  - 1807: the Duchy of Warsaw and the Kingdom of Westphalia (new polities, appended to pnames). Białystok goes to Russia.
+  - 1809: West Galicia, Kraków included, joins the Duchy.
+  - 1864/1866: Schleswig-Holstein, then Hanover, Hesse-Kassel, Nassau and Frankfurt annexed by Prussia.
+- Before 1772, a player Prussia no longer gets West Prussia; before 1742, no Silesia.
+- City weighting is capped: a region's city share counts for at most 15× its land share. Königsberg alone was getting a tenth of all Russia's people in 1740.
+- New events (appended): Second Partition (1793), Third Partition (1795), Treaties of Tilsit (1807).
+- Prussia's population now follows history in shape: 1800 12.0M (real 9.8), 1810 7.5 (4.9), 1816 12.3 (10.3), 1850 17.1 (16.3), 1870 27.4 (24.6). The Duchy of Warsaw has 4.8M (real ~4.3). share_tune error 1.32.
+- Tools: `prussia_pop_check.py`, `poland_owners.py`.

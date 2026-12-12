@@ -85,6 +85,27 @@ async function loadData() {
       add(1803, (i, v) => v === F && CTY[i] === usa ? USP : v === F && CTY[i] === can ? GB15 : undefined); } // the Louisiana Purchase
     add(1776, (i, v, l) => v === GB15 && CTY[i] === usa && l[1] >= 30.7 && l[1] < 47.5 && l[0] > (l[1] < 35 ? -83.2 : l[1] < 37 ? -81.5 : -80.6) ? USP : undefined); // the Thirteen Colonies declare independence: the seaboard up to the Appalachians, without Florida
     add(1809, (i, v) => CTY[i] === C('FIN') && v >= 0 ? RUS : undefined); // Finland to Russia
+    { // Poland: the source jumps from 1783 to 1800 and leaves Prussia in Warsaw until 1815. Add the Second (1793) and Third (1795) Partitions as they were, and the Duchy of Warsaw (1807–1815)
+      add(1742, () => undefined); // Prussia takes Silesia (filled in below)
+      const pol = C('POL'), PL = G.pnames.indexOf('POL'), PR = G.pnames.indexOf('PRU'), AU = G.pnames.indexOf('AUT'), RU = G.pnames.indexOf('RUS');
+      const k83 = Y.indexOf(1783);
+      if (pol >= 0 && k83 >= 0 && PL >= 0 && PR >= 0 && AU >= 0 && RU >= 0) {
+        let DW = G.pnames.indexOf('Duchy of Warsaw'); if (DW < 0) { G.pnames.push('Duchy of Warsaw'); DW = G.pnames.length - 1; }
+        { const deu = C('DEU'), S00 = POL[Y.indexOf(1800)]; if (S00) for (const y of Y.filter(y => y >= 1742 && y < 1800)) edit(y, (i, v, l) => (CTY[i] === pol || CTY[i] === deu) && S00[i] === PR && (v === -1 || (v === AU && box(l, 15.0, 19.2, 50.0, 51.9))) ? PR : undefined); } // Silesia, Breslau included, was Prussian from 1742
+        { const deu = C('DEU'), PAL = G.pnames.indexOf('Palatinate'); // the source's German borders before 1800 are coarse
+          if (PAL >= 0) edit(1783, (i, v, l) => CTY[i] === deu && v === PR && l[0] < 7.3 && l[1] < 51.36 ? PAL : undefined); // Cologne, Aachen and Düsseldorf (Jülich-Berg) were not Prussian until 1815
+          const hb = new Set(['Halle', 'Bielefeld'].map(n => at(n)).filter(Boolean).map(c => c.h));
+          for (const y of Y.filter(y => y >= 1783 && y < 1871)) edit(y, (i, v, l) => CTY[i] === deu && v >= 0 && v !== PR && (hb.has(i) || box(l, 8.2, 9.0, 51.9, 52.3) || box(l, 11.7, 12.2, 51.35, 51.65)) && !(y >= 1807 && y < 1815) ? PR : undefined); } // Ravensberg (Bielefeld, Prussian since 1614) and Halle (Magdeburg, since 1680)
+        const sil = l => l[0] < 15.9 || (l[0] < 19.2 && (l[1] < 51.75 - (l[0] - 15.9) * 0.27 || l[1] < 50.65)); // Prussian Silesia and the lands west of Greater Poland
+        edit(1783, (i, v, l) => CTY[i] === pol && v === PR && !sil(l) && l[1] < 52.85 ? PL : undefined); // Greater Poland (Poznań) stayed Polish until 1793
+        const was = new Set(); for (let i = 0; i < N; i++) if (CTY[i] === pol && POL[k83][i] === PL) was.add(i); // still Polish after the First Partition
+        add(1793, (i, v, l) => was.has(i) && l[0] < 20.4 && l[1] > 50.6 ? PR : undefined); // Second Partition: Greater Poland, Łódź and Częstochowa become "South Prussia"
+        const wg = l => l[0] > 19.6 && l[0] > 19.7 + (l[1] - 50.4) * 0.93 && (l[1] < 51.95 || (l[0] > 21.6 && l[1] < 52.4)), WG = new Set(); // east of the Pilica and south of the Bug
+        edit(1800, (i, v, l) => CTY[i] === pol && v === PR && was.has(i) && wg(l) ? (WG.add(i), AU) : undefined); // Third Partition: Kraków, Radom and Lublin were Austria's "West Galicia"
+        add(1807, (i, v, l) => CTY[i] === pol && v === PR && !sil(l) && l[1] < 53.4 ? (box(l, 22.4, 24.5, 52.6, 54.5) ? RU : DW) : undefined); // Treaty of Tilsit: Prussia's Polish gains become the Duchy of Warsaw; Białystok goes to Russia
+        edit(1809, (i, v) => WG.has(i) && v === AU ? DW : undefined); // Treaty of Schönbrunn: West Galicia, Kraków included, joins the Duchy
+        { let WE = G.pnames.indexOf('Kingdom of Westphalia'); if (WE < 0) { G.pnames.push('Kingdom of Westphalia'); WE = G.pnames.length - 1; } const deu = C('DEU');
+          edit(1807, (i, v, l) => CTY[i] === deu && v === PR && l[0] < 11.7 ? WE : undefined); } } } // Tilsit: Prussia's lands west of the Elbe (Magdeburg, Halle, Ravensberg) go to Napoleon's Kingdom of Westphalia
     edit(1815, (i, v, l) => fla(CTY[i], l) || wfl(CTY[i], l) ? ESP : undefined);
     add(1821, (i, v, l) => v === ESP && (CTY[i] === mex || (CTY[i] === usa && l[0] < -93.5)) ? MXP : v === ESP && CTY[i] === usa ? USP : undefined); // Mexico independent; Florida to the USA
     { const ALG = pidAt(1815, 3.06, 36.75), SRB = pidAt(1878, 20.46, 44.82), ROU = pidAt(1878, 26.1, 44.43);
@@ -101,6 +122,9 @@ async function loadData() {
     add(1861, (i, v, l) => P78[i] === ITA && CTY[i] === C('ITA') && !(l[0] > 10.6 && l[1] > 44.9) && !box(l, 11.4, 14.0, 41.2, 42.85) ? ITA : undefined); // Kingdom of Italy, without Venetia and Rome
     add(1867, (i, v, l) => v === ALK && CTY[i] === usa ? USP : CTY[i] === can && v >= 0 && v !== USP ? CANP : P78[i] === ITA && CTY[i] === C('ITA') && l[0] > 10.6 && l[1] > 44.9 ? ITA : undefined); // Alaska, Canada, Venetia
     add(1871, (i, v) => P78[i] === DEU ? DEU : P78[i] === ITA && CTY[i] === C('ITA') ? ITA : undefined); // German Empire; Rome to Italy
+    { const PR = G.pnames.indexOf('PRU'), DK = G.pnames.indexOf('DNK'), deu = C('DEU'), ann = new Set(['Hanover', 'Electoral Hesse', 'Nassau'].map(n => G.pnames.indexOf(n)).filter(k => k >= 0)), fr = at('Frankfurt');
+      if (PR >= 0) { add(1864, (i, v) => CTY[i] === deu && v === DK ? PR : undefined); // the Second Schleswig War: Schleswig and Holstein taken from Denmark
+        add(1866, (i, v) => CTY[i] === deu && (ann.has(v) || (fr && i === fr.h)) ? PR : undefined); } } // the Austro-Prussian War: Prussia annexes Hanover, Hesse-Kassel, Nassau and Frankfurt
     { // Newfoundland and Labrador stayed a separate British colony (a dominion from 1907) until 1949
       const UKP = pidAt(1920, -52.7, 47.56), nfl = (c, l) => c === can && (box(l, -59.6, -52.4, 46.6, 51.7) || (l[1] > 52 && l[0] > -66.5) || (l[1] > 51.4 && l[0] > -64)) && l[1] < 60.5;
       for (const y of Y.filter(y => y >= 1867 && y <= 1945)) edit(y, (i, v, l) => v >= 0 && nfl(CTY[i], l) ? UKP : undefined);
@@ -197,7 +221,7 @@ const ccityCache = {}; let ccityAll = null;
 function countryCityPop(c, t) { const k = c + ':' + t; if (k in ccityCache) return ccityCache[k];
   if (!ccityAll) { ccityAll = {}; for (const x of CITIES) { const kk = CTY[x.h]; if (kk >= 0) (ccityAll[kk] = ccityAll[kk] || []).push(x); } }
   let v = 0; for (const x of ccityAll[c] || []) v += cityPop(x, t); return (ccityCache[k] = v); }
-function shareAt(entry, t) { const [c, area, cs] = entry; if (!cs) return area; const all = countryCityPop(c, t); if (!(all > 0)) return area; let inn = 0; for (const x of cs) inn += cityPop(x, t); const w = window.W_CITY ?? 0.55; return (1 - w) * area + w * inn / all; }
+function shareAt(entry, t) { const [c, area, cs] = entry; if (!cs) return area; const all = countryCityPop(c, t); if (!(all > 0)) return area; let inn = 0; for (const x of cs) inn += cityPop(x, t); const w = window.W_CITY ?? 0.55; return (1 - w) * area + w * Math.min(inn / all, area * 15); } // at most fifteen times its share of the land: one port town must not carry a tenth of Russia
 function aggShares(shares, t) {
   let pop = 0, gdp = 0, le = 0, lit = 0;
   for (const e of shares) { const c = e[0], s = CINFO[c].s; if (!s) continue; const sh = shareAt(e, t); const p = sv(s.pop, t) * s.f * sh; pop += p; gdp += p * sv(s.gdp, t); le += p * sv(s.le, t); lit += p * sv(s.lit, t); }
@@ -228,6 +252,10 @@ function nationHexes(nat, t) {
   const scan = s => { const arr = POL[s], o = []; for (let i = 0; i < N; i++) if (pid.has(arr[i])) o.push(i); return o; };
   let res = scan(si);
   if (nat.id === 'SAR' && t < 1861) res = res.filter(i => llOf(i)[0] < 11.5); // the source map gives Sicily to Savoy; it was Spanish, then Austrian, then Bourbon Naples (Savoy held it only 1713–20)
+  if (nat.id === 'PRU' && t < 1772) { const pl = CTAB.indexOf('POL'), de = CTAB.indexOf('DEU'); res = res.filter(i => { const [lo, la] = llOf(i), c = CTY[i]; // the 1783 borders, without what came later
+    if (c === pl && ((lo >= 16.3 && lo < 19.7 && la > 52.85 && la < 54.45 && !(lo < 17.7 && la > 53.9)) || (lo >= 19.7 && lo < 21 && la > 53.6 && la < 54.35))) return false; // West Prussia, the Netze District and Warmia: the First Partition of 1772
+    if (t < 1742 && (c === pl || c === de) && lo >= 15 && lo < 19.2 && la > 49.9 && la < 51.9) return false; // Silesia, conquered 1740–42
+    return true; }); }
   for (let d = 1; !res.length && t >= nat.start && d < G.years.length; d++) { if (si + d < G.years.length) res = scan(si + d); if (!res.length && si - d >= 0) res = scan(si - d); } // gap in the data: borrow the nearest snapshot
   return res;
 }
@@ -240,7 +268,7 @@ function llOf(i) { // inverse: approximate via search on cached grid of lon/lat 
   return (llCache[i] = [lon, lat]);
 }
 const natHexCache = {};
-function nationHexesC(nat, t) { const key = nat.id + ':' + snapIndex(t) + (t < 1776 && nat.id === 'USA' ? 'x' : '') + (t < 1878 && nat.id === 'CAN' ? 'x' : '') + (t >= 1861 && t < 1878 && nat.id === 'SAR' ? 'i' : '') + (t < 1783 && nat.id === 'PRU' ? 'x' : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
+function nationHexesC(nat, t) { const key = nat.id + ':' + snapIndex(t) + (t < 1776 && nat.id === 'USA' ? 'x' : '') + (t < 1878 && nat.id === 'CAN' ? 'x' : '') + (t >= 1861 && t < 1878 && nat.id === 'SAR' ? 'i' : '') + (t < 1783 && nat.id === 'PRU' ? (t < 1742 ? 'a' : t < 1772 ? 'b' : 'x') : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
 function nationShares(nat, t) {
   const hx = nationHexesC(nat, t), m = {};
   for (const i of hx) { const c = CTY[i]; if (c >= 0) m[c] = (m[c] || 0) + 1; }
