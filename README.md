@@ -460,3 +460,7 @@ Each historical event has the real choice and an alternative. Events are appende
 - **Europe:** Stevenage (first British new town, grows from 1946), Telford (1968), Salzgitter (1942), Lelystad (1967, on land reclaimed from the sea), Gdańsk, Gdynia (1926), Latina (1932), Naberezhnye Chelny (the KAMAZ truck city).
 - Suburbs inside metros already on the map (Reston, Irvine, Mississauga, Cergy-Pontoise…) are left out so people are not counted twice.
 - Fix: Wolfsburg and Salzgitter sat on East German tiles 1949–89. A `SIDE` rule now places them on a tile that was West German during the Cold War.
+
+## Round: saves and the Ruhr
+- Saved games checked against the mid-list city inserts: city works and built lines are keyed by city name, land by tile, events by append-only index. Nothing depends on a city's position in the list, so old saves are safe.
+- The "Ruhr (Essen)" urban area had 400k people in 1850. Its towns totalled about 100k before the industrial boom, so it is now 110k. Prussia's 1850 population falls from 22M to 20.7M (real 16.3M). The remaining gap reflects Prussia holding Germany's largest cities and, around 1800, Warsaw.

@@ -23,7 +23,7 @@ async function loadData() {
   // country hex counts
   CITIES = S.cities;
   if (typeof FOUNDED !== 'undefined') for (const c of CITIES) if (FOUNDED[c.n]) c.f = FOUNDED[c.n];
-  { const POPFIX = { Sofia: { 1: 18, 2: 20 } }; for (const c of CITIES) if (POPFIX[c.n]) for (const k in POPFIX[c.n]) c.p[k] = POPFIX[c.n][k]; } // the source has Sofia at 46k in 1800, then 20k in 1850: it was a small Ottoman town of about 20k throughout
+  { const POPFIX = { Sofia: { 1: 18, 2: 20 }, 'Ruhr (Essen)': { 3: 110 } }; /* the Ruhr towns (Essen, Dortmund, Duisburg, Bochum) held about 100k in 1850; the boom came after */ for (const c of CITIES) if (POPFIX[c.n]) for (const k in POPFIX[c.n]) c.p[k] = POPFIX[c.n][k]; } // the source has Sofia at 46k in 1800, then 20k in 1850: it was a small Ottoman town of about 20k throughout
   if (typeof EXTRA_CITIES !== 'undefined') { // more cities of the Americas: placed on the nearest free hex
     const have = new Set(CITIES.map(c => c.n)), used = new Set(CITIES.map(c => c.h));
     for (const [n, c, lat, lon, p, d] of EXTRA_CITIES) { if (have.has(n)) continue; const [x, y] = projectLL(lon, lat); let h = pickHex(x, y);
