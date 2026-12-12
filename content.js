@@ -703,7 +703,12 @@ const EVENTS = [
   {y:1891, who:['PRT'], t:'The Porto Revolt', x:'Republicans rise in Porto after the British Ultimatum.',
    c:[{t:'Put it down', h:1, eff:{stab:-1}}, {t:'Call elections and reform', eff:{stab:1, cul:1, e:-0.5}}]},
   {y:1892, who:['PRT'], t:'The State Bankruptcy', x:'Portugal cannot pay its foreign debts and partly defaults.',
-   c:[{t:'Default on the foreign debt', h:1, eff:{e:-3, stab:-2}}, {t:'Sell colonial concessions to pay', eff:{e:-1, stab:-3}}]},
+   c:[{t:'Default on the foreign debt', h:1, eff:{e:-3, stab:-2}}, {t:'Sell colonial concessions to pay', eff:{e:-1, stab:-3}}]},  {y:1793, who:['PRU','RUS'], t:'Second Partition of Poland', x:'Prussia takes Danzig, Posen and Greater Poland as "South Prussia"; Russia takes the east.',
+   c:[{t:'Take your share', h:1, eff:{pop:2, e:1, stab:-1}}, {t:'Leave Poland be', eff:{cul:2, stab:1}}]},
+  {y:1795, who:['PRU','AUT','RUS'], t:'Third Partition of Poland', x:'After Kościuszko\'s rising is crushed, Poland is divided out of existence: Warsaw to Prussia, Kraków and Lublin to Austria.',
+   c:[{t:'Take your share', h:1, eff:{pop:2, e:1, stab:-2}}, {t:'Refuse to join', eff:{cul:2, stab:-1}}]},
+  {y:1807, who:['PRU','RUS'], t:'The Treaties of Tilsit', x:'After Jena and Friedland, Prussia loses half its lands: the Polish provinces become the Duchy of Warsaw, the west the Kingdom of Westphalia.',
+   c:[{t:'Accept and reform', h:1, eff:{stab:2, sci:0.3}}, {t:'Refuse and fight on', eff:{stab:-4, e:-2}}]},
 ];
 
 const PROJECTS = [
