@@ -547,3 +547,9 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 - 3D and 2D city labels no longer draw over the title screen (`#start > * > *` added to the label exclusion boxes).
 - The "new age" cards no longer promise railways in 1780 or skyscrapers in 1870: the Industrial Revolution and Steel & Electricity texts now say what arrives first and what comes later.
 - Checks: techpace USA, GBR, SAR clean to 2060; a new game starts in ~1.1 s (was ~1.0 s). Tool: `tools/first_turns_phone.py`.
+
+## Round: Send feedback (for playtesters)
+- "💬 Send feedback" is on the title screen and in the ☰ menu. Testers pick tags (Bug / History looks wrong / Confusing / Idea / Loved it) and write a note.
+- "Email it" opens their own email app (`mailto:`, no address, no server) with the subject and body filled in; they add the address of whoever sent them the game. "Copy" puts the same text on the clipboard.
+- Game details are added automatically: nation, year and turn (or what they're viewing), 2D/3D, phone/desktop and screen size, browser, build date (`BUILD` in campaign.js), and the last few JavaScript errors.
+- Test: `tools/feedback_check.py`.
