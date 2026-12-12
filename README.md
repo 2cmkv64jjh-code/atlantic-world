@@ -511,3 +511,10 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 - Every one of the 79 real airports now has its name (`AIRPORT_NAMES`); `airportAt(city, year)` returns the airport of that year.
 - Runways, airliners and air-route lines rebuild when an airport moves. The ride-along bar names both airports ("London (Heathrow) – New York (JFK)"), and the city 3D notes name the city's airport.
 - Test: `tools/airport_era_check.py`.
+
+## Round: Germany's population and German towns
+- Germany's population series (Maddison) counts the German Empire of 1913 before 1945: Posen, Silesia, East and West Prussia, Pomerania beyond the Oder and Alsace-Lorraine. Those lands are present-day Poland, Russia and France on this map, which carry their own people, so they were counted twice. engine.js now scales the series to today's borders: ×0.73 to 1870, 0.79 in 1913, 0.86 in 1938, 1.0 from 1946.
+- Gdańsk was in the city list twice (the old "Gdansk" and the newer "Gdańsk"); the duplicate is gone.
+- 21 German cities added: Düsseldorf, Wuppertal, Aachen, Magdeburg, Halle, Kassel, Mainz, Mannheim, Karlsruhe (founded 1715), Augsburg, Brunswick, Lübeck, Kiel, Chemnitz, Münster, Rostock, Erfurt, Saarbrücken, Würzburg, Freiburg, Bielefeld. Before this, Berlin held a third of all German townspeople.
+- Result: Prussia 1850 is 17.0M (real 16.3; was 20.7). share_tune error 1.70 → 1.40. Prussia in 1800 is still high (13.1M vs 9.8), from the Polish partition lands.
+- Tools: `tools/prussia_breakdown.py` (Prussia's people by present-day country).
