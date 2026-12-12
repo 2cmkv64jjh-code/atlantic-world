@@ -23,12 +23,20 @@ async function loadData() {
   // country hex counts
   CITIES = S.cities;
   if (typeof FOUNDED !== 'undefined') for (const c of CITIES) if (FOUNDED[c.n]) c.f = FOUNDED[c.n];
+  { const POPFIX = { Sofia: { 1: 18, 2: 20 } }; for (const c of CITIES) if (POPFIX[c.n]) for (const k in POPFIX[c.n]) c.p[k] = POPFIX[c.n][k]; } // the source has Sofia at 46k in 1800, then 20k in 1850: it was a small Ottoman town of about 20k throughout
   if (typeof EXTRA_CITIES !== 'undefined') { // more cities of the Americas: placed on the nearest free hex
     const have = new Set(CITIES.map(c => c.n)), used = new Set(CITIES.map(c => c.h));
     for (const [n, c, lat, lon, p, d] of EXTRA_CITIES) { if (have.has(n)) continue; const [x, y] = projectLL(lon, lat); let h = pickHex(x, y);
       if (h < 0 || Math.hypot(HX[h] - x, HY[h] - y) > R * 2) continue;
       if (used.has(h)) { const alt = neighbors(h).filter(j => !used.has(j) && TER[j] >= 3).sort((a, b) => Math.hypot(HX[a] - x, HY[a] - y) - Math.hypot(HX[b] - x, HY[b] - y))[0]; if (alt === undefined) continue; h = alt; }
       used.add(h); have.add(n); CITIES.push({ n, c, x, y: y - R, h, p, d, extra: 1, f: typeof FOUNDED !== 'undefined' ? FOUNDED[n] : undefined }); } }
+  { // a border city whose tile belongs to the neighbouring country (Buffalo, El Paso, Tijuana, Geneva, Malmö…), or that shares a tile: move it to the nearest free tile of its own country
+    const used = new Map(); for (const c of CITIES) if (!used.has(c.h)) used.set(c.h, c);
+    const LAST = POL[POL.length - 1], polOk = (c, j) => G.pnames.indexOf(c.c) < 0 || G.pnames[LAST[j]] === c.c; // where the state's own name is a polity, today's border must agree too
+    for (const c of CITIES) { const want = CTAB.indexOf(c.c), dup = used.get(c.h) !== c; if (!dup && (want < 0 || CTY[c.h] === want && polOk(c, c.h))) continue;
+      const ring = new Set([c.h]); let frontier = [c.h]; for (let d = 0; d < 3; d++) { const nx = []; for (const h of frontier) for (const j of neighbors(h)) if (!ring.has(j)) { ring.add(j); nx.push(j); } frontier = nx; }
+      const ok = [...ring].filter(j => !used.has(j) && (want < 0 ? TER[j] >= 3 : CTY[j] === want)).sort((a, b) => (polOk(c, b) - polOk(c, a)) || Math.hypot(HX[a] - HX[c.h], HY[a] - HY[c.h]) - Math.hypot(HX[b] - HX[c.h], HY[b] - HY[c.h]));
+      if (!ok.length) continue; if (!dup) used.delete(c.h); c.h = ok[0]; used.set(c.h, c); } }
   CITIES.forEach((c, k) => { c.k = k; c.y += R; CHEX[c.h] = c;
     if (TER[c.h] < 3) { // city sits on a coast/lake tile: make it land, borrowing owner/country from land neighbours
       const nb = neighbors(c.h).filter(j => TER[j] >= 3); TER[c.h] = 3;
@@ -114,6 +122,7 @@ async function loadData() {
       { const hx = flick(1914, 'Morocco', 'ESP'); setIn(hx, 1915, 1955, 'Morocco', 'ESP'); } // the Spanish protectorate, 1912–1956
       { const hx = flick(1914, 'FRA', 'DEU'); setIn(hx, 1871, 1913, 'FRA', 'DEU'); } // Strasbourg and Alsace were German 1871–1918
       { const hx = flick(1938, 'GBR', 'Egypt'); setIn(hx, 1923, 1955, 'GBR', 'Egypt'); } // Egypt independent from 1922
+      { const ch = P('CHE'), cc = C('CHE'); if (ch >= 0 && cc >= 0) for (let k = 0; k < Y.length; k++) if (Y[k] >= 1815) for (let i = 0; i < N; i++) if (CTY[i] === cc && POL[k][i] !== ch) POL[k][i] = ch; } // Switzerland's borders, Geneva included, unchanged since 1815
     }
   }
   CINFO = CTAB.map(code => ({ code, n: 0, s: S.countries[code] }));

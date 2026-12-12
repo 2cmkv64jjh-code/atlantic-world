@@ -389,3 +389,11 @@ Borders are taken from the year before the event, since the map's snapshot for t
 - Bulgaria (1878) and Thessaly (1881) reverting to Ottoman in 1900 → kept.
 - Spanish Morocco reverting to Morocco 1920–49 → the Spanish protectorate until 1956.
 - Strasbourg shown as French in 1905 → German 1871–1918.
+
+## Round: city data scan
+`tools/city_scan.py` checks every city for implausible population jumps and drops, cities at sea, cities sharing a tile, and cities on a tile of the wrong country. Fixes:
+- Eleven border cities sat on the neighbouring country's tile and changed owner with it: Buffalo (Canada), El Paso (Mexico), Ciudad Juárez, Tijuana, Reynosa and Nuevo Laredo (USA), Victoria (USA), Geneva and Basel (France), Ghent (Netherlands), Malmö (Denmark). At load, a city now moves to the nearest free tile of its own country, where the country data and today's border agree. Labels stay at the real coordinates.
+- Brussels and Antwerp shared a tile. Antwerp now has its own, so the Brussels–Antwerp railway (1836) is drawn.
+- The Geneva canton was French or unowned in several snapshots. Switzerland's tiles are now Swiss from 1815.
+- Sofia: the source had 46k in 1800 and 20k in 1850. It now has about 20k throughout.
+- Checked and left as they are: the fast growth of Chicago, Las Vegas and Togliatti, and the 2025 jumps of fast-growing metros (Austin, Charlotte, Cancún, Antalya).
