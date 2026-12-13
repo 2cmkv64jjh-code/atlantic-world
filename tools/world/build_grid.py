@@ -76,7 +76,9 @@ T[L & (kg == 0) & (lat > 60)] = 9
 WET = [(-81.6, -80.3, 25.2, 26.6), (-91.8, -89.2, 29.1, 30.4), (24.5, 30, 51.2, 52.6), (72, 83, 56.5, 59.8), (29, 32, 6.3, 9.6), (-58.6, -55.4, -20, -16.2),
        (22, 24, -20, -18.6), (88.6, 90.6, 21.5, 22.6), (46, 48.2, 30.4, 32), (-92, -80, 51.5, 56), (-5.2, -3, 14, 16.2), (-60.5, -57, -32, -27.5),
        (28, 30.5, 44.8, 45.6), (104.2, 106.5, 9, 10.6), (139, 141.5, -8.6, -6.5), (-62.5, -60.5, 8.4, 9.8)]   # Everglades, Mississippi delta, Pripyat, Vasyugan, Sudd, Pantanal, Okavango, Sundarbans, Mesopotamian marshes, Hudson Bay lowlands, Inner Niger delta, Ibera/Parana, Danube delta, Mekong delta, southern New Guinea, Orinoco delta
-for a, b, c, d in WET: T[L & (lon >= a) & (lon <= b) & (lat >= c) & (lat <= d) & (rel < 220) & (nz > 0.25)] = 13
+for a, b, c, d in WET:
+    ex = np.minimum(np.minimum(lon - a, b - lon) / max(0.3, (b - a) * 0.25), np.minimum(lat - c, d - lat) / max(0.3, (d - c) * 0.25))   # 0 at the box edge, 1 well inside
+    T[L & (ex > 0) & (rel < 220) & (n2 < 0.35 + 0.6 * np.clip(ex, 0, 1))] = 13
 T[lake] = 2
 if True:                                                                       # coast: sea hexes that touch land
     landish = land.copy(); sea = np.nonzero(~land)[0]
@@ -97,6 +99,17 @@ for i in np.nonzero(land & (ci >= 0))[0]:
     if code == 'ATA': continue
     if code not in ctab: ctab.append(code)
     cidx[i] = ctab.index(code)
+# city-states and small islands too small for a 61 km hex still get one, at their capital
+FORCE = {'SGP': (103.82, 1.35), 'HKG': (114.17, 22.32), 'BHR': (50.55, 26.07), 'MLT': (14.45, 35.9), 'CPV': (-23.52, 14.93), 'COM': (43.25, -11.7), 'BRB': (-59.55, 13.17),
+         'MDV': (73.51, 4.17), 'STP': (6.73, 0.34), 'MAC': None}
+forced = {}
+for code, ll in FORCE.items():
+    if not ll: continue
+    x, yv = ee_fwd(ll[0], ll[1]); d = (PX - float(x)) ** 2 + (PY - float(yv)) ** 2; near = np.argsort(d)[:7]
+    cand = [i for i in near if not land[i]] or [near[0]]                     # prefer a sea hex, so no neighbour loses land
+    i = int(cand[0]); land[i] = True; T[i] = 3; elev[i] = max(elev[i], 1)
+    if code not in ctab: ctab.append(code)
+    cidx[i] = ctab.index(code); forced[i] = ll
 print('countries', len(ctab), 'land without country', int((land & (cidx < 0)).sum()))
 
 # ---- borders through time
@@ -109,17 +122,44 @@ for s, y in enumerate(BASE_YEARS):                                             #
     per_year[y] = {k: v.most_common(1)[0][0] for k, v in emp.items() if v.most_common(1)[0][1] >= 0.6 * sum(v.values())}
     for k, v in per_year[y].items(): emp_all[k][v] += 1
 code_of = {k: v.most_common(1)[0][0] for k, v in emp_all.items()}; is_code = lambda v: bool(re.fullmatch(r'[A-Z]{3}', v or ''))
+# The same state under its different source names gets one code, so it keeps one colour and one name table (ERA_NAMES in world.js).
+ALIAS = [(r'Portuguese Brazil|Viceroyalty of Brazil', 'PRT'), (r'Dutch Brazil', 'NLD'), (r'Ethiopia \\(Italy\\)', 'ITA'), (r"^(Qing|Manchu Empire|China$|Chinese warlords|Republic of China|People's Republic of China)", 'CHN'), (r'Japan|Tokugawa', 'JPN'),
+         (r"Korea, Democratic|North Korea", 'PRK'), (r'^Korea|Joseon|Chosen|South Korea', 'KOR'), (r'^India$', 'IND'), (r'^Mughal', 'MUG'), (r'^Pakistan', 'PAK'),
+         (r'Brazil', 'BRA'), (r'^Argentin|United Provinces of (the )?R[ií]o', 'ARG'), (r'^Australia$', 'AUS'), (r'^New Zealand$', 'NZL'), (r'^Egypt', 'EGY'),
+         (r'Ethiopia|Abyssinia', 'ETH'), (r'Siam|Thailand|Rattanakosin|Ayutthaya', 'THA'), (r'Burma|^Ava$|Konbaung|Myanmar|Toungoo|Taungoo', 'MMR'),
+         (r'^Republic of Viet', None), (r'Dai Viet|Đại Việt|Annam|^Viet|Tonkin|Nguy[eễ]n|Tr[iị]nh', 'VNM'), (r'Afghanistan|Durrani', 'AFG'), (r'^Peru$', 'PER'), (r'^Chile$', 'CHL'),
+         (r'^Colombia$|Gran Colombia|United States of Colombia|Granadine Confederation|Republic of New Granada', 'COL'), (r'^Venezuela', 'VEN'), (r'^Bolivia', 'BOL'),
+         (r'^Ecuador', 'ECU'), (r'^Paraguay', 'PRY'), (r'^Uruguay', 'URY'), (r'South Africa', 'ZAF'), (r'^Indonesia$', 'IDN'), (r'Saudi Arabia|Nejd', 'SAU'),
+         (r'Dutch East Indies|Netherlands Indies', 'NLD'), (r'British East India Company|British Raj|^British ', 'GBR'), (r'French Indo|^French ', 'FRA'), (r'Belgian Congo', 'BEL'),
+         (r'\((UK|United Kingdom|Britain)\)', 'GBR'), (r'\(France\)', 'FRA'), (r'\(Portugal\)', 'PRT'), (r'\(Spain\)', 'ESP'), (r'\(Italy\)', 'ITA'), (r'\(Belgium\)', 'BEL'),
+         (r'\(Netherlands\)', 'NLD'), (r'\(Germany\)', 'DEU'), (r'\(Japan\)', 'JPN'), (r'\((USA|US)\)', 'USA'), (r'\(Denmark\)', 'DNK'), (r'\(Australia\)', 'AUS')]
+OVER = {'United Kingdom': 'GBR', 'United Kingdom of Great Britain and Ireland': 'GBR', 'England': 'GBR', 'Great Britain': 'GBR', 'England and Ireland': 'GBR', 'France': 'FRA', 'Netherlands': 'NLD',
+        'Dutch Republic': 'NLD', 'Portugal': 'PRT', 'Spain': 'ESP', 'Belgium': 'BEL', 'Germany': 'DEU', 'Italy': 'ITA', 'Japan': 'JPN', 'Empire of Japan': 'JPN', 'Imperial Japan': 'JPN',
+        'United States': 'USA', 'United States of America': 'USA', 'Denmark': 'DNK', 'Russia': 'RUS', 'Russian Empire': 'RUS', 'USSR': 'RUS', 'Ottoman Empire': 'TUR', 'Australia': 'AUS'}
+alias_hits = collections.defaultdict(set)
+def alias(nm):
+    for rx, code in ALIAS:
+        if re.search(rx, nm, re.I): alias_hits[code].add(nm); return code or nm
+    return None
 for s, y in enumerate(BASE_YEARS):
     Ly = layers[y]; pi = majority(sample(Ly), need=3); arr = np.full(N, -1, np.int32); cache = {}
     for i in np.nonzero(land & (pi >= 0))[0]:
         g = pi[i]
         if g not in cache:
             p = Ly.props[g]; nm = p['NAME']; sub = p.get('SUBJECTO')
-            name = per_year[y].get(nm) or (code_of.get(sub) if is_code(code_of.get(sub)) and sub != nm else None) or code_of.get(nm) or nm
+            pc = per_year[y].get(nm); name = (pc if is_code(pc) else None) or alias(nm) or pc or ((OVER.get(sub) or (code_of.get(sub) if is_code(code_of.get(sub)) else None)) if sub and sub != nm else None) or code_of.get(nm) or nm
             if name not in pnames: pnames.append(name)
             cache[g] = pnames.index(name)
         arr[i] = cache[g]
         if not is_code(pnames[arr[i]]): report[pnames[arr[i]]] += 1
+    for i, ll in forced.items():                                               # a forced hex follows whoever held its capital that year
+        g = int(Ly.at([ll[0]], [ll[1]])[0])
+        if g >= 0:
+            p = Ly.props[g]; nm = p['NAME']; sub = p.get('SUBJECTO'); pc = per_year[y].get(nm); name = (pc if is_code(pc) else None) or alias(nm) or pc or (OVER.get(sub) if sub and sub != nm else None) or code_of.get(nm) or nm
+            if name not in pnames: pnames.append(name)
+            arr[i] = pnames.index(name)
+        else:
+            nb = [arr[j] for j in nbrs(i) if arr[j] >= 0]; arr[i] = collections.Counter(nb).most_common(1)[0][0] if nb else -1
     polity.append(arr); print(y, 'claimed land', int((arr >= 0).sum()), 'of', int(land.sum()))
 def rle(a):
     out = []; a = a.tolist(); k = 0
@@ -168,4 +208,4 @@ json.dump(ser, open(OUT + '/series.json', 'w'), separators=(',', ':'), ensure_as
 np.savez(OUT + '/debug.npz', T=T, lon=lon, lat=lat, land=land, cidx=cidx, pol=np.array(polity), mean=mean, rel=rel, kg=kg)
 json.dump(report.most_common(400), open(OUT + '/unmapped_polities.json', 'w'), ensure_ascii=False)
 print('sizes', {f: os.path.getsize(OUT + '/' + f) for f in ('grid.json', 'series.json')}, 'pnames', len(pnames))
-print('top raw polity names', report.most_common(40))
+print('alias hits', {k: sorted(v) for k, v in alias_hits.items()})
