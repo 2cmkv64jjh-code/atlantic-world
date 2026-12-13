@@ -562,3 +562,11 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 - Population shares: a region's city share now counts for at least 0.6× its land share (and at most 15×). Lands without big towns (Savoy, rural provinces) were getting less than half their share of people.
 - share_tune error 1.02 (was 1.32; 1.70 before the Germany round). Savoy: 1700 1.3M, 1776 3.5M (real 3.0), 1850 5.6M (real 4.9).
 - Checks: techpace SAR, FRA, AUT clean; flicker_scan shows only known real changes. Tool: `tools/savoy_owners.py`.
+
+## Round: Britain's early population; load size
+- Population series corrections are now one table, `POP_FIX` in engine.js: [year, factor] points, linear between them, applied once at load.
+  - DEU: German Empire borders before 1945.
+  - GBR (new): before 1800 the series ran well above the estimates for Great Britain and Northern Ireland. It was 9.8M in 1700 against a real 6.9M; now 6.9M, 7.9M in 1750 and 11.3M in 1800, matching from 1850.
+- Great Britain as a player starts at 8.7M (GB, Ireland and colonies; real GB and Ireland ~8.9M), down from 11.7M.
+- First load of the public site was checked: 0.68 MB compressed, playable in ~1.6 s. 3D city detail (geo/) loads only when a city is opened.
+- Tools: `country_series.py` (each country's series by year), `load_size_check.py` (what the public site downloads).
