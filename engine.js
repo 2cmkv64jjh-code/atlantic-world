@@ -196,12 +196,20 @@ async function loadData() {
 }
 
 // Lambert azimuthal equal-area (sphere) matching +proj=laea +lat_0=50 +lon_0=-45
-function projectLL(lon, lat) {
-  const d = Math.PI / 180, R0 = 6371.0072, p0 = 50 * d, l0 = -45 * d, p = lat * d, l = lon * d;
-  const k = Math.sqrt(2 / (1 + Math.sin(p0) * Math.sin(p) + Math.cos(p0) * Math.cos(p) * Math.cos(l - l0)));
-  const x = R0 * k * Math.cos(p) * Math.sin(l - l0), y = R0 * k * (Math.cos(p0) * Math.sin(p) - Math.sin(p0) * Math.cos(p) * Math.cos(l - l0));
-  return [x - G.X0, G.Y1 - y + R];
+// Equal Earth (Savric, Patterson, Jenny 2018) on the sphere, central meridian 11 E: the whole world at equal area,
+// cut down the Bering Strait. Must match tools/world/wgeo.py.
+const EE = { A1: 1.340264, A2: -0.081106, A3: 0.000893, A4: 0.003796, M: Math.sqrt(3) / 2, L0: 11, R0: 6371.0072 };
+function eeFwd(lon, lat) {
+  const d = Math.PI / 180, l = ((((lon - EE.L0 + 180) % 360) + 360) % 360 - 180) * d, th = Math.asin(EE.M * Math.sin(lat * d)), t2 = th * th, t6 = t2 * t2 * t2;
+  return [EE.R0 * l * Math.cos(th) / (EE.M * (EE.A1 + 3 * EE.A2 * t2 + t6 * (7 * EE.A3 + 9 * EE.A4 * t2))), EE.R0 * th * (EE.A1 + EE.A2 * t2 + t6 * (EE.A3 + EE.A4 * t2))];
 }
+function eeInv(x, y) {
+  x /= EE.R0; y /= EE.R0; let th = y;
+  for (let k = 0; k < 12; k++) { const t2 = th * th, t6 = t2 * t2 * t2, f = th * (EE.A1 + EE.A2 * t2 + t6 * (EE.A3 + EE.A4 * t2)) - y, df = EE.A1 + 3 * EE.A2 * t2 + t6 * (7 * EE.A3 + 9 * EE.A4 * t2); th -= f / df; if (Math.abs(f) < 1e-12) break; }
+  const t2 = th * th, t6 = t2 * t2 * t2, l = EE.M * x * (EE.A1 + 3 * EE.A2 * t2 + t6 * (7 * EE.A3 + 9 * EE.A4 * t2)) / Math.cos(th), d = 180 / Math.PI;
+  return [((l * d + EE.L0 + 540) % 360) - 180, Math.asin(Math.max(-1, Math.min(1, Math.sin(th) / EE.M))) * d, Math.abs(l) <= Math.PI + 1e-9];
+}
+function projectLL(lon, lat) { const [x, y] = eeFwd(lon, lat); return [x - G.X0, G.Y1 - y + R]; }
 function pickHex(x, y) {
   const r0 = Math.round((y - R) / (1.5 * R)); let best = -1, bd = 1e18;
   for (let r = r0 - 1; r <= r0 + 1; r++) { if (r < 0 || r >= ROWS) continue; const c0 = Math.round(x / HW - 0.5 * (r & 1));
@@ -288,12 +296,9 @@ function nationHexes(nat, t) {
   return res;
 }
 const llCache = {};
-function llOf(i) { // inverse: approximate via search on cached grid of lon/lat (computed lazily by Newton-free inversion)
+function llOf(i) { // lon/lat of a hex centre
   if (llCache[i]) return llCache[i];
-  const R0 = 6371.0072, d = Math.PI / 180, x = HX[i] + G.X0, y = G.Y1 - (HY[i] - R), rho = Math.hypot(x, y), cc = 2 * Math.asin(Math.min(1, rho / (2 * R0))), p0 = 50 * d;
-  const lat = Math.asin(Math.cos(cc) * Math.sin(p0) + (rho ? y * Math.sin(cc) * Math.cos(p0) / rho : 0)) / d;
-  const lon = -45 + Math.atan2(x * Math.sin(cc), rho * Math.cos(p0) * Math.cos(cc) - y * Math.sin(p0) * Math.sin(cc)) / d;
-  return (llCache[i] = [lon, lat]);
+  const [lon, lat] = eeInv(HX[i] + G.X0, G.Y1 - (HY[i] - R)); return (llCache[i] = [lon, lat]);
 }
 const natHexCache = {};
 function nationHexesC(nat, t) { const key = nat.id + ':' + snapIndex(t) + (t < 1776 && nat.id === 'USA' ? 'x' : '') + (t < 1878 && nat.id === 'CAN' ? 'x' : '') + (t >= 1861 && t < 1878 && nat.id === 'SAR' ? 'i' : '') + (t < 1783 && nat.id === 'PRU' ? (t < 1742 ? 'a' : t < 1772 ? 'b' : 'x') : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
