@@ -998,10 +998,24 @@ const EXTRA_CITIES = [
   ['Würzburg', 'DEU', 49.79, 9.95, [15, 17, 17, 27, 75, 78, 128, 128, 126], [['FAITH', 1700]]],
   ['Freiburg', 'DEU', 47.99, 7.85, [7, 7, 9, 16, 62, 110, 205, 235, 245], [['CAMPUS', 1700]]],
   ['Bielefeld', 'DEU', 52.02, 8.53, [3, 4, 5, 10, 63, 153, 323, 335, 335], [['INDUSTRY', 1850]]],
+  // Transylvania, the Banat, Bukovina and the Adriatic: the Habsburg lands had no towns on the map, so their share of people fell to the rural floor
+  ['Cluj-Napoca', 'ROU', 46.77, 23.59, [9, 10, 15, 20, 50, 118, 318, 290, 280], [['CAMPUS', 1700], ['TECH', 2005]]],
+  ['Timișoara', 'ROU', 45.75, 21.23, [5, 9, 10, 20, 53, 112, 317, 250, 235], [['INDUSTRY', 1880], ['TECH', 2005]]],
+  ['Brașov', 'ROU', 45.66, 25.61, [18, 18, 19, 22, 36, 82, 284, 238, 220], [['FINANCE', 1700], ['INDUSTRY', 1925]]],
+  ['Oradea', 'ROU', 47.07, 21.92, [8, 10, 12, 20, 47, 82, 206, 183, 175], [['FAITH', 1700]]],
+  ['Arad', 'ROU', 46.18, 21.31, [4, 7, 11, 23, 57, 106, 173, 145, 135], [['INDUSTRY', 1890]]],
+  ['Sibiu', 'ROU', 45.80, 24.15, [15, 14, 15, 19, 26, 61, 155, 135, 125], [['GOV', 1700]]],
+  ['Chernivtsi', 'UKR', 48.29, 25.94, [2, 3, 6, 20, 68, 110, 240, 265, 250], [['CAMPUS', 1875]]],
+  ['Uzhhorod', 'UKR', 48.62, 22.30, [2, 3, 5, 8, 14, 30, 117, 115, 110], [['GOV', 1700]]],
+  ['Rijeka', 'HRV', 45.33, 14.44, [4, 5, 8, 15, 39, 72, 144, 108, 100], [['PORT', 1700]]],
+  ['Split', 'HRV', 43.51, 16.44, [6, 7, 8, 10, 18, 52, 188, 160, 150], [['PORT', 1700]]],
+  ['Mykolaiv', 'UKR', 46.97, 31.99, [0, 0, 4, 30, 92, 220, 510, 470, 420], [['PORT', 1790], ['MIL', 1790]]],
+  ['Kherson', 'UKR', 46.64, 32.61, [0, 0, 8, 30, 70, 150, 350, 280, 260], [['PORT', 1778]]],
+  ['Vinnytsia', 'UKR', 49.23, 28.47, [5, 6, 7, 10, 30, 76, 357, 370, 350], [['INDUSTRY', 1930]]],
 ];
 
 // founding years for cities that sprang up between the data points: from this year a city grows fast toward its next figure
-const FOUNDED = { 'Karlsruhe': 1715, 'Las Vegas': 1905, 'Anchorage': 1914, 'Miami': 1896, 'Phoenix': 1868, 'Calgary': 1875, 'Vancouver': 1886, 'Denver': 1858, 'Salt Lake City': 1847, 'Seattle': 1851,
+const FOUNDED = { 'Karlsruhe': 1715, 'Mykolaiv': 1789, 'Kherson': 1778, 'Las Vegas': 1905, 'Anchorage': 1914, 'Miami': 1896, 'Phoenix': 1868, 'Calgary': 1875, 'Vancouver': 1886, 'Denver': 1858, 'Salt Lake City': 1847, 'Seattle': 1851,
   'Gary': 1906, 'Cancún': 1970, 'Los Alamos': 1943, 'Oak Ridge': 1942, 'Richland': 1943, 'Dawson City': 1896, 'Yellowknife': 1934, 'Fairbanks': 1901, 'Fort McMurray': 1967,
   'Tulsa': 1882, 'Oklahoma City': 1889, 'Wichita': 1870, 'Fargo': 1871, 'Sioux Falls': 1876, 'Billings': 1877, 'Boise': 1863, 'Spokane': 1873, 'Reno': 1868, 'Fresno': 1872,
   'Bakersfield': 1869, 'Riverside': 1870, 'El Paso': 1873, 'Colorado Springs': 1871, 'Lubbock': 1890, 'Midland': 1881, 'Amarillo': 1887, 'Fort Myers': 1886, 'McAllen': 1904,

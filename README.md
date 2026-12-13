@@ -586,3 +586,11 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 - Credits for WRI, OpenStreetmap (ODbL) and SunCalc are on the sources page.
 - Fixed: the city view toolbar could push "Back to map" off-screen at 1024–1440 px; it now wraps onto a second row when needed.
 - Tools: `build_power.py`, `history_battles.py`, `power_layer_check.py`, `battles_layer_check.py`, `sun_math_check.py`, `cityview_toolbar_check.py`.
+
+## Round: Austria-Hungary — Bosnia, Transylvania, Ukraine
+- Bosnia-Herzegovina is Austria-Hungary's from 1878 (run by Vienna from the Congress of Berlin, annexed 1908); the source drew it as its own state until 1914.
+- Transylvania is Habsburg from 1699 to 1918, its border on the Carpathian crest. The source had Brașov and Sibiu Ottoman, then Romanian. The Banat (Timișoara) is Habsburg from 1718.
+- `POP_FIX` UKR: the series ran below the estimates for the lands of present-day Ukraine. Now about 28M in 1897, 35.2M in 1913 and 40.5M in 1939 (with the western regions), then the wartime fall.
+- 13 cities added: Cluj-Napoca, Timișoara, Brașov, Oradea, Arad, Sibiu, Chernivtsi, Uzhhorod, Rijeka, Split, Mykolaiv (1789), Kherson (1778), Vinnytsia. The Habsburg lands of Transylvania, Bukovina and the Adriatic had no towns on the map.
+- Austria(-Hungary): 1850 35.2M (real 36), 1900 44.4M (45.2), 1910 48.0M (51.4); was 43.1M in 1910.
+- Checks: techpace AUT, TUR, RUS clean; city_scan sea 0, dup 0, cty 0; flicker only the 1938 Anschluss; share_tune 1.02. Tool: `danube_owners.py`.
