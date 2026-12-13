@@ -164,11 +164,11 @@ const pickP = (arr, r) => arr[Math.floor(r() * arr.length) % arr.length];
 
 
 // ===================== REAL GEOGRAPHY =====================
-const GEO = {}; let GEOIDX = null; let GEOPACK = null; // base geometry of the cities added after the first 145, in one file
+const GEO = {}; let GEOIDX = null; let GEOPACK = null; // base geometry of every city in one file (the per-city files remain for the build tools)
 window.__cvGEO = GEO;
 async function loadGeo(c) {
   if (GEO[c.n] !== undefined) return GEO[c.n];
-  try { if (!GEOIDX) GEOIDX = await fetch('geo/index.json').then(r => r.json()); const slug = GEOIDX[c.n]; if (slug && c.extra && !GEOPACK) GEOPACK = await fetch('geo/pack.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  try { if (!GEOIDX) GEOIDX = await fetch('geo/index.json').then(r => r.json()); const slug = GEOIDX[c.n]; if (slug && !GEOPACK) GEOPACK = await fetch('geo/pack.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
     GEO[c.n] = slug ? (GEOPACK && GEOPACK[slug]) || await fetch('geo/' + slug + '.json').then(r => r.json()) : null; }
   catch (e) { GEO[c.n] = null; }
   return GEO[c.n];
