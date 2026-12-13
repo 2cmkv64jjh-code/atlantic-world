@@ -117,7 +117,11 @@ function materials() {
 }
 
 // ---------- site from the real map ----------
-const ISLAM = new Set(['TUR', 'EGY', 'DZA', 'TUN', 'MAR', 'IRN', 'IRQ', 'SYR', 'AZE', 'LBY', 'JOR', 'SAU']);
+const ISLAM = new Set(['TUR', 'EGY', 'DZA', 'TUN', 'MAR', 'IRN', 'IRQ', 'SYR', 'AZE', 'LBY', 'JOR', 'SAU', 'PAK', 'AFG', 'BGD', 'IDN', 'MYS', 'BRN', 'ARE', 'KWT', 'QAT', 'BHR', 'OMN', 'YEM', 'UZB', 'TKM', 'TJK', 'KGZ', 'KAZ', 'SDN', 'SOM', 'MLI', 'NER', 'SEN', 'MRT', 'TCD', 'DJI', 'GMB', 'GIN', 'PSE', 'MDV', 'COM']);
+const HUMID_ISLAM = new Set(['BGD', 'IDN', 'MYS', 'BRN', 'MDV', 'COM', 'SEN', 'GMB', 'GIN']);   // mosques, but green country and pitched roofs
+const EAST_ASIA = new Set(['CHN', 'JPN', 'KOR', 'PRK', 'TWN', 'VNM', 'MNG', 'HKG', 'MAC', 'SGP']);
+const SOUTH_ASIA = new Set(['IND', 'NPL', 'LKA', 'THA', 'MMR', 'KHM', 'LAO', 'BTN']);
+const NEW_WORLD = new Set(['AUS', 'NZL', 'ZAF']);
 const ORTHO = new Set(['RUS', 'UKR', 'BLR', 'GRC', 'BGR', 'SRB', 'ROU', 'GEO', 'ARM', 'MDA']);
 function siteOf(c) {
   const h = c.h, [lon, lat] = llOf(h), ring = new Set([h]);
@@ -135,8 +139,9 @@ function siteOf(c) {
   let water = (n1 >= 2 || nw >= 7 || (n1 >= 1 && ds.has('PORT'))) ? { x: wx / nw, z: wz / nw } : null;
   if (water) { const L = Math.hypot(water.x, water.z) || 1; water = { x: water.x / L, z: water.z / L }; }
   if (!water && ds.has('PORT') && !river) river = { ang: 0.6, rank: 3 };
-  const reg = ISLAM.has(c.c) ? 'islam' : ORTHO.has(c.c) ? 'ortho' : lon < -50 ? (lat < 26 ? 'latam' : 'na') : (lat < 44.5 ? 'med' : 'north');
-  return { lat, lon, water, river, mtn: emax > 900 ? { e: emax, x: ex, z: ez } : null, desert: desert > ring.size * 0.3 || reg === 'islam' && lat < 36, reg, ds, elev: (G.elev[h] || 0) * 10 };
+  const faith = ISLAM.has(c.c) ? 'islam' : ORTHO.has(c.c) ? 'ortho' : EAST_ASIA.has(c.c) ? 'east' : SOUTH_ASIA.has(c.c) ? 'south' : 'church';
+  const reg = HUMID_ISLAM.has(c.c) ? 'south' : faith !== 'church' ? faith : NEW_WORLD.has(c.c) ? 'na' : c.c === 'PHL' ? 'latam' : lon < -50 ? (lat < 26 ? 'latam' : 'na') : (lat < 44.5 ? 'med' : 'north');
+  return { lat, lon, water, river, mtn: emax > 900 ? { e: emax, x: ex, z: ez } : null, desert: desert > ring.size * 0.3 || reg === 'islam' && lat < 36, reg, faith, ds, elev: (G.elev[h] || 0) * 10 };
 }
 function eraOf(y) { return y < 1780 ? 0 : y < 1870 ? 1 : y < 1940 ? 2 : y <= 2025 ? 3 : 4; }
 const ERA_NAME = ['Age of Enlightenment', 'Industrial Revolution', 'Age of Steel & Electricity', 'Modern Era', 'Projected Future'];
@@ -149,19 +154,22 @@ const PAL = {
     na: [['#b88a6a', '#c9a27e', '#e6dccb', '#a5694f'], ['#9a4f3a', '#8a4632', '#b06a4e', '#d8cdb8'], ['#a8634a', '#c9b79a', '#b4a58e', '#8e5644', '#d6cbb5'], ['#9aa1a8', '#b8bcc0', '#7e868e', '#c9c2b4'], ['#e8ece6', '#d0d8d4']],
     latam: [['#f0d9b0', '#e7b98d', '#d98e6b', '#f3e7cf', '#8fb7b3', '#e0a5a0'], ['#efd2a3', '#e3a07a', '#9cc2bd', '#f2e4c9'], ['#efd8b0', '#e0a882', '#a9cbc6', '#f0e6d2'], ['#e8e0d0', '#d2c6b2', '#bfc8c6'], ['#f0ede4', '#dfe6dc']],
     islam: [['#e6d3ae', '#dcc59c', '#efe2c4', '#cdb58c'], ['#e2cca2', '#d8bf92', '#efe2c4'], ['#e1cfac', '#d4c19c', '#ece0c6'], ['#e3dccd', '#d3c8b2', '#c4b8a1'], ['#f0ede4', '#e0e6dc']],
+    east: [['#efe6d3', '#e3d6bb', '#8e6a4a', '#a37a55', '#e8dcc4'], ['#e3d6bb', '#9a735a', '#c9b89a', '#8e5a44', '#d9c7a5'], ['#c7bba4', '#b9ab94', '#d2c6b0', '#a89c88'], ['#b5b2ac', '#c9c6c0', '#9a9892', '#d8d4cc'], ['#e8ece6', '#d0d8d4', '#c0c9c4']],
+    south: [['#f0e0c0', '#e9d2a6', '#e7b98d', '#f3e7cf', '#d9a87a'], ['#efd8b4', '#e2b98a', '#f2e4c9', '#d7a173', '#c9d6c2'], ['#efe2c8', '#e4cfa9', '#d8b88e', '#cfdccb'], ['#e6dfd2', '#d9cbb3', '#c7b9a3', '#cdd6d2'], ['#f0ede4', '#dfe6dc']],
     ortho: [['#e8d9b8', '#d9c29a', '#c9ad84', '#efe6cf', '#b7c7a8'], ['#d9b98c', '#c9a37a', '#e2d0ae', '#b5c3b4'], ['#c9b596', '#d6c6a8', '#a99880', '#e0d4bb'], ['#a9a59d', '#c3beb4', '#8e8a83'], ['#e8ece6', '#d0d8d4']],
   },
-  roof: { north: ['#6b3a2e', '#4f4a4a', '#5b5f66', '#7a4535'], med: ['#b5583a', '#c2653f', '#a94d33', '#cf7a50'], na: ['#5b4a42', '#4a4f55', '#6a5242', '#3f4247'], latam: ['#b5583a', '#c46e47', '#a04a33'], islam: ['#d8c49e', '#cdb68e'], ortho: ['#3f6b5a', '#6b3a2e', '#556b4a', '#7a4535'] },
+  roof: { north: ['#6b3a2e', '#4f4a4a', '#5b5f66', '#7a4535'], med: ['#b5583a', '#c2653f', '#a94d33', '#cf7a50'], na: ['#5b4a42', '#4a4f55', '#6a5242', '#3f4247'], latam: ['#b5583a', '#c46e47', '#a04a33'], islam: ['#d8c49e', '#cdb68e'], east: ['#4a4f55', '#5b5f66', '#3f4247', '#6a6f72'], south: ['#a9553a', '#b5623f', '#8e4a34', '#c2704a'], ortho: ['#3f6b5a', '#6b3a2e', '#556b4a', '#7a4535'] },
 };
 const pickP = (arr, r) => arr[Math.floor(r() * arr.length) % arr.length];
 
 
 // ===================== REAL GEOGRAPHY =====================
-const GEO = {}; let GEOIDX = null;
+const GEO = {}; let GEOIDX = null; let GEOPACK = null; // base geometry of the cities added after the first 145, in one file
 window.__cvGEO = GEO;
 async function loadGeo(c) {
   if (GEO[c.n] !== undefined) return GEO[c.n];
-  try { if (!GEOIDX) GEOIDX = await fetch('geo/index.json').then(r => r.json()); const slug = GEOIDX[c.n]; GEO[c.n] = slug ? await fetch('geo/' + slug + '.json').then(r => r.json()) : null; }
+  try { if (!GEOIDX) GEOIDX = await fetch('geo/index.json').then(r => r.json()); const slug = GEOIDX[c.n]; if (slug && c.extra && !GEOPACK) GEOPACK = await fetch('geo/pack.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+    GEO[c.n] = slug ? (GEOPACK && GEOPACK[slug]) || await fetch('geo/' + slug + '.json').then(r => r.json()) : null; }
   catch (e) { GEO[c.n] = null; }
   return GEO[c.n];
 }
@@ -1278,7 +1286,7 @@ function build(c, y) {
   // parish churches / mosques punctuate the skyline, most of all before the age of towers
   const nLocal = Math.min(era <= 2 ? 16 : 8, Math.floor(popK / (era <= 2 ? 90 : 350)));
   for (let k = 0; k < nLocal; k++) { const s = landSpot(0.12, 0.85); if (!s) break; reserve(s[0], s[1], 20); root.add(L.FAITH(s[0], s[1], 0.42 + r() * 0.2)); }
-  if (nLocal > 2) built.notes.push(site.reg === 'islam' ? 'Neighbourhood mosques and minarets' : site.reg === 'ortho' ? 'Onion-domed parish churches' : 'Parish church spires');
+  if (nLocal > 2) built.notes.push(site.faith === 'islam' ? 'Neighbourhood mosques and minarets' : site.faith === 'ortho' ? 'Onion-domed parish churches' : site.faith === 'east' ? 'Neighbourhood temples and pagodas' : site.faith === 'south' ? 'Neighbourhood temples' : 'Parish church spires');
   built.haze = (era === 1 || era === 2) && (ds.has('INDUSTRY') || ds.has('ENERGY')) && site.reg !== 'med';
   if ((era === 0 || y < 1815) && popK > 30 && !site.water && site.reg !== 'na' && site.reg !== 'latam') { L.walls(root, Rc * 0.9, inside, isWater); built.notes.push('City walls and gates (pre-industrial fortifications)'); }
   // wonders in this city
@@ -1906,9 +1914,17 @@ function landmarkKit(era, site, c, y, r) {
   // --- faith ---
   K.FAITH = (x, z, sc = 1) => {
     let p;
-    if (site.reg === 'islam') { p = [box(34, 14, 34, '#e9dcc0'), cyl(13, 15, 5, '#e9dcc0', 0, 14), hemiG(14, '#8fb0b8', 0, 19), cone(1.2, 3, '#d4b44a', 0, 33)];
+    if (site.faith === 'east') { // temple hall with a five-storey pagoda
+      p = [box(34, 2, 24, '#c9c2b4', 0, 0, 8), box(30, 9, 18, '#b23a2a', 0, 2, 8), cone(26, 7, '#4a4f55', 0, 11, 8, 4).rotateY(Math.PI / 4), box(8, 3, 6, '#efe6d3', 0, 2, 18)];
+      for (let i = 0; i < 5; i++) { const w = 13 - i * 1.9; p.push(box(w, 6, w, i % 2 ? '#efe6d3' : '#b23a2a', 0, i * 8, -16), cone(w * 1.05, 2.6, '#4a4f55', 0, i * 8 + 6, -16, 4).rotateY(Math.PI / 4)); }
+      p.push(cyl(0.3, 0.5, 9, '#d4b44a', 0, 40, -16, 6)); }
+    else if (site.faith === 'south') { // temple: pillared hall and a stepped tower
+      const st = '#e2c9a0'; p = [box(30, 3, 46, '#cdb58c'), box(24, 9, 22, st, 0, 3, 10), box(27, 1.6, 25, '#cdb58c', 0, 12, 10)];
+      for (let i = 0; i < 7; i++) { const w = 18 - i * 2.2; p.push(box(w, 5, w, i % 2 ? '#d6b98c' : st, 0, 3 + i * 5, -12)); }
+      p.push(sph(2.6, '#d4a52a', 0, 40, -12, 1.2)); for (const sx of [-10, 10]) p.push(cyl(1, 1.1, 9, '#f0e6d0', sx, 3, 22, 8)); }
+    else if (site.faith === 'islam') { p = [box(34, 14, 34, '#e9dcc0'), cyl(13, 15, 5, '#e9dcc0', 0, 14), hemiG(14, '#8fb0b8', 0, 19), cone(1.2, 3, '#d4b44a', 0, 33)];
       for (const [mx, mz] of [[-20, -20], [20, -20], [-20, 20], [20, 20]]) p.push(cyl(1.6, 1.8, 46, '#f0e6d0', mx, 0, mz, 10), cyl(2.4, 2.4, 1.4, '#e0d2b4', mx, 36, mz, 10), cone(1.8, 8, '#8fb0b8', mx, 46, mz, 10)); }
-    else if (site.reg === 'ortho') { p = [box(26, 18, 30, '#f2ece0'), cyl(6, 6, 10, '#f2ece0', 0, 18), sph(7.5, '#d4a52a', 0, 33, 0, 1.3), cone(3, 9, '#d4a52a', 0, 40)];
+    else if (site.faith === 'ortho') { p = [box(26, 18, 30, '#f2ece0'), cyl(6, 6, 10, '#f2ece0', 0, 18), sph(7.5, '#d4a52a', 0, 33, 0, 1.3), cone(3, 9, '#d4a52a', 0, 40)];
       for (const [mx, mz] of [[-9, -10], [9, -10], [-9, 10], [9, 10]]) p.push(cyl(3.2, 3.2, 6, '#f2ece0', mx, 18, mz), sph(4.2, '#3f6b5a', mx, 28, mz, 1.3), cone(1.6, 5, '#d4a52a', mx, 33, mz)); }
     else if (era >= 1 && (site.reg === 'na' || r() < 0.3)) { p = [box(18, 16, 40, stone), prism(18, 10, 40, '#5b5f66').rotateY(Math.PI / 2).translate(0, 16, 0), box(10, 34, 10, stone, 0, 0, -24), cone(6, 34, '#5b5f66', 0, 34, -24, 8)]; }
     else { p = [box(24, 22, 56, stone), prism(24, 12, 56, '#5b5f66').rotateY(Math.PI / 2).translate(0, 22, 0), box(28, 12, 14, stone, 0, 0, 0), box(10, 52, 10, stone, -8, 0, -30), box(10, 52, 10, stone, 8, 0, -30), cone(5.6, 26, '#5b5f66', -8, 52, -30, 8), cone(5.6, 26, '#5b5f66', 8, 52, -30, 8)]; }
@@ -2365,7 +2381,7 @@ function flyCam(tx, tz, dist, yaw, pitch = 1.32) { // pitch: angle from vertical
 function focusLm(lm) {
   const from = controls.target.clone(), to = v3(lm.x, 0, lm.z), off = camera.position.clone().sub(from), want = off.clone().setLength(Math.max(140, Math.min(off.length(), 420))), s0 = performance.now(); lastInteract = s0;
   (function st(now) { const u = Math.min(1, (now - s0) / 900), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; controls.target.lerpVectors(from, to, e); camera.position.copy(controls.target).add(off.clone().lerp(want, e)); if (u < 1) requestAnimationFrame(st); })(s0);
-  const name = lm.k === 'WONDER' ? '★ ' + lm.w.n : lm.k === 'RAILSTN' ? 'Railway station' : lm.k === 'HALL' ? 'Town hall' : lm.k === 'FAITH_LOCAL' ? 'Parish church' : (DISTRICTS[lm.k] || [lm.k])[0];
+  const name = lm.k === 'WONDER' ? '★ ' + lm.w.n : lm.k === 'RAILSTN' ? 'Railway station' : lm.k === 'HALL' ? 'Town hall' : lm.k === 'FAITH_LOCAL' ? ({ islam: 'Mosque', east: 'Temple and pagoda', south: 'Temple' }[built && built.site && built.site.faith] || 'Parish church') : (DISTRICTS[lm.k] || [lm.k])[0];
   const tip = overlay.querySelector('#cv-notes'); tip.dataset.focus = name; hudNotes();
 }
 // ---------- HUD ----------
