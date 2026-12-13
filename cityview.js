@@ -71,12 +71,28 @@ function facadeMat(o) {
         float cvFade = clamp(2.2 - max(fwidth(cvF.x), fwidth(cvF.y)) * 5.0, 0.0, 1.0);
         float cvH = cvHash(cvCell + floor(vCvSeed * 0.37));
         vec3 cvWallC = diffuseColor.rgb, cvAvg = mix(cvWallC, uGlass, uWinW * uWinH * cvWall * 0.9);
-        vec3 cvPane = mix(uGlass * (0.85 + 0.3 * cvH), cvWallC * 1.25 + 0.08, cvFrame);
+        // street-level detail: sky in the glass by day, curtains, sills, a plinth, shop signs and doors
+        float cvPy = mix(cvWl.y, (cvFr.y - 0.1) / 0.7, cvG);
+        vec3 cvGl = uGlass * (0.85 + 0.3 * cvH) + (1.0 - uNight) * vec3(0.10, 0.14, 0.19) * clamp(cvPy, 0.0, 1.0);
+        float cvCur = cvWin * (1.0 - cvG) * step(0.5, uMull) * step(0.5, cvHash(cvCell * 2.3 + 1.0)) * step(cvWl.y, 0.48);
+        cvGl = mix(cvGl, vec3(0.80, 0.76, 0.68), cvCur * 0.6);
+        vec3 cvPane = mix(cvGl, cvWallC * 1.25 + 0.08, cvFrame);
         cvPane = mix(cvPane, cvWallC * 0.55, cvBar);
-        diffuseColor.rgb = mix(cvAvg, mix(cvWallC * (1.0 - 0.16 * cvSlab), cvPane, cvWin), cvFade);
+        float cvSill = cvWall * (1.0 - cvG) * (1.0 - cvWin) * step(uFloorH * uShop + 0.6, vCvW.y) * step(abs(cvFr.x - 0.5), uWinW * 0.5 + 0.05) * step(0.235, cvFr.y) * step(cvFr.y, 0.28) * step(0.3, uMull);
+        float cvPlinth = cvWall * step(vCvW.y, 0.6);
+        float cvHs = cvHash(vec2(floor(cvCell.x * 0.5), 3.0) + floor(vCvSeed * 0.37));
+        vec3 cvSignC = cvHs < 0.25 ? vec3(0.10, 0.22, 0.16) : cvHs < 0.5 ? vec3(0.36, 0.10, 0.10) : cvHs < 0.75 ? vec3(0.09, 0.14, 0.28) : vec3(0.70, 0.64, 0.50);
+        float cvSign = cvG * step(0.83, cvFr.y) * step(cvFr.y, 0.965);
+        float cvLet = cvSign * step(abs(cvFr.y - 0.9), 0.028) * step(0.18, cvFr.x) * step(cvFr.x, 0.82) * step(0.45, cvHash(vec2(floor(cvAlong * 5.0), cvHs)));
+        float cvDoor = cvShop * step(0.6, cvHash(cvCell + 5.0 + floor(vCvSeed * 0.37))) * step(abs(cvFr.x - 0.5), 0.15) * step(cvFr.y, 0.72);
+        vec3 cvWallD = cvWallC * (1.0 - 0.16 * cvSlab) * (1.0 + 0.2 * cvSill) * (1.0 - 0.2 * cvPlinth);
+        cvWallD = mix(cvWallD, mix(cvSignC, cvHs < 0.75 ? vec3(0.83, 0.69, 0.30) : vec3(0.15, 0.12, 0.10), cvLet), cvSign);
+        vec3 cvDet = mix(cvWallD, cvPane, cvWin);
+        cvDet = mix(cvDet, cvSignC * 0.85 + 0.04 + 0.05 * step(abs(cvFr.x - 0.5), 0.11) * step(0.2, cvFr.y) * step(cvFr.y, 0.62), cvDoor);
+        diffuseColor.rgb = mix(cvAvg, cvDet, cvFade);
         float cvL = cvHash(vec2(floor(cvCell.x / 3.0), cvCell.y) + floor(vCvSeed * 0.37) * 1.3);
         float cvLitP = mix(uLitP, 0.75, cvG);
-        vec3 cvEmit = cvWin * (1.0 - cvFrame) * (1.0 - cvBar * 0.8) * step(1.0 - cvLitP, cvL) * uNight * uWarm * uLight * (0.55 + 0.45 * cvHash(cvCell * 1.7)) * (1.0 + 0.5 * cvG);`)
+        vec3 cvEmit = cvWin * (1.0 - cvDoor) * (1.0 - cvFrame) * (1.0 - cvBar * 0.8) * step(1.0 - cvLitP, cvL) * uNight * uWarm * uLight * (0.55 + 0.45 * cvHash(cvCell * 1.7)) * (1.0 + 0.5 * cvG);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, 0.12, mix(uWinW * uWinH, cvWin, cvFade) * uGlassy);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -2135,7 +2151,7 @@ function init() {
   overlay.querySelector('#cv-rot').onchange = e => { autoRot = e.target.checked; };
   overlay.querySelector('#cv-play').onclick = togglePlay;
   overlay.querySelector('#cv-street').onclick = streetView;
-  overlay.querySelector('#cv-over').onclick = () => flyCam(0, 0, built.Rc * 1.9, 0.8, 0.95);
+  overlay.querySelector('#cv-over').onclick = () => { leaveStreet(true); flyCam(0, 0, built.Rc * 1.9, 0.8, 0.95); };
   overlay.querySelector('#cv-cmp').onclick = () => thenNow();
   // phone: the card folds to its header (tap to open), notes and extra settings sit behind buttons
   overlay.querySelector('#cv-card').addEventListener('click', e => { if (!overlay.classList.contains('phone') || e.target.closest('button,.dchip,.wk')) return; overlay.querySelector('#cv-card').classList.toggle('open'); overlay.querySelector('#cv-notes').classList.remove('show'); });
@@ -2257,7 +2273,7 @@ function setGrade(y) { if (!grade) return; const K = [ // year, sepia, saturatio
   u.uSep.value = L(a[1], b[1]); u.uSat.value = L(a[2], b[2]); u.uTint.value.set(L(a[3][0], b[3][0]), L(a[3][1], b[3][1]), L(a[3][2], b[3][2]));
   u.uVig.value = L(a[4], b[4]); u.uGrain.value = L(a[5], b[5]); u.uLift.value = L(a[6], b[6]); u.uFut.value = Math.max(0, Math.min(1, (y - 2030) / 25)); }
 function resize() { const w = window.innerWidth, h = window.innerHeight; R3.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (composer) { composer.setPixelRatio(R3.getPixelRatio()); composer.setSize(w, h); } }
-function setYear(y) { year = y; const keep = camera.position.clone().sub(controls.target); emitters = []; build(city, year); camera.position.copy(controls.target).add(keep.setLength(Math.min(keep.length(), built.Rc * 7))); hud(); }
+function setYear(y) { leaveStreet(true); year = y; const keep = camera.position.clone().sub(controls.target); emitters = []; build(city, year); camera.position.copy(controls.target).add(keep.setLength(Math.min(keep.length(), built.Rc * 7))); hud(); }
 function sunUpdate(force) {
   const lat = built && built.site ? built.site.lat : (city ? llOf(city.h)[1] : 45), d = sunDir(lat, season === 'today' ? dayOfYear() : +season, tod * 24), dir = v3(d[0], d[1], d[2]).normalize(); // the real sun for this latitude, season and hour
   sky.material.uniforms.sunPosition.value.copy(dir);
@@ -2283,7 +2299,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; const t = now / 1000; U.uTime.value = t;
   if (autoTime) { tod = (tod + dt / 150) % 1; overlay.querySelector('#cv-tod').value = tod; }
   sunUpdate(false);
-  controls.autoRotate = autoRot && !autoRotPause && now - lastInteract > 4000; controls.autoRotateSpeed = 0.35; controls.update();
+  controls.autoRotate = autoRot && !autoRotPause && now - lastInteract > 4000; controls.autoRotateSpeed = 0.35; controls.update(); streetStep(dt);
   for (const s of systems) s.update(dt, t);
   if (!composer) makeComposer(); bloom.enabled = glowOn; if (grade) grade.uniforms.uTime.value = t; composer.render();
 }
@@ -2298,22 +2314,50 @@ function streetSpots() { // dry, open street spots: no water, not inside a build
   const W = built.isWater || (() => false), vAt = l => Math.max(l.v0 + 40, Math.min(l.v1 - 160, -60));
   const dry = l => { const v = vAt(l); for (let s = v - 30; s <= Math.min(l.v1, v + 160); s += 8) if (W(...l.pt(s, 0))) return false; return true; };
   const ls = (built.lines || []).filter(l => l.len > (l.real ? 60 : 260) && Math.abs(l.u) < built.Rc * 0.6 && l.cls !== 1 && dry(l)).sort((a, b) => (a.cls === 2 ? 0 : 1) - (b.cls === 2 ? 0 : 1) || Math.abs(a.u) - Math.abs(b.u));
-  const rc = new THREE.Raycaster(), objs = root.children.filter(o => o.isMesh || o.isInstancedMesh), out = [];
+  const rc = new THREE.Raycaster(), objs = [], out = []; root.traverse(o => { if ((o.isMesh || o.isInstancedMesh) && o.visible) objs.push(o); }); // every mesh, landmarks in groups too
   for (const l of ls.slice(0, 40)) { if (out.length >= 8) break;
     for (const v of [vAt(l), l.v0 + 20, (l.v0 + l.v1) / 2]) { if (v + 60 > l.v1) continue;
       const [cx, cz] = l.pt(v, 0), [tx, tz] = l.pt(v + 120, 0);
       rc.set(v3(cx, 120, cz), v3(0, -1, 0)); rc.far = 200; const down = rc.intersectObjects(objs, false)[0]; if (down && down.point.y > 1.5) continue; // inside or under something
       const dir = v3(tx - cx, 0, tz - cz).normalize(); rc.set(v3(cx, 3, cz), dir); rc.far = 70; if (rc.intersectObjects(objs, false).length) continue; // blocked view
-      out.push({ cx, cz, tx, tz }); break; } }
+      const side = k => { rc.set(v3(cx, 3, cz), v3(-dir.z * k, 0, dir.x * k)); rc.far = 30; return rc.intersectObjects(objs, false).length ? 1 : 0; };
+      out.push({ cx, cz, tx, tz, l, v, sc: side(1) + side(-1) }); break; } }
+  out.sort((a, b) => b.sc - a.sc); // streets with houses on both sides first
   return (built.spots = out);
 }
-function streetView() { // stand on a real street near the centre at eye level and look down it; each press picks another street
-  const sp = streetSpots();
-  if (!sp.length) return flyCam(0, 0, 90, 0.8, 1.2);
-  const { cx, cz, tx, tz } = sp[streetIdx++ % sp.length];
-  const s0 = performance.now(), fromT = controls.target.clone(), fromP = camera.position.clone(), toT = v3(cx + (tx - cx) * 0.6, 0.5, cz + (tz - cz) * 0.6), toP = v3(cx, 7.5, cz); lastInteract = s0 + 20000; autoRot = false; overlay.querySelector('#cv-rot').checked = false;
-  (function st(now) { const u = Math.min(1, (now - s0) / 1600), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; controls.target.lerpVectors(fromT, toT, e); camera.position.lerpVectors(fromP, toP, e); if (u < 1) requestAnimationFrame(st); })(s0);
+// ---------- street level: walk a real street at eye height, look around, hop to another street ----------
+let street = null; const EYE = 3.4, WALK = 11, walkRay = new THREE.Raycaster();
+function streetPose(S) { const [x, z] = S.l.pt(S.v, S.lat), [ax, az] = S.l.pt(S.v + S.dir * 10, S.lat), base = Math.atan2(az - z, ax - x), a = base + S.yaw, bob = S.walking ? Math.sin(S.t * 7.5) * 0.09 : 0;
+  return { p: v3(x, EYE + bob, z), t: v3(x + Math.cos(a) * 40, EYE + bob + Math.tan(S.pitch) * 40, z + Math.sin(a) * 40) }; }
+function streetView() { // each press picks another street
+  const sp = streetSpots(); if (!sp.length) return flyCam(0, 0, 90, 0.8, 1.2);
+  const spot = sp[streetIdx++ % sp.length], S = { l: spot.l, v: spot.v, dir: 1, lat: 0, yaw: 0, pitch: 0.04, walking: false, t: 0, n: sp.length };
+  const pose = streetPose(S), s0 = performance.now(), fromT = controls.target.clone(), fromP = camera.position.clone(); street = null; lastInteract = s0 + 1e9; autoRot = false; overlay.querySelector('#cv-rot').checked = false; controls.enabled = false;
+  overlay.classList.add('street'); walkHud(S);
+  (function st(now) { if (!active) return; const u = Math.min(1, (now - s0) / 1500), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; controls.target.lerpVectors(fromT, pose.t, e); camera.position.lerpVectors(fromP, pose.p, e);
+    if (u < 1) requestAnimationFrame(st); else { street = S; S.walking = true; walkHud(S); } })(s0);
 }
+function streetStep(dt) { const S = street; if (!S) return; S.t += dt;
+  if (S.walking) { const nv = S.v + S.dir * WALK * dt, [nx, nz] = S.l.pt(nv + S.dir * 6, S.lat), end = nv > S.l.v1 - 12 || nv < S.l.v0 + 12 || (built.isWater && built.isWater(nx, nz));
+    S.rayT = (S.rayT || 0) + dt; let hit = false; if (S.rayT > 0.3) { S.rayT = 0; const [px, pz] = S.l.pt(S.v, S.lat), [qx, qz] = S.l.pt(S.v + S.dir * 10, S.lat); walkRay.set(v3(px, 2.2, pz), v3(qx - px, 0, qz - pz).normalize()); walkRay.far = 11; // something in the way: a tree, a kiosk, a wall
+      hit = walkRay.intersectObjects(S.objs || (S.objs = root.children.filter(o => o.isMesh || o.isInstancedMesh)), false).some(h => h.point.y > 0.6); }
+    if (end || hit) { S.dir *= -1; S.yaw = 0; S.turns = (S.turns || 0) + 1; if (S.turns > 3 && S.t < 6) { S.walking = false; walkHud(S); } } else S.v = nv; } // at the end of the street, turn round and walk back
+  if (keysCv.ArrowLeft || keysCv.a) S.yaw -= dt * 1.3; if (keysCv.ArrowRight || keysCv.d) S.yaw += dt * 1.3;
+  const pose = streetPose(S); camera.position.copy(pose.p); controls.target.copy(pose.t); camera.lookAt(pose.t); }
+function leaveStreet(quiet) { if (!street && !overlay.classList.contains('street')) return; street = null; overlay.classList.remove('street'); controls.enabled = true; lastInteract = performance.now(); if (!quiet && built) flyCam(0, 0, built.Rc * 1.9, 0.8, 0.95); }
+function walkHud(S) { let w = overlay.querySelector('#cv-walk'); if (!w) { w = document.createElement('div'); w.id = 'cv-walk'; w.className = 'cv-walk plate'; overlay.appendChild(w);
+    w.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k, T = street; if (k === 'x') return leaveStreet(); if (k === 'n') return streetView(); if (!T) return;
+      if (k === 'w') T.walking = !T.walking; else if (k === 'l') T.yaw -= 0.5; else if (k === 'r') T.yaw += 0.5; else if (k === 'u') { T.dir *= -1; T.yaw = 0; } walkHud(T); }); }
+  w.innerHTML = `<span class="wt">🚶 <b>${esc(city.n)}, ${year}</b><i>at street level · drag to look around</i></span>
+    <button class="ib" data-k="l" title="Look left" aria-label="Look left">↶</button><button class="btn" data-k="w">${S.walking ? '❚❚ Stop' : '▶ Walk'}</button><button class="ib" data-k="r" title="Look right" aria-label="Look right">↷</button>
+    <button class="ib" data-k="u" title="Turn round" aria-label="Turn round">⇅</button>${S.n > 1 ? '<button class="btn" data-k="n">Another street</button>' : ''}<button class="btn" data-k="x">🛩 Back up</button>`; }
+const keysCv = {};
+addEventListener('keydown', e => { if (!active || !street) return; keysCv[e.key] = 1; if (e.key === 'ArrowUp' || e.key === 'w') { street.walking = true; walkHud(street); e.preventDefault(); } else if (e.key === 'ArrowDown' || e.key === 's') { street.walking = false; walkHud(street); e.preventDefault(); } else if (e.key === 'Escape') { leaveStreet(); e.stopImmediatePropagation(); } else if (e.key.startsWith('Arrow')) e.preventDefault(); }, true);
+addEventListener('keyup', e => { delete keysCv[e.key]; });
+let lookDrag = null;
+addEventListener('pointerdown', e => { if (active && street && e.target === canvas) lookDrag = [e.clientX, e.clientY]; });
+addEventListener('pointermove', e => { if (!lookDrag || !street) return; street.yaw += (e.clientX - lookDrag[0]) * -0.0045; street.pitch = Math.max(-0.5, Math.min(0.9, street.pitch + (e.clientY - lookDrag[1]) * 0.003)); lookDrag = [e.clientX, e.clientY]; });
+addEventListener('pointerup', () => { lookDrag = null; });
 function flyCam(tx, tz, dist, yaw, pitch = 1.32) { // pitch: angle from vertical
   const s0 = performance.now(), fromT = controls.target.clone(), fromP = camera.position.clone(), toT = v3(tx, 0, tz), toP = v3(tx + Math.cos(yaw) * Math.sin(pitch) * dist, Math.cos(pitch) * dist + 6, tz + Math.sin(yaw) * Math.sin(pitch) * dist); lastInteract = s0 + 6000;
   (function st(now) { const u = Math.min(1, (now - s0) / 1400), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; controls.target.lerpVectors(fromT, toT, e); camera.position.lerpVectors(fromP, toP, e); if (u < 1) requestAnimationFrame(st); })(s0);
@@ -2369,5 +2413,5 @@ async function open(c, y) {
   camera.position.set(Math.cos(away) * Rc * 1.5, Rc * 0.8 + 70, Math.sin(away) * Rc * 1.5);
   tod = 0.36; autoTime = overlay.querySelector('#cv-auto').checked; sunUpdate(true); hud(); last = performance.now(); raf = requestAnimationFrame(frame);
 }
-function close() { if (!overlay) return; setTimeout(() => window.dispatchEvent(new Event('cityview-close')), 0); const cw = overlay.querySelector('#cv-cmpw'); if (cw._stopLapse) cw._stopLapse(); cw.className = 'cv-cmpw'; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
+function close() { if (!overlay) return; leaveStreet(true); setTimeout(() => window.dispatchEvent(new Event('cityview-close')), 0); const cw = overlay.querySelector('#cv-cmpw'); if (cw._stopLapse) cw._stopLapse(); cw.className = 'cv-cmpw'; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
 window.CityView = { buildHere, thenNow, _built: () => built, _top: (h = 1900) => { controls.target.set(0, 0, 0); camera.position.set(0, h, 1); controls.update(); },  open, close, focus, get active() { return active; } };

@@ -305,6 +305,10 @@ function endTurn() {
   // advance
   state.year = Math.min(2060, t + 5); // nations starting off the 5-year grid (1776, 1821, 1867) end exactly on 2060
   diplomacyAdvance(t, state.year);
+  if (typeof BATTLES !== 'undefined') for (const b of BATTLES) { if (b[1] <= t || b[1] > state.year) continue; const N_ = typeof BATTLE_NATS !== 'undefined' && BATTLE_NATS[b[0]], id = state.nat.id, won = N_ && N_[0].includes(id), lost = N_ && N_[1].includes(id), link = ` <a href="#" onclick="openBattle('${b[0].replace(/'/g, "\\'")}');return false" style="color:#f1d98a">See how it was fought ›</a>`; // the battles of these five years
+    if (won) { state.stab = clamp(state.stab + 2, 0, 100); toast(`⚔ <b>Victory at ${esc(b[0])}</b>, ${b[1]}: ${esc(b[4])}. +2 stability.${link}`); }
+    else if (lost) { state.stab = clamp(state.stab - 2, 0, 100); toast(`⚔ <b>Defeat at ${esc(b[0])}</b>, ${b[1]}: ${esc(b[4])}. −2 stability.${link}`); }
+    else toast(`⚔ <b>${esc(b[0])}</b>, ${b[1]}: ${esc(b[4])}.${link}`); }
   { const hs = new Set(effHexes(state.year)); // cities that appear inside your borders this turn
     for (const cc of CITIES) if (hs.has(cc.h) && cityPop(cc, t) < 1 && cityPop(cc, state.year) >= 1) toast(`🏙 A new city: <b>${esc(cc.n)}</b>${cc.f ? ', founded ' + cc.f : ''}`); }
   { const hs = new Set(effHexes(state.year)), opened = {}; // new railways, roads and air routes in your territory
@@ -724,7 +728,7 @@ function showHelp(brief) {
 function menu() {
   openPanel(`<div class="kicker">Menu</div><h2 class="title">The Atlantic World</h2><div class="list">
   ${mode === 'campaign' ? '<button onclick="showNation()">Nation overview<span>stats, ranking, chronicle</span></button><button onclick="toggleAuto()">Auto-research next tech<span>' + (state.autoResearch === false ? 'off' : 'on') + '</span></button>' : ''}
-  ${mode !== 'campaign' ? '<button onclick="closePanel();startTour()">🎬 Watch history<span>90-second flight</span></button>' : ''}<button onclick="Sound.setMusic(!Sound.music);menu()">Music<span>${window.Sound && Sound.music ? 'on · ' + Sound.eraName(state ? state.year : view.year) : 'off'}</span></button><button onclick="Sound.setSfx(!Sound.sfx);menu()">Sound effects<span>${window.Sound && Sound.sfx ? 'on' : 'off'}</span></button><button onclick="showHelp()">How it works & sources<span></span></button><button onclick="showFeedback()">💬 Send feedback<span>for playtesters</span></button><button onclick="showStart()">Main menu<span>${mode === 'campaign' ? 'game is saved' : ''}</span></button></div>`);
+  ${mode !== 'campaign' ? '<button onclick="closePanel();startTour()">🎬 Watch history<span>90-second flight</span></button>' : ''}<button onclick="Sound.setMusic(!Sound.music);menu()">Music<span>${window.Sound && Sound.music ? 'on · ' + Sound.eraName(state ? state.year : view.year) : 'off'}</span></button><button onclick="Sound.setSfx(!Sound.sfx);menu()">Sound effects<span>${window.Sound && Sound.sfx ? 'on' : 'off'}</span></button><button onclick="showHelp()">How it works & sources<span></span></button><button onclick="closePanel();battleList()">⚔ Battles<span>how 43 battles were fought</span></button><button onclick="showFeedback()">💬 Send feedback<span>for playtesters</span></button><button onclick="showStart()">Main menu<span>${mode === 'campaign' ? 'game is saved' : ''}</span></button></div>`);
 }
 // ===================== FEEDBACK (for playtesters) =====================
 // No account or server: the notes go out through the tester's own email app (or are copied), with the game details filled in
