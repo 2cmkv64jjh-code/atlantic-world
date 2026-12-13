@@ -656,3 +656,10 @@ The map now covers the whole world, and the game has 37 playable nations.
 - Cities without a ready extract (Shanghai, Lagos, Cairo's neighbours and so on) keep generated streets on their real coast and rivers.
 - **Regional building styles.** East Asia: grey tile roofs, timber and whitewash, temple halls with pagodas. South and South-East Asia: sandstone temples with stepped towers. Mosques for 30 more Muslim-majority countries, with green country and pitched roofs in the humid ones. Australia, New Zealand and South Africa use the North American palette.
 - Checks: `playtest.py` to 1937 ERRS [] (run after the 1942 snapshot); city views opened without errors for Tokyo 1850/2020, Sydney, Seoul, Mumbai, Delhi 1900, Bangkok, Jakarta, Shanghai, Lagos, Kabul, Tampa and Paris.
+
+## 30 more great cities on real streets; palace landmarks (13 Dec 2026)
+
+- **Custom extracts** (`tools/bbrun.py`, then `tools/world/core_custom.py` for centre buildings): Shanghai, São Paulo, Osaka, Nagoya, Guangzhou, Shenzhen, Tianjin, Nanjing, Wuhan, Chengdu, Xi'an, Hangzhou, Suzhou, Shenyang, Harbin, Hong Kong, Taipei, Manila, Jakarta, Dhaka, Kolkata, Chennai, Bengaluru, Hyderabad, Surat, Lahore, Riyadh, Lagos, Kinshasa and Khartoum. 260 cities now have real streets, 259 real centre buildings. BBBike timed out on Chongqing, Karachi, Luanda and Ahmedabad; ten more of the 40 asked for were still queued when the run was stopped.
+- **Centre buildings are packed** into 16 files, `geo/core/p0.json` … `p15.json` (`python3 tools/world/pack_geo.py` rebuilds them and `geo/pack.json`). The per-city files remain as build inputs. This freed 213 of the artifact's 512 file slots.
+- **Landmarks.** Before about 1870, East Asian capitals show a palace hall on a stone terrace with a double-eaved roof (yellow tiles in China) and a tiled playhouse; South Asian ones a red sandstone fort-palace with a marble dome, in place of the domed capitol and opera house.
+- **Research pacing** clean to 2060 for eight more nations: Persia, Korea, Siam, Ethiopia, Egypt, Argentina, Australia, Indonesia (14 of 37 checked).
