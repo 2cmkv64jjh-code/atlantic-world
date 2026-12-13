@@ -155,6 +155,9 @@ async function loadData() {
       mid(1800, 'GBR', 'FRA'); // Canada was British from 1763
       mid(1815, 'USA', 'ESP'); // New Orleans was American from 1803
       mid(1914, 'FRA', 'ITA'); // Corsica: French since 1768, not Italian in 1914
+      { const bih = C('BIH'), BI = G.pnames.indexOf('BIH'), AT = G.pnames.indexOf('AUT'); if (bih >= 0 && BI >= 0 && AT >= 0) for (const y of Y.filter(y => y >= 1878 && y < 1914)) edit(y, (i, v) => CTY[i] === bih && v === BI ? AT : undefined); } // Bosnia-Herzegovina: run by Austria-Hungary from 1878, annexed 1908
+      { const rou = C('ROU'), AT = G.pnames.indexOf('AUT'); if (rou >= 0 && AT >= 0) for (const y of Y.filter(y => y >= 1700 && y < 1918)) edit(y, (i, v, l) => { // Transylvania was Habsburg from 1699 to 1918, its border on the Carpathian crest; the Banat from 1718
+        if (CTY[i] !== rou || v === AT || v < 0) return undefined; const [lo, la] = l, tr = la >= 45.45 && la < 47.75 && lo <= (la >= 46.2 ? 26.0 : 26.25), ban = y >= 1718 && la >= 44.6 && lo < 22.6; return tr || ban ? AT : undefined; }); }
       mid(1878, 'USA', 'RUS'); // Alaska was American from 1867
       mid(1878, 'Egypt', 'TUR'); // the Khedivate kept its own government under nominal Ottoman rule
       mid(1938, 'Iceland', 'DNK'); // the Kingdom of Iceland, sovereign since 1918
@@ -172,8 +175,10 @@ async function loadData() {
   //  DEU: before 1945 the series counts the German Empire of 1913 (Posen, Silesia, East and West Prussia, Pomerania beyond the Oder, Alsace-Lorraine),
   //       which are present-day Poland, Russia and France here and carry their own people
   //  CZE: the series is a smooth line; the censuses of the Czech lands run 2.5M (1700), 4.6M (1800), 7.6M (1869), 9.4M (1900), 10.7M (1930), then 8.9M after the expulsions (1950)
+  //  UKR: the series runs below the estimates for the lands of present-day Ukraine (about 28M in 1897, 35.2M in 1913, 40.5M in 1939 with the western regions)
   //  GBR: before 1800 the series runs well above the censuses and estimates for Great Britain and Northern Ireland (6.9M in 1700, 7.9M in 1750, 11.3M in 1800)
   const POP_FIX = { DEU: [[1700, .73], [1870, .74], [1913, .79], [1919, .84], [1938, .86], [1946, 1]], GBR: [[1700, .70], [1750, .72], [1800, .92], [1830, .96], [1850, 1]],
+    UKR: [[1800, 1], [1850, 1.15], [1870, 1.18], [1897, 1.24], [1913, 1.33], [1926, 1.28], [1939, 1.2], [1946, 1.0]],
     CZE: [[1700, .65], [1750, .66], [1800, .83], [1850, 1.09], [1870, 1.15], [1890, 1.22], [1900, 1.27], [1910, 1.31], [1920, 1.26], [1930, 1.29], [1940, 1.3], [1946, 1.0], [1950, 1]] };
   for (const code in POP_FIX) { const d = S.countries[code], B = POP_FIX[code]; if (!d || !d.pop || d._fixed) continue; d._fixed = 1; const end = B[B.length - 1][0];
     d.pop = d.pop.map((v, i) => { const y = YRS0 + i * YSTEP; let f = 1; if (y < end) { f = B[0][1]; for (let k = 1; k < B.length; k++) if (y >= B[k - 1][0]) f = y >= B[k][0] ? B[k][1] : B[k - 1][1] + (B[k][1] - B[k - 1][1]) * (y - B[k - 1][0]) / (B[k][0] - B[k - 1][0]); } return v * f; }); }
