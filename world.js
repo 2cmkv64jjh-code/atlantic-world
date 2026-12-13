@@ -385,6 +385,26 @@ function worldBorders() {
   // Ahmad Shah Durrani founded Afghanistan in 1747; Ibn Saud proclaimed Saudi Arabia in 1932. Both take the borders of the next source map.
   { const k83 = Y.indexOf(1783), AFG = P('AFG'); if (k83 >= 0) { const a = POL[k83].slice(); from(1747, i => a[i] === AFG ? AFG : undefined); } }
   { const k45 = Y.indexOf(1945), SAU = P('SAU'); if (k45 >= 0) { const a = POL[k45].slice(); from(1932, i => a[i] === SAU ? SAU : undefined); } }
+  // Arabia in the 1930s: the 1938 map still names Hejaz, Hail and the northern emirate apart; all were Saudi by 1932
+  { const k45 = Y.indexOf(1945), SAU = P('SAU'); if (k45 >= 0) { const a = POL[k45]; Y.forEach((y, j) => { if (y >= 1932 && y < 1945) { const arr = POL[j]; for (let i = 0; i < N; i++) if (a[i] === SAU) arr[i] = SAU; } }); } }
+  // Manchuria was Qing and then Chinese, apart from the Japanese puppet state of 1932-45 (which the source gives to Japan)
+  recode('Manchuria', 'CHN');
+  // Colonial rule. From the 1920 map on, the source names most colonies as the countries they later became. Each row puts a
+  // modern country's land under the power that ruled it between two years, unless a great power already holds the tile.
+  { const POWERS = new Set(['GBR', 'FRA', 'DEU', 'ITA', 'PRT', 'ESP', 'BEL', 'NLD', 'USA', 'JPN', 'TUR', 'RUS', 'SOV', 'AUS', 'NZL', 'ZAF'].map(c => G.pnames.indexOf(c)).filter(k => k >= 0));
+    const COLONIES = [
+      ['NGA', 'GBR', 1900, 1960], ['GHA', 'GBR', 1896, 1957], ['KEN', 'GBR', 1896, 1963], ['UGA', 'GBR', 1896, 1962], ['TZA', 'DEU', 1885, 1919], ['TZA', 'GBR', 1919, 1961], ['ZMB MWI', 'GBR', 1890, 1964], ['ZWE', 'GBR', 1890, 1980],
+      ['BWA LSO SWZ', 'GBR', 1885, 1966], ['SDN SDS', 'GBR', 1899, 1956], ['SLE', 'GBR', 1896, 1961], ['GMB', 'GBR', 1890, 1965], ['SOM', 'ITA', 1890, 1960], ['SOL', 'GBR', 1885, 1960], ['ERI', 'ITA', 1890, 1941], ['ERI', 'GBR', 1941, 1952],
+      ['ERI', 'ETH', 1952, 1993], ['SEN MLI BFA NER TCD CAF COG GAB CIV GIN BEN MRT MDG', 'FRA', 1896, 1960], ['DJI', 'FRA', 1885, 1977], ['TGO CMR', 'DEU', 1885, 1916], ['TGO CMR', 'FRA', 1916, 1960], ['COD', 'BEL', 1885, 1960],
+      ['RWA BDI', 'DEU', 1890, 1916], ['RWA BDI', 'BEL', 1916, 1962], ['AGO MOZ GNB', 'PRT', 1885, 1975], ['NAM', 'DEU', 1885, 1916], ['NAM', 'ZAF', 1916, 1990], ['GNQ', 'ESP', 1885, 1968], ['MMR', 'GBR', 1885, 1948], ['LKA', 'GBR', 1815, 1948],
+      ['MYS BRN', 'GBR', 1896, 1957], ['SGP', 'GBR', 1830, 1965], ['HKG', 'GBR', 1842, 1997], ['PNG', 'AUS', 1906, 1975], ['PHL', 'USA', 1899, 1946], ['VNM', 'FRA', 1885, 1945], ['LAO', 'FRA', 1896, 1953], ['KHM', 'FRA', 1866, 1953],
+      ['TWN', 'JPN', 1896, 1945], ['KOR PRK', 'JPN', 1910, 1945], ['TLS', 'PRT', 1700, 1975], ['FJI SLB VUT', 'GBR', 1885, 1975], ['NCL', 'FRA', 1860, 9999], ['WSM', 'NZL', 1919, 1962]];
+    const yrs = new Set(); for (const [, , a, b] of COLONIES) { if (a > 1700) yrs.add(a); if (b < 2061) yrs.add(b); }
+    [...yrs].sort((a, b) => a - b).forEach(add);
+    for (const [codes, power, y0, y1] of COLONIES) { const own = inC(...codes.split(' ')), pw = P(power);
+      Y.forEach((y, j) => { if (y < y0 || y >= y1) return; const arr = POL[j]; for (let i = 0; i < N; i++) if (own(i) && TER[i] >= 3 && !POWERS.has(arr[i])) arr[i] = pw; }); }
+    // Indochina was French, not Japanese, on the 1938 map
+    { const ic = inC('VNM', 'LAO', 'KHM'), FRA = P('FRA'); Y.forEach((y, j) => { if (y >= 1896 && y < 1945) { const arr = POL[j]; for (let i = 0; i < N; i++) if (ic(i) && arr[i] === JPN) arr[i] = FRA; } }); } }
   // India and Pakistan: the source's 1945 map already shows them independent; that came in August 1947
   { const k45 = Y.indexOf(1945), IND = P('IND'), PAK = P('PAK');
     if (k45 >= 0) { const orig = POL[k45].slice(), raj = i => orig[i] === IND || orig[i] === PAK;
