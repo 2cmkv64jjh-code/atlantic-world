@@ -215,7 +215,21 @@ function updateLabels() {
     el.children[4].textContent = tag; el.children[4].style.display = tag ? '' : 'none'; el.classList.toggle('newc', tag.startsWith('New city'));
     el.onclick = () => { view.sel = c.h; showCity(c); requestRender(); }; k++; }
   for (let j = k; j < pool.length; j++) pool[j].style.display = 'none'; labelPrev = shown;
+  // battlefields: small banners in the same label system, newest first, never over a city name
+  let kb = 0; if (LAYERS.battles && typeof BATTLES !== 'undefined' && dist < 9000) { const maxB = dist < 2500 ? 14 : dist < 5000 ? 9 : 5;
+    const bs = BATTLES.filter(b => t >= b[1]).sort((a, b) => b[1] - a[1]);
+    for (const b of bs) { if (kb >= maxB) break; const [x, z] = projectLL(b[3], b[2]), j = pickHex(x, z), g0 = Math.max(0, j >= 0 ? TOP[j] : 0);
+      tmpP.set(x, g0 + R * 0.75, z).project(camera); if (tmpP.z > 1 || Math.abs(tmpP.x) > 1.05 || Math.abs(tmpP.y) > 1.05) continue;
+      const txt = `${b[0]} ${b[1]}`, bw = txt.length * 6.1 + 30, sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, bx = sx - bw / 2; let by = NaN;
+      for (const dy of [-16, 8, -36]) { const y0 = sy + dy; if (y0 < hudB || ui.some(r => bx < r[2] && bx + bw > r[0] && y0 < r[3] && y0 + 15 > r[1])) continue; // above the marker, else below it, else higher up
+        if (placed.some(q => bx < q[0] + q[2] && bx + bw > q[0] && y0 < q[1] + 17 && y0 + 15 > q[1] - q[3])) continue; by = y0; break; }
+      if (isNaN(by)) continue; placed.push([bx, by, bw, 0]);
+      let el = bpool[kb]; if (!el) { el = document.createElement('div'); el.className = 'l3 lbt'; el.innerHTML = '<i>⚔</i><b></b>'; labelBox.appendChild(el); bpool[kb] = el; }
+      el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`; el.children[1].textContent = txt; el.title = `${b[0]}, ${b[1]}: ${b[4]}`; el.classList.toggle('fresh', t - b[1] < 3);
+      el.onclick = () => { if (window.toast) toast(`⚔ ${b[0]}, ${b[1]} — ${b[4]}`); }; kb++; } }
+  for (let j = kb; j < bpool.length; j++) bpool[j].style.display = 'none';
 }
+const bpool = [];
 
 // ---------- frame ----------
 let needs = true;
@@ -381,7 +395,7 @@ function updateRailLines(t) {
 }
 // glowing route lines with light pulses running along them (the layers panel turns them on and off)
 const LAYERS = (() => { try { return Object.assign({ rail: 1, road: 1, sea: 1, air: 1, night: 0, power: 0, battles: 0 }, JSON.parse(localStorage.getItem('aw-layers') || '{}')); } catch (e) { return { rail: 1, sea: 1, air: 1 }; } })();
-window.setLayer = (k, on) => { LAYERS[k] = on ? 1 : 0; try { localStorage.setItem('aw-layers', JSON.stringify(LAYERS)); } catch (e) {} railKey = ''; seaKey = ''; airKey = ''; nightKey = ''; groundKey = ''; pwKey = ''; pwLineKey = ''; canalKey = ''; needs = true; if (k === 'night' && scene) { applyNight(); updateNight(view.year); requestRender(); } window.drawLayersUI && drawLayersUI(); };
+window.setLayer = (k, on) => { LAYERS[k] = on ? 1 : 0; try { localStorage.setItem('aw-layers', JSON.stringify(LAYERS)); } catch (e) {} railKey = ''; seaKey = ''; airKey = ''; nightKey = ''; groundKey = ''; pwKey = ''; pwLineKey = ''; canalKey = ''; needs = true; if (!active && window.draw) draw(); if (k === 'night' && scene) { applyNight(); updateNight(view.year); requestRender(); } window.drawLayersUI && drawLayersUI(); };
 window.mapLayers = () => LAYERS;
 window.netPaths = () => { ensureRails(); return { rails: railPaths, roads: roadPaths, roadOn }; };
 window.layerCounts = t => { ensureLanes(); ensureRails(); return { rail: railPaths.filter(r => t >= r.y0).length, road: roadPaths.filter(r => roadOn(r, t)).length, sea: lanePaths.filter(l => t >= l.y0 && t <= l.y1).length, air: AIR.filter((a, k) => t >= airOpen(k)).length }; };
@@ -602,7 +616,7 @@ function updateAirports(t) { if (TOP && !aptTop) { aptTop = true; APT.clear(); a
 // ---------- power stations (WRI Global Power Plant Database + landmark stations) and schematic links to the cities they serve ----------
 const PW_KIND = { C: 'tower', N: 'nuke', G: 'stack', O: 'stack', B: 'stack', H: 'dam', W: 'wind', S: 'solar' };
 const PW_COL = { C: '#55575c', N: '#eceae4', G: '#b8bcc2', O: '#8a6d4a', B: '#7d8f4a', H: '#a7b0b6', W: '#f4f4f4', S: '#22334f' };
-let pwMeshes = null, pwKey = '', pwLines = null, pwLineKey = '', canalLines = null, canalKey = '', btMesh = null, btRing = null, btSprites = [], btKey = '';
+let pwMeshes = null, pwKey = '', pwLines = null, pwLineKey = '', canalLines = null, canalKey = '', btMesh = null, btRing = null;
 function pwGeo() { const tower = () => new THREE.LatheGeometry([[1.0, 0], [0.72, 1.1], [0.62, 1.7], [0.7, 2.2]].map(([r, y]) => new THREE.Vector2(r, y)), 14); // a cooling tower's waisted shell
   return { tower: mergeGeometries([tower(), new THREE.CylinderGeometry(0.12, 0.16, 3.2, 8).translate(1.3, 1.6, 0), new THREE.BoxGeometry(1.2, 0.7, 0.9).translate(-1.2, 0.35, 0)]),
     nuke: mergeGeometries([tower().translate(-0.95, 0, 0), tower().translate(0.95, 0, 0), new THREE.SphereGeometry(0.55, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0, 1.3)]), // twin towers and a reactor dome
@@ -613,14 +627,15 @@ function pwGeo() { const tower = () => new THREE.LatheGeometry([[1.0, 0], [0.72,
 function pwOn(e, t) { return t >= e[4] && (!e[5] || t < e[5]); }
 function updatePower(t) {
   if (typeof POWER === 'undefined') return;
-  if (!pwMeshes) { const G_ = pwGeo(); pwMeshes = {}; for (const k in G_) { const m = new THREE.InstancedMesh(G_[k], new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.1 }), 900); m.count = 0; m.castShadow = true; m.frustumCulled = false; scene.add(m); pwMeshes[k] = m; } const ring = new THREE.InstancedMesh(new THREE.RingGeometry(1.9, 2.5, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd84d', transparent: true, opacity: 0.85, depthWrite: false }), 1200); ring.count = 0; ring.frustumCulled = false; ring.renderOrder = 2; scene.add(ring); pwMeshes.ring = ring; } // a glowing ring marks each station
+  if (!pwMeshes) { const G_ = pwGeo(); pwMeshes = {}; for (const k in G_) { const m = new THREE.InstancedMesh(G_[k], new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.1 }), 900); m.count = 0; m.castShadow = true; m.frustumCulled = false; scene.add(m); pwMeshes[k] = m; } const ring = new THREE.InstancedMesh(new THREE.RingGeometry(2.0, 2.28, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd84d', transparent: true, opacity: 0.6, depthWrite: false }), 1200); ring.count = 0; ring.frustumCulled = false; ring.renderOrder = 2; scene.add(ring); pwMeshes.ring = ring; } // a glowing ring marks each station
   const on = !!LAYERS.power, yk = Math.floor(t); for (const k in pwMeshes) pwMeshes[k].visible = on;
   const key = on + ':' + yk + (TOP ? 'T' : ''); if (key === pwKey) return; pwKey = key; if (!on) { if (pwLines) pwLines.visible = false; return; }
-  const n = {}, col = new THREE.Color(); for (const k in pwMeshes) n[k] = 0;
+  const n = {}, col = new THREE.Color(); for (const k in pwMeshes) n[k] = 0; pwEmit.length = 0;
   for (const e of POWER) { if (!pwOn(e, t)) continue; const k = PW_KIND[e[3]] || 'stack', m = pwMeshes[k]; if (n[k] >= 900) continue;
     const [x, z] = projectLL(e[1], e[0]), j = pickHex(x, z), g = TOP && j >= 0 ? TOP[j] : 0, sz = R * 0.3 * Math.max(0.55, Math.min(1.7, 0.75 + 0.33 * Math.log10(Math.max(1, e[2]) / 300)));
     tmpM.compose(tmpP.set(x, g + 0.05, z), tmpQ.setFromAxisAngle(UPV, (hashStr(e[6]) % 360) * Math.PI / 180), tmpS.set(sz, sz, sz)); m.setMatrixAt(n[k], tmpM); m.setColorAt(n[k], col.set(PW_COL[e[3]] || '#999')); n[k]++;
-    if (n.ring < 1200) { tmpM.compose(tmpP.set(x, g + 0.4, z), tmpQ, tmpS); pwMeshes.ring.setMatrixAt(n.ring++, tmpM); } }
+    if (n.ring < 1200) { tmpM.compose(tmpP.set(x, g + 0.4, z), tmpQ, tmpS); pwMeshes.ring.setMatrixAt(n.ring++, tmpM); }
+    if (k === 'tower' || k === 'nuke') pwEmit.push([x, g + sz * 2.2, z, sz]); }
   for (const k in pwMeshes) { const m = pwMeshes[k]; m.count = n[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   // schematic links: each station to the nearest city of 50,000+ that year (not surveyed line routes)
   const lk = Math.floor(t / 5); if (lk !== pwLineKey || !pwLines) { pwLineKey = lk; pwLines = rebuild(pwLines, () => { const segs = [], big = CITIES.filter(c => cityPop(c, t) >= 50);
@@ -630,27 +645,41 @@ function updatePower(t) {
     return segs.length ? flowLines(segs, t < 1950 ? '#ffb45a' : '#ffd84d', R * 2.5, R * 3, 0.7) : null; }); }
   if (pwLines) pwLines.visible = on; }
 // ---------- battlefields: positions from OpenStreetMap (historic=battlefield) where tagged, each from its year, pulsing while recent ----------
-function btLabel(text) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = 96; g.font = '600 44px Cinzel, Georgia, serif'; const w = Math.min(500, g.measureText(text).width + 48);
-  g.fillStyle = 'rgba(40,10,10,.78)'; g.beginPath(); g.roundRect((512 - w) / 2, 14, w, 68, 34); g.fill(); g.strokeStyle = '#e06a4a'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#ffe9d6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 50);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true })); sp.scale.set(R * 3.2, R * 0.6, 1); sp.renderOrder = 5; return sp; }
 function updateBattles(t, time) {
   if (typeof BATTLES === 'undefined') return; const on = !!LAYERS.battles;
-  if (!btMesh) { btMesh = new THREE.InstancedMesh(mergeGeometries([new THREE.CylinderGeometry(0.18, 0.3, 1.6, 6).translate(0, 0.8, 0), new THREE.ConeGeometry(0.34, 0.5, 6).translate(0, 1.85, 0)]), new THREE.MeshStandardMaterial({ color: '#b8322a', roughness: 0.5, metalness: 0.2 }), BATTLES.length); btMesh.frustumCulled = false; btMesh.castShadow = true; scene.add(btMesh);
+  if (!btMesh) { btMesh = new THREE.InstancedMesh(mergeGeometries([new THREE.CylinderGeometry(0.18, 0.3, 1.6, 6).translate(0, 0.8, 0), new THREE.ConeGeometry(0.34, 0.5, 6).translate(0, 1.85, 0)]), new THREE.MeshStandardMaterial({ color: '#8f2a22', roughness: 0.6, metalness: 0.15 }), BATTLES.length); btMesh.frustumCulled = false; btMesh.castShadow = true; scene.add(btMesh);
     btRing = new THREE.InstancedMesh(new THREE.RingGeometry(1.0, 1.35, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff5a3c', transparent: true, opacity: 0.9, depthWrite: false }), BATTLES.length); btRing.frustumCulled = false; scene.add(btRing);
-    btSprites = BATTLES.map(b => { const sp = btLabel(`⚔ ${b[0]} ${b[1]}`); sp.visible = false; scene.add(sp); return sp; }); }
-  btMesh.visible = btRing.visible = on; const near = camera.position.distanceTo(controls.target) < 5200;
-  let n = 0, nr = 0; const sz = R * 0.45;
-  BATTLES.forEach((b, i) => { const vis = on && t >= b[1], sp = btSprites[i]; sp.visible = vis && near; if (!vis) return;
+  }
+  btMesh.visible = btRing.visible = on;
+  let n = 0, nr = 0; const sz = R * 0.26;
+  BATTLES.forEach((b, i) => { const vis = on && t >= b[1]; if (!vis) return;
     const [x, z] = projectLL(b[3], b[2]), j = pickHex(x, z), g = Math.max(0, TOP && j >= 0 ? TOP[j] : 0);
     tmpM.compose(tmpP.set(x, g, z), tmpQ.identity(), tmpS.set(sz, sz, sz)); btMesh.setMatrixAt(n++, tmpM);
     const age = t - b[1]; if (age < 3) { const pulse = 1 + 0.35 * Math.sin(time * 4); tmpM.compose(tmpP.set(x, g + 0.3, z), tmpQ.identity(), tmpS.set(sz * 1.4 * pulse, 1, sz * 1.4 * pulse)); btRing.setMatrixAt(nr++, tmpM); } // recent: a pulsing ring
-    sp.position.set(x, g + R * 1.2, z); });
+  });
   btMesh.count = n; btRing.count = nr; btMesh.instanceMatrix.needsUpdate = true; btRing.instanceMatrix.needsUpdate = true; }
+// ---------- steam over cooling towers and smoke over a battle being fought: soft puffs that rise, swell and thin out ----------
+const pwEmit = []; let puffSteam = null, puffSmoke = null, puffFlash = null;
+function updatePuffs(t, time) {
+  if (!puffSteam) { const geo = new THREE.IcosahedronGeometry(1, 1), mk = (c, o, n) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false }), n); m.count = 0; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); return m; };
+    puffSteam = mk('#f4f6f8', 0.5, 480); puffSmoke = mk('#4a4744', 0.55, 160); puffFlash = mk('#ffb347', 0.95, 40); }
+  const dist = camera.position.distanceTo(controls.target), cx = controls.target.x, cz = controls.target.z, night = LAYERS.night ? 0.45 : 1; puffSteam.material.opacity = 0.5 * night;
+  let n = 0; if (LAYERS.power && dist < 4200) { const reach = dist * 1.3; for (const [x, y, z, sz] of pwEmit) { if (n >= 476 || Math.abs(x - cx) > reach || Math.abs(z - cz) > reach) continue;
+      for (let k = 0; k < 4; k++) { const ph = (time * 0.11 + k / 4 + (x * 0.013 + z * 0.007) % 1) % 1, s = sz * (0.45 + ph * 1.5) * (1 - ph * ph * 0.55); // rise, swell, then thin away
+        tmpM.compose(tmpP.set(x + ph * sz * 2.4, y + ph * sz * 4.2, z + Math.sin(ph * 5 + k) * sz * 0.25), tmpQ.identity(), tmpS.set(s, s * 0.8, s)); puffSteam.setMatrixAt(n++, tmpM); } } }
+  puffSteam.count = n; puffSteam.instanceMatrix.needsUpdate = true;
+  let ns = 0, nf = 0; if (LAYERS.battles && typeof BATTLES !== 'undefined' && dist < 6000) for (const b of BATTLES) { const age = t - b[1]; if (age < 0 || age >= 1.5 || ns >= 152) continue; // the year it is fought
+      const [x, z] = projectLL(b[3], b[2]), j = pickHex(x, z), g = Math.max(0, TOP && j >= 0 ? TOP[j] : 0), h = hashStr(b[0]);
+      for (let k = 0; k < 8; k++) { const a = (h % 628) / 100 + k * 2.4, rr = R * (0.25 + (k % 3) * 0.18), ph = (time * 0.16 + k / 8) % 1, s = R * (0.1 + ph * 0.3) * (1 - ph * 0.4);
+        tmpM.compose(tmpP.set(x + Math.cos(a) * rr + ph * R * 0.35, g + R * 0.1 + ph * R * 0.9, z + Math.sin(a) * rr), tmpQ.identity(), tmpS.set(s, s * 0.85, s)); puffSmoke.setMatrixAt(ns++, tmpM);
+        if (k < 3 && nf < 40) { const fl = Math.sin(time * 9 + k * 2.1 + h) > 0.82 ? 1 : 0; if (fl) { const fs = R * 0.07; tmpM.compose(tmpP.set(x + Math.cos(a) * rr, g + R * 0.1, z + Math.sin(a) * rr), tmpQ.identity(), tmpS.set(fs, fs, fs)); puffFlash.setMatrixAt(nf++, tmpM); } } } } // cannon flashes
+  puffSmoke.count = ns; puffFlash.count = nf; puffSmoke.instanceMatrix.needsUpdate = true; puffFlash.instanceMatrix.needsUpdate = true;
+  if (n || ns) needs = true; }
 window.battleCounts = t => typeof BATTLES === 'undefined' ? 0 : BATTLES.filter(b => t >= b[1]).length;
 window.canalCounts = t => typeof CANALS === 'undefined' ? 0 : CANALS.filter(c => t >= c[1] && (!c[2] || t < c[2])).length;
-window.powerCounts = t => { if (typeof POWER === 'undefined') return { n: 0, gw: 0 }; let n = 0, mw = 0; for (const e of POWER) if (pwOn(e, t)) { n++; mw += e[2]; } return { n, gw: Math.round(mw / 1000) }; };
+window.powerCounts = t => { if (typeof POWER === 'undefined') return { n: 0, gw: 0 }; let n = 0, mw = 0; for (const e of POWER) if (pwOn(e, t)) { n++; mw += e[2]; } return { n, gw: Math.round(mw / 1000), mw: Math.round(mw) }; };
 function updateTransport(time) {
-  if (!trainMesh) return; const t = view.year; updateBattles(t, time); if (railPaths) retime(); updateRailLines(t); updateRouteLines(t); for (const m of flowMats) m.uniforms.uT.value = time;
+  if (!trainMesh) return; const t = view.year; updateBattles(t, time); updatePuffs(t, time); if (railPaths) retime(); updateRailLines(t); updateRouteLines(t); for (const m of flowMats) m.uniforms.uT.value = time;
   const dist = camera.position.distanceTo(controls.target), near = dist < 4500; // small traffic is only drawn when close enough to see it
   trainMesh.visible = hsrMesh.visible = !!LAYERS.rail; if (aptMesh) aptMesh.visible = !!LAYERS.air; [wagonMesh, carMesh, truckMesh].forEach(m => m.visible = !!LAYERS.road && near); planeMesh.visible = propMesh.visible = !!LAYERS.air;
   [shipSail, shipSteam, shipBox].forEach(m => m && (m.visible = !!LAYERS.sea));
@@ -727,6 +756,7 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && follow) ride
 function frame(now) {
   if (!active) return; raf = requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
+  if (document.body.classList.contains('mode-start') && !introOn) { const off = camera.position.clone().sub(controls.target); off.applyAxisAngle(camera.up, dt * 0.012); camera.position.copy(controls.target).add(off); needs = true; } // the title screen: the map turns slowly
   // keyboard pan / rotate
   if (Object.keys(keys).length) { const d = camera.position.distanceTo(controls.target) * dt * 0.9, fw = new THREE.Vector3(), rt = new THREE.Vector3();
     camera.getWorldDirection(fw); fw.y = 0; fw.normalize(); rt.crossVectors(fw, camera.up).normalize(); const mv = new THREE.Vector3();

@@ -481,6 +481,22 @@ function drawNow() {
     if (L.rail) for (const r of NP.rails) { if (t < r.y0) continue; g.strokeStyle = r.hsr ? 'rgba(235,238,244,.95)' : 'rgba(45,38,34,.9)'; g.lineWidth = Math.max(1.2, R * s * .09); line(r);
       if (!r.hsr && R * s >= 6) { g.strokeStyle = 'rgba(220,210,190,.7)'; g.lineWidth = Math.max(.6, R * s * .03); g.setLineDash([2, 4]); line(r); g.setLineDash([]); } }
   } catch (err) {} }
+  // canals, power stations and battlefields (the same data as the 3D map's layers)
+  battleLabels.length = 0;
+  if (view.lens === 'political' || view.lens === 'terrain') { try { const L = window.mapLayers ? mapLayers() : {}, t = view.year, zs = R * s, P2 = (lo, la) => { const [x, z] = projectLL(lo, la); return [x * s - ox, z * s - oy]; };
+    if (L.sea && typeof CANALS !== 'undefined' && zs >= 2.2) { g.lineCap = 'round'; g.lineJoin = 'round'; for (const c of CANALS) { if (t < c[1] || (c[2] && t >= c[2])) continue;
+        g.beginPath(); c[3].forEach(([la, lo], k) => { const [px, py] = P2(lo, la); k ? g.lineTo(px, py) : g.moveTo(px, py); });
+        g.strokeStyle = 'rgba(16,40,70,.9)'; g.lineWidth = Math.max(2.2, zs * .17); g.stroke(); g.strokeStyle = '#6cc0ff'; g.lineWidth = Math.max(1.1, zs * .09); g.stroke(); } }
+    if (L.power && typeof POWER !== 'undefined' && zs >= 2.2) { const PC = { C: '#3b3d42', N: '#f2efe6', G: '#c5c9cf', O: '#9a7a52', B: '#8a9c55', H: '#6fb5e8', W: '#ffffff', S: '#ffd84d' };
+      for (const e of POWER) { if (t < e[4] || (e[5] && t >= e[5])) continue; const [px, py] = P2(e[1], e[0]); if (px < -8 || py < -8 || px > VW + 8 || py > VH + 8) continue;
+        const r = Math.max(1.6, Math.min(6, zs * .12 * (0.7 + 0.3 * Math.log10(Math.max(10, e[2]) / 100)))); g.beginPath(); g.arc(px, py, r + 1.2, 0, 6.2832); g.fillStyle = 'rgba(255,216,77,.9)'; g.fill(); g.beginPath(); g.arc(px, py, r, 0, 6.2832); g.fillStyle = PC[e[3]] || '#999'; g.fill(); } }
+    if (L.battles && typeof BATTLES !== 'undefined') { const lab = zs >= 5.5; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const b of BATTLES) { if (t < b[1]) continue; const [px, py] = P2(b[3], b[2]); if (px < -20 || py < -20 || px > VW + 20 || py > VH + 20) continue; const fresh = t - b[1] < 3, r = Math.max(3.2, Math.min(8, zs * .22));
+        if (fresh) { g.beginPath(); g.arc(px, py, r * 2.1, 0, 6.2832); g.strokeStyle = 'rgba(255,100,70,.8)'; g.lineWidth = 1.6; g.stroke(); }
+        g.beginPath(); g.moveTo(px, py - r); g.lineTo(px + r, py); g.lineTo(px, py + r); g.lineTo(px - r, py); g.closePath(); g.fillStyle = '#a3261d'; g.fill(); g.strokeStyle = '#ffe1d4'; g.lineWidth = 1; g.stroke();
+        g.strokeStyle = '#ffe1d4'; g.lineWidth = Math.max(.9, r * .16); g.beginPath(); g.moveTo(px - r * .42, py - r * .42); g.lineTo(px + r * .42, py + r * .42); g.moveTo(px + r * .42, py - r * .42); g.lineTo(px - r * .42, py + r * .42); g.stroke(); // crossed swords
+        if (lab) battleLabels.push([`${b[0]} ${b[1]}`, px, py, r, b[1]]); } }
+  } catch (err) {} }
   // real mines, oilfields, wind and solar farms (the 3D map draws them as models)
   if (window.siteEntries && R * s >= 8 && (view.lens === 'political' || view.lens === 'terrain')) {
     const z = Math.min(11, R * s * .42), IC = { coal: '⛏', iron: '⛏', oil: '🛢', rig: '🛢', wind: '🌬', owind: '🌬', solar: '☀' };
@@ -497,16 +513,21 @@ function drawNow() {
     g.beginPath(); for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 5, a2 = a + Math.PI / 5; g.lineTo(x + Math.cos(a) * z, y + Math.sin(a) * z); g.lineTo(x + Math.cos(a2) * z * .45, y + Math.sin(a2) * z * .45); } g.closePath(); g.fill(); g.stroke();
     if (s > 0.22) { const ly = y + z + 11; if (!wl.some(p => Math.abs(p[0] - x) < 90 && Math.abs(p[1] - ly) < 12)) { wl.push([x, ly]); g.font = '600 10px Inter,system-ui'; g.fillStyle = '#ffe9a8'; g.textAlign = 'center'; g.fillText(w.n, x, ly); } } }
   drawCities(g, s, ox, oy, t);
+  if (battleLabels.length) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 10px Cinzel, Georgia, serif'; battleLabels.sort((a, b) => b[4] - a[4]);
+    for (const [txt, px, py, r] of battleLabels) { const w = g.measureText(txt).width + 12; let done = false;
+      for (const dy of [r + 3, -r - 17, r + 19]) { const bx = px - w / 2, by = py + dy; if (cityBoxes.some(b => bx < b[0] + b[2] && bx + w > b[0] && by < b[1] + 16 && by + 14 > b[1])) continue;
+        cityBoxes.push([bx, by, w]); g.fillStyle = 'rgba(35,14,12,.9)'; roundRect(g, bx, by, w, 14, 3); g.fill(); g.strokeStyle = 'rgba(224,106,74,.6)'; g.lineWidth = 1; g.stroke(); g.fillStyle = '#ffd9c9'; g.fillText(txt, px, by + 7.5); done = true; break; } } }
   // selection
   if (view.sel != null) { const i = view.sel, x = HX[i] * s - ox, y = HY[i] * s - oy; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); hexPath(g, x, y, R * s); g.stroke(); }
   drawMiniLegend();
 }
 function uiBoxes() { // the on-screen interface, so map names are never drawn underneath it (shared with the 3D labels' rule)
   const out = []; for (const el of document.querySelectorAll('#layers button, #top > *, .side, #ride, .lens, #bottom > :not(#lenses), .zoom, #toasts > *, #start > * > *')) { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue; const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push([r.left - 4, r.top - 4, r.right + 4, r.bottom + 4]); } return out; }
+const battleLabels = []; let cityBoxes = [];
 function drawCities(g, s, ox, oy, t) {
   const list = []; for (const c of CITIES) { const p = cityPop(c, t); if (p >= 1) list.push([c, p]); }
   list.sort((a, b) => b[1] - a[1]);
-  const placed = []; const showN = s < 0.06 ? 14 : s < 0.1 ? 30 : s < 0.2 ? 70 : 200;
+  const placed = []; cityBoxes = placed; const showN = s < 0.06 ? 14 : s < 0.1 ? 30 : s < 0.2 ? 70 : 200;
   const vis = [], si = snapIndex(t), cr = g.canvas.getBoundingClientRect(), ui = uiBoxes().map(b => [b[0] - cr.left, b[1] - cr.top, b[2] - cr.left, b[3] - cr.top]);
   for (const [c, p] of list) { // dots first, smallest on top of nothing: every name is drawn after every dot
     const x = c.x * s - ox, y = c.y * s - oy; if (x < -60 || y < -30 || x > VW + 60 || y > VH + 30) continue;
