@@ -570,3 +570,10 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 - Great Britain as a player starts at 8.7M (GB, Ireland and colonies; real GB and Ireland ~8.9M), down from 11.7M.
 - First load of the public site was checked: 0.68 MB compressed, playable in ~1.6 s. 3D city detail (geo/) loads only when a city is opened.
 - Tools: `country_series.py` (each country's series by year), `load_size_check.py` (what the public site downloads).
+
+## Round: the Czech lands, Naples and Sicily
+- `POP_FIX` CZE: the series was a smooth line. It now follows the censuses of the Czech lands: 2.5M (1700), 3.1M (1754), 4.6M (1800), 7.6M (1869), 9.4M (1900), 10.7M (1930), 11.1M (1940), then 8.9M after the expulsions (1950).
+- Naples and Sicily are Spanish in 1700 (the source had Naples Austrian and Sicily Savoyard). Sicily goes to Austria in 1720 (the swap for Sardinia). Both go to the Bourbon Kingdom of the Two Sicilies in 1735 (new snapshot); the source kept Naples Austrian until 1783.
+- The Spanish Netherlands (Brussels) are Spain's in 1700 (the source labelled them "Luxembourg").
+- Habsburg Austria: 6.7M in 1700, 17.8M in 1750 (real ~18M with the Netherlands and Lombardy), 23.7M in 1800.
+- Checks: techpace AUT and ESP clean; share_tune 1.02; no new flicker before 1850. Tools: `italy_owners.py`, `austria_pop_check.py`.

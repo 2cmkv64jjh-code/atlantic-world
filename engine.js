@@ -112,6 +112,12 @@ async function loadData() {
             for (const y of Y.filter(y => y >= 1700 && y < 1870)) { const own = (y < 1792 || (y >= 1815 && y < 1860)) ? SA : FRA(y) >= 0 ? FRA(y) : FRA(1800);
               edit(y, (i, v, l) => CTY[i] === fra && savoy(l) && v >= 0 && v !== own ? own : undefined); } // Nice and Savoy: Savoyard, French 1792–1814, French for good from 1860
             for (const y of Y.filter(y => y < 1815)) { const be = pidAt(y, 7.45, 46.95); if (be >= 0) edit(y, (i, v) => CTY[i] === che && v === SA ? be : undefined); } } } // Geneva was a free republic allied to the Swiss
+        { // Naples and Sicily: Spanish in 1700; Naples Austrian from 1714, Sicily Savoyard 1713–20 then Austrian; both to the Spanish Bourbons in 1735. The Spanish Netherlands were Spain's in 1700
+          const TS = G.pnames.indexOf('Kingdom of the Two Sicilies'), LX = G.pnames.indexOf('Luxembourg'), SPN = pidAt(1700, -3.7, 40.42), k83b = Y.indexOf(1783);
+          if (TS >= 0 && SPN >= 0 && k83b >= 0) { const NAP = new Set(); for (let i = 0; i < N; i++) if (POL[k83b][i] === TS) NAP.add(i); const sic = l => box(l, 12.3, 15.7, 36.6, 38.4);
+            edit(1700, (i, v) => NAP.has(i) || (LX >= 0 && v === LX) ? SPN : undefined);
+            edit(1720, (i, v, l) => NAP.has(i) && sic(l) ? AU : undefined); // Sicily to Austria, Sardinia to Savoy
+            add(1735, (i, v) => NAP.has(i) ? TS : undefined); } } // the Bourbon kingdom of Naples and Sicily
         { let WE = G.pnames.indexOf('Kingdom of Westphalia'); if (WE < 0) { G.pnames.push('Kingdom of Westphalia'); WE = G.pnames.length - 1; } const deu = C('DEU');
           edit(1807, (i, v, l) => CTY[i] === deu && v === PR && l[0] < 11.7 ? WE : undefined); } } } // Tilsit: Prussia's lands west of the Elbe (Magdeburg, Halle, Ravensberg) go to Napoleon's Kingdom of Westphalia
     edit(1815, (i, v, l) => fla(CTY[i], l) || wfl(CTY[i], l) ? ESP : undefined);
@@ -165,8 +171,10 @@ async function loadData() {
   // Population series corrections, applied once at load: [year, factor] points, linear between, 1 after the last
   //  DEU: before 1945 the series counts the German Empire of 1913 (Posen, Silesia, East and West Prussia, Pomerania beyond the Oder, Alsace-Lorraine),
   //       which are present-day Poland, Russia and France here and carry their own people
+  //  CZE: the series is a smooth line; the censuses of the Czech lands run 2.5M (1700), 4.6M (1800), 7.6M (1869), 9.4M (1900), 10.7M (1930), then 8.9M after the expulsions (1950)
   //  GBR: before 1800 the series runs well above the censuses and estimates for Great Britain and Northern Ireland (6.9M in 1700, 7.9M in 1750, 11.3M in 1800)
-  const POP_FIX = { DEU: [[1700, .73], [1870, .74], [1913, .79], [1919, .84], [1938, .86], [1946, 1]], GBR: [[1700, .70], [1750, .72], [1800, .92], [1830, .96], [1850, 1]] };
+  const POP_FIX = { DEU: [[1700, .73], [1870, .74], [1913, .79], [1919, .84], [1938, .86], [1946, 1]], GBR: [[1700, .70], [1750, .72], [1800, .92], [1830, .96], [1850, 1]],
+    CZE: [[1700, .65], [1750, .66], [1800, .83], [1850, 1.09], [1870, 1.15], [1890, 1.22], [1900, 1.27], [1910, 1.31], [1920, 1.26], [1930, 1.29], [1940, 1.3], [1946, 1.0], [1950, 1]] };
   for (const code in POP_FIX) { const d = S.countries[code], B = POP_FIX[code]; if (!d || !d.pop || d._fixed) continue; d._fixed = 1; const end = B[B.length - 1][0];
     d.pop = d.pop.map((v, i) => { const y = YRS0 + i * YSTEP; let f = 1; if (y < end) { f = B[0][1]; for (let k = 1; k < B.length; k++) if (y >= B[k - 1][0]) f = y >= B[k][0] ? B[k][1] : B[k - 1][1] + (B[k][1] - B[k - 1][1]) * (y - B[k - 1][0]) / (B[k][0] - B[k - 1][0]); } return v * f; }); }
   CINFO = CTAB.map(code => ({ code, n: 0, s: S.countries[code] }));
