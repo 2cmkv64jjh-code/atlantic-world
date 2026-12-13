@@ -226,7 +226,7 @@ function updateLabels() {
       if (isNaN(by)) continue; placed.push([bx, by, bw, 0]);
       let el = bpool[kb]; if (!el) { el = document.createElement('div'); el.className = 'l3 lbt'; el.innerHTML = '<i>⚔</i><b></b>'; labelBox.appendChild(el); bpool[kb] = el; }
       el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`; el.children[1].textContent = txt; el.title = `${b[0]}, ${b[1]}: ${b[4]}`; el.classList.toggle('fresh', t - b[1] < 3);
-      el.onclick = () => { if (window.toast) toast(`⚔ ${b[0]}, ${b[1]} — ${b[4]}`); }; kb++; } }
+      el.onclick = () => { if (window.openBattle) openBattle(b[0]); }; kb++; } }
   for (let j = kb; j < bpool.length; j++) bpool[j].style.display = 'none';
 }
 const bpool = [];
@@ -755,6 +755,7 @@ function followStep(dt) { if (rideRing) rideRing.visible = !!(follow && follow.h
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && follow) ride(null); });
 function frame(now) {
   if (!active) return; raf = requestAnimationFrame(frame);
+  if (window.BV_OPEN) { t0 = now; return; } // a battle scene covers the map: leave the processor to it
   const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
   if (document.body.classList.contains('mode-start') && !introOn) { const off = camera.position.clone().sub(controls.target); off.applyAxisAngle(camera.up, dt * 0.012); camera.position.copy(controls.target).add(off); needs = true; } // the title screen: the map turns slowly
   // keyboard pan / rotate

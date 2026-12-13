@@ -613,3 +613,13 @@ Problems found in the earlier work and fixed:
 New art:
 - Steam rises from cooling towers (coal and nuclear) when zoomed in; a battle in its year smokes and flashes with cannon fire.
 Checks: playtest.py to 1937 clean, techpace FRA/USA clean, phone first turns clean, 0.17 ms per frame of traffic. Tools: `visual_audit.py`, `flat_layers_check.py`.
+
+## Battle scenes, street walks and a new trailer (13 Dec 2026)
+
+- **Battle scenes.** Every one of the 43 battles (Blenheim 1704 to Berlin 1945) opens as a scene: a parchment field map with the real terrain (rivers, ridges, towns, woods, forts), unit blocks for infantry, cavalry, artillery, ships, tanks and aircraft, and the battle replayed phase by phase with arrows, smoke where the lines meet, routs and a victor's banner. A side panel lists the two sides and their strength, **who was instrumental** (and what each did), **what decided it**, and the outcome. Open one by tapping a battlefield label (3D or flat map), from Menu → ⚔ Battles, or from the turn report.
+  - Data: `battles1.js`, `battles2.js` (`BATTLE_INFO`, `BATTLE_NATS`); view: `battleview.js` (`openBattle(name)`, `battleList()`). The 3D map pauses while a scene is open.
+- **Battles in the campaign.** When a battle falls in your turn, the turn report names it with a link to its scene; a nation that fought it gains or loses 2 stability.
+- **Street walks.** City view → Street now walks you along a real street at eye height: walk/stop, look left/right, turn round, hop to another street, back up (arrow keys/WASD/Esc, or drag to look). The walker turns round at water, dead ends and obstacles. Starting points now prefer streets with houses on both sides and never face a landmark's blank wall.
+- **Street-level facades.** The facade shader adds shop signs with lettering, shop doors, window sills, curtains, a plinth and sky reflected in the glass by day; shopfronts glow at night.
+- **Trailer remade** (36 s, Motion artifact): new scene for battle scenes, street-level inset, fresh screenshots and counts. Capture scripts: `tools/trailer_capture.py`, `tools/trailer_capture2.py`.
+- Checks: `playtest.py` to 1937 ERRS []; battle data validated (43 battles, positions in bounds); phone battle list and turn-report link tested.

@@ -591,6 +591,7 @@ function onTap(mx, my) {
   // city hit?
   let best = null, bd = 1e9; for (const c of CITIES) { if (cityPop(c, view.year) < 1) continue; const d = Math.hypot((c.x - wx) * cam.s, (c.y - wy) * cam.s); if (d < 14 && d < bd) { bd = d; best = c; } }
   for (const w of WONDERS) { if (!wonderOwner(w, view.year)) continue; const L = wonderXY(w), d = Math.hypot((L[0] - wx) * cam.s, (L[1] - wy) * cam.s); if (d < 12 && d < bd) { bd = d; best = { wonder: w }; } }
+  if (window.mapLayers && mapLayers().battles && typeof BATTLES !== 'undefined' && window.openBattle) { let bb = null, bdd = 16; for (const b of BATTLES) { if (view.year < b[1]) continue; const [bx, by] = projectLL(b[3], b[2]), d = Math.hypot((bx - wx) * cam.s, (by - wy) * cam.s); if (d < bdd && d < bd) { bdd = d; bb = b; } } if (bb) { openBattle(bb[0]); return; } } // a battlefield marker
   if (best && best.wonder) { view.sel = pickHex(...wonderXY(best.wonder)); showWonder(best.wonder); draw(); return; }
   if (best) { view.sel = best.h; showCity(best); draw(); return; }
   const i = pickHex(wx, wy); if (i < 0) return; view.sel = i; showHex(i); draw();
