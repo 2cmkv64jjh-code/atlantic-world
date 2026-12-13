@@ -57,6 +57,14 @@ function init() {
     fragmentShader: 'uniform float uTime; varying vec2 vW;\n#include <fog_pars_fragment>\nfloat h(vec2 p){ return .5*sin(p.x*.0047+uTime*.5)*sin(p.y*.0061-uTime*.37)+.3*sin((p.x*.8+p.y)*.0113+uTime*.8)+.2*sin((p.x-p.y*1.3)*.0171-uTime*.6); }\nvoid main(){ float w = h(vW); vec3 c = mix(vec3(.05,.18,.32), vec3(.12,.34,.52), .5+.25*w); c += vec3(.8,.9,1.)*smoothstep(.55,.95,w)*.05; gl_FragColor = vec4(c,.74);\n#include <fog_fragment>\n}' });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(W, Hh, 1, 1), waterMat);
   water.rotation.x = -Math.PI / 2; water.position.set(MAPW / 2, -1.5, MAPH / 2); water.renderOrder = 2; scene.add(water);
+  if (G.world) { // graticule on the sea: parallels and meridians every 30 degrees, the equator, tropics and polar circles a little brighter, and the edge of the map
+    const seg = (pts, arr) => { for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k]; if (Math.abs(a[0] - b[0]) > HW * 8) continue; arr.push(a[0], -1.1, a[1], b[0], -1.1, b[1]); } };
+    const par = la => { const p = []; for (let lo = -169; lo <= 191; lo += 2) p.push(projectLL(lo > 180 ? lo - 360 : lo, la)); return p; }, mer = lo => { const p = []; for (let la = -56; la <= 84; la += 2) p.push(projectLL(lo, la)); return p; };
+    const thin = [], bold = [];
+    for (const la of [-30, 30, 60]) seg(par(la), thin); for (let lo = -150; lo <= 180; lo += 30) seg(mer(lo), thin);
+    for (const la of [0, 23.44, -23.44, 66.56]) seg(par(la), bold); seg(mer(-168.999), bold); seg(mer(190.999 - 360), bold);
+    const mk = (arr, op) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#bfe3ff', transparent: true, opacity: op, depthWrite: false })); l.renderOrder = 2; scene.add(l); };
+    mk(thin, 0.10); mk(bold, 0.22); }
 
   buildHexes(); buildTerrainProps(); buildShips(); buildTransport(); buildImprovements(); applyNight();
   const lm = (w, c) => { const m = new LineMaterial({ linewidth: w, vertexColors: !c, color: c || 0xffffff, worldUnits: false, transparent: true, depthTest: true }); return m; };

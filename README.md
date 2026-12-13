@@ -636,3 +636,7 @@ The map now covers the whole world, and the game has 37 playable nations.
 - **Home and overseas.** A nation's people, income per person, life expectancy and literacy are those of its home territory (the land joined to its capital, one sea tile allowed). Colonies are counted apart and add half their output to production.
 - **Layers.** 219 more railway links, 70 roads, 68 air routes, 64 sea lanes (ships cross the map edge in the Pacific and pass Suez and Panama), 1,944 power stations, 12 more battle scenes (55 in all).
 - **Checks on the world build:** `playtest.py` to 1937 ERRS []; `event_check.py` BAD []; `city_scan.py` sea 0, dup 0, cty 0; `flicker_scan.py` only real changes; research pacing clean to 2060 for Britain, China and Spain. Run the tools with `PORT=8766` against a server in the world copy.
+- **Watch history** now flies the whole world in 19 stops (Mughal India 1707, Qing China 1750, the Americas 1825, Suez 1869, Africa 1900, Japan 1905, the end of empire 1947, China's coast 1985, and on to 2060).
+- **HUD.** The population chip reads "Home · +N overseas" when a nation holds colonies.
+- **Sea.** Faint meridians, parallels, the tropics and the map edge are drawn on the 3D sea.
+- Final checks before release: `playtest.py` to 1937 ERRS [] on the finished build; all 37 nations start and play three turns; all 55 battle scenes open; tour and phone HUD checked.
