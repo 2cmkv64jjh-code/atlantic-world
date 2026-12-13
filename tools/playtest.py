@@ -5,7 +5,7 @@ async def main():
     async with async_playwright() as pw:
         br = await pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         p = await br.new_page(viewport={'width':1440,'height':900}); errs=[]; p.on('pageerror', lambda e: errs.append(str(e)[:300]))
-        await p.goto('http://localhost:8765/index.html'); await p.evaluate("localStorage.clear()"); await p.reload()
+        await p.goto(f'http://localhost:{__import__("os").environ.get("PORT", "8765")}/index.html'); await p.evaluate("localStorage.clear()"); await p.reload()
         await p.wait_for_function("typeof CITIES!=='undefined' && window.V3", timeout=120000); await p.wait_for_timeout(5000)
         await p.evaluate("newGame('CAN')"); await p.wait_for_timeout(2000)
         k=[0]; log=[]

@@ -342,3 +342,190 @@ const WORLD_COLORS = { CHN: '#d4a017', JPN: '#c8475a', KOR: '#5b8fd6', PRK: '#a0
   BOL: '#5fb08a', ECU: '#d19a3a', PRY: '#d15f8a', URY: '#6fb6d6', ZAF: '#4fae8a', IDN: '#d15a3a', SAU: '#3f8a4f' };
 if (typeof ERA_NAMES !== 'undefined') for (const k in WORLD_ERA_NAMES) if (!ERA_NAMES[k]) ERA_NAMES[k] = WORLD_ERA_NAMES[k];
 if (typeof POLITY_COLORS !== 'undefined') for (const k in WORLD_COLORS) if (!POLITY_COLORS[k]) POLITY_COLORS[k] = WORLD_COLORS[k];
+
+// ---------- border corrections for the wider world ----------
+// The source maps are snapshots decades apart. Each fix below adds the year a real change happened (cloned from the
+// snapshot before it) or edits a snapshot, and carries forward until the next source map takes over.
+const WORLD_SRC_YEARS = [1700, 1715, 1783, 1800, 1815, 1878, 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1994, 2000, 2010];
+function worldBorders() {
+  if (!G.world) return;
+  const Y = G.years, SRC = new Set(WORLD_SRC_YEARS), C = c => CTAB.indexOf(c);
+  const P = n => { let k = G.pnames.indexOf(n); if (k < 0) { G.pnames.push(n); k = G.pnames.length - 1; } return k; };
+  const add = y => { if (Y.includes(y)) return Y.indexOf(y); const s = snapIndex(y); Y.splice(s + 1, 0, y); POL.splice(s + 1, 0, POL[s].slice()); return s + 1; };
+  const from = (y, fn) => { const k = add(y); for (let j = k; j < Y.length && (j === k || !SRC.has(Y[j])); j++) { const a = POL[j]; for (let i = 0; i < N; i++) { const v = fn(i, a[i]); if (v !== undefined) a[i] = v; } } };
+  const before = (y, fn) => { for (let j = 0; j < Y.length && Y[j] < y; j++) { const a = POL[j]; for (let i = 0; i < N; i++) { const v = fn(i, a[i], j); if (v !== undefined) a[i] = v; } } };
+  const inC = (...codes) => { const s = new Set(codes.map(C).filter(k => k >= 0)); return i => s.has(CTY[i]); };
+  const ESP = P('ESP'), PRT = P('PRT'), GBR = P('GBR'), CHN = P('CHN'), JPN = P('JPN'), BRA = P('BRA'), ETH = P('ETH');
+  // Ethiopia is missing from the 1700 map: give it its 1715 borders
+  { const k15 = Y.indexOf(1715); if (k15 >= 0) { const a15 = POL[k15]; before(1715, (i, p) => a15[i] === ETH ? ETH : undefined); } }
+  // Taiwan was a Qing prefecture from 1683 until Japan took it in 1895
+  { const tw = inC('TWN'); before(1895, (i, p) => tw(i) && p !== JPN ? CHN : undefined); }
+  // Brazil: independent of Portugal in 1822
+  { const br = inC('BRA'); from(1822, (i, p) => br(i) && p === PRT ? BRA : undefined); }
+  // Spanish America: Chile 1818, Gran Colombia 1819-21 (it split in 1831), Peru 1824, Bolivia 1825, Uruguay 1828
+  { const chl = inC('CHL'), gc = inC('COL', 'VEN', 'ECU', 'PAN'), ven = inC('VEN'), ecu = inC('ECU'), per = inC('PER'), bol = inC('BOL'), ury = inC('URY');
+    from(1818, (i, p) => chl(i) && p === ESP ? P('CHL') : undefined);
+    from(1821, (i, p) => gc(i) && p === ESP ? P('COL') : undefined);
+    from(1824, (i, p) => per(i) && p === ESP ? P('PER') : undefined);
+    from(1825, (i, p) => bol(i) && p === ESP ? P('BOL') : undefined);
+    from(1828, (i, p) => ury(i) && (p === ESP || p === PRT || p === BRA || p === P('ARG')) ? P('URY') : undefined);
+    from(1831, (i, p) => p === P('COL') ? (ven(i) ? P('VEN') : ecu(i) ? P('ECU') : undefined) : undefined); }
+  // Australia federated in 1901; New Zealand became a dominion in 1907; the Union of South Africa formed in 1910
+  { const au = inC('AUS'), nz = inC('NZL'), za = inC('ZAF');
+    from(1901, (i, p) => au(i) && p === GBR ? P('AUS') : undefined);
+    from(1907, (i, p) => nz(i) && p === GBR ? P('NZL') : undefined);
+    from(1910, (i, p) => za(i) && p === GBR ? P('ZAF') : undefined); }
+  // India and Pakistan: the source's 1945 map already shows them independent; that came in August 1947
+  { const k45 = Y.indexOf(1945), IND = P('IND'), PAK = P('PAK');
+    if (k45 >= 0) { const orig = POL[k45].slice(), raj = i => orig[i] === IND || orig[i] === PAK;
+      for (let i = 0; i < N; i++) if (raj(i)) POL[k45][i] = GBR;
+      for (let j = k45 + 1; j < Y.length && !SRC.has(Y[j]); j++) for (let i = 0; i < N; i++) if (raj(i) && Y[j] < 1947) POL[j][i] = GBR;
+      from(1947, (i, p) => raj(i) ? orig[i] : undefined); } }
+}
+// ---------- playable nations beyond the Atlantic ----------
+const WORLD_NATIONS = [
+  { id: 'CHN', n: 'Qing China', codes: ['CHN'], start: 1700, blurb: 'The largest economy and a third of humanity under the Kangxi Emperor. Real history: a century of humiliation, then the fastest rise ever recorded.', diff: 'Hard' },
+  { id: 'JPN', n: 'Japan', codes: ['JPN'], start: 1700, blurb: 'The shogun\'s closed and peaceful realm, with one of the largest cities on Earth. Real history: it industrialised in a generation after 1868.', diff: 'Normal' },
+  { id: 'MUG', n: 'Mughal Empire → India', codes: ['MUG', 'IND'], start: 1700, blurb: 'Aurangzeb\'s empire holds a quarter of world output and is about to break apart. Real history: conquest by a trading company, then independence in 1947.', diff: 'Very hard' },
+  { id: 'IRN', n: 'Persia', codes: ['IRN'], start: 1700, blurb: 'Safavid Isfahan is one of the great cities of the age, and its dynasty has twenty years left.', diff: 'Hard' },
+  { id: 'KOR', n: 'Korea', codes: ['KOR'], start: 1700, blurb: 'Joseon, the hermit kingdom between two empires. Real history: annexed in 1910, divided in 1945, then a miracle on the Han.', diff: 'Hard' },
+  { id: 'THA', n: 'Siam', codes: ['THA'], start: 1700, blurb: 'Ayutthaya trades with half the world. Real history: the only state of South-east Asia that was never colonised.', diff: 'Normal' },
+  { id: 'ETH', n: 'Ethiopia', codes: ['ETH'], start: 1700, blurb: 'An ancient Christian empire in the highlands, ruled from Gondar. Real history: it beat a European army at Adwa in 1896.', diff: 'Very hard' },
+  { id: 'EGY', n: 'Egypt', codes: ['EGY'], start: 1805, blurb: 'Muhammad Ali has seized the richest province of the Ottoman Empire and means to build a modern state on the Nile.', diff: 'Hard' },
+  { id: 'BRA', n: 'Brazil', codes: ['BRA'], start: 1822, blurb: 'An empire the size of a continent, newly free of Portugal, built on sugar, gold and slavery. Rewrite what comes next.', diff: 'Normal' },
+  { id: 'ARG', n: 'Argentina', codes: ['ARG'], start: 1816, blurb: 'The United Provinces of the River Plate declare independence. Real history: among the ten richest countries by 1910.', diff: 'Normal' },
+  { id: 'AUS', n: 'Australia', codes: ['AUS'], start: 1901, blurb: 'Six colonies federate into a commonwealth on a continent of their own.', diff: 'Easy' },
+];
+if (typeof NATIONS !== 'undefined') for (const n of WORLD_NATIONS) if (!NATIONS.some(x => x.id === n.id)) NATIONS.push(n);
+
+// ---------- real turning points of the nations beyond the Atlantic (appended to EVENTS; ★ marks what happened) ----------
+const WORLD_EVENTS = [
+  // Qing China
+  {y:1712, who:['CHN'], t:'The Tax That Never Rises', x:'The Kangxi Emperor proposes freezing the head tax at this year\'s level for all time.', c:[{t:'Freeze it forever', h:1, eff:{pop:2, stab:3, e:-1}}, {t:'Keep the right to raise it', eff:{e:2, stab:-2}}]},
+  {y:1720, who:['CHN'], t:'Dzungars in Lhasa', x:'Dzungar Mongols have seized Tibet and killed its ruler.', c:[{t:'March an army to Lhasa', h:1, eff:{stab:2, e:-1}}, {t:'Leave Tibet to them', eff:{stab:-3}}]},
+  {y:1757, who:['CHN'], t:'The Canton System', x:'European ships keep probing northern ports. The court can confine all Western trade to one harbour.', c:[{t:'Canton only', h:1, eff:{stab:3, e:-1}}, {t:'Open more ports', eff:{e:3, sci:2, stab:-3}}]},
+  {y:1793, who:['CHN'], t:'Lord Macartney\'s Embassy', x:'A British envoy asks for an embassy in Beijing and freer trade, and will not kowtow.', c:[{t:'"We have no need of your manufactures"', h:1, eff:{stab:2}}, {t:'Accept an ambassador', eff:{e:3, sci:3, stab:-3}}]},
+  {y:1796, who:['CHN'], t:'White Lotus Rebellion', x:'A millenarian sect raises the mountain provinces against corrupt officials.', c:[{t:'Crush it with militias', h:1, eff:{e:-3, stab:-3}}, {t:'Purge the officials who provoked it', eff:{e:-1, stab:2, prod:-5}}]},
+  {y:1839, who:['CHN'], t:'The Opium Crisis', x:'Silver drains out to pay for British opium. Commissioner Lin Zexu is at Canton.', c:[{t:'Destroy the opium', h:1, eff:{e:-4, stab:-5, cul:2}}, {t:'Legalise and tax it', eff:{e:2, stab:-3, le:-1}}]},
+  {y:1850, who:['CHN'], t:'The Taiping Heavenly Kingdom', x:'Hong Xiuquan, who believes he is the brother of Jesus, leads a rising that will cost twenty million lives.', c:[{t:'Fight to the end with provincial armies', h:1, eff:{pop:-5, e:-6, stab:-6}}, {t:'Offer terms and land reform', eff:{pop:-1, e:-2, stab:-8}}]},
+  {y:1861, who:['CHN'], t:'Self-Strengthening', x:'After two lost wars, officials propose arsenals, shipyards and schools of Western learning.', c:[{t:'Western arms, Chinese essence', h:1, eff:{sci:4, e:1, prod:5}}, {t:'Remake the state itself', eff:{sci:8, e:3, stab:-6}}]},
+  {y:1894, who:['CHN'], t:'War with Japan over Korea', x:'Japan has sent troops into Korea, a Qing tributary.', c:[{t:'Send the Beiyang Fleet', h:1, eff:{e:-3, stab:-5}}, {t:'Give up Korea', eff:{stab:-3}}]},
+  {y:1898, who:['CHN'], t:'The Hundred Days', x:'The Guangxu Emperor issues forty reform edicts. Empress Dowager Cixi is watching.', c:[{t:'Cixi\'s coup ends the reforms', h:1, eff:{stab:2, sci:-2}}, {t:'The reforms go through', eff:{sci:6, e:2, stab:-5}}]},
+  {y:1911, who:['CHN'], t:'The Xinhai Revolution', x:'A mutiny at Wuchang spreads; province after province declares independence.', c:[{t:'The dynasty abdicates', h:1, eff:{stab:-6, cul:3}}, {t:'A constitutional monarchy', eff:{stab:-3, e:1}}]},
+  {y:1937, who:['CHN'], t:'Japan Invades', x:'Fighting at the Marco Polo Bridge becomes a full invasion.', c:[{t:'Trade space for time', h:1, eff:{pop:-3, e:-8, stab:-3, cul:4}}, {t:'Seek an armistice', eff:{e:-3, stab:-8}}]},
+  {y:1949, who:['CHN'], t:'The People\'s Republic', x:'The civil war is won. What kind of state follows?', c:[{t:'Land reform and central planning', h:1, eff:{stab:5, e:2}}, {t:'A coalition and a mixed economy', eff:{e:4, stab:-2}}]},
+  {y:1958, who:['CHN'], t:'The Great Leap Forward', x:'Mao wants to overtake Britain in steel within fifteen years, through communes and backyard furnaces.', c:[{t:'Launch it', h:1, eff:{pop:-4, e:-8, stab:-4}}, {t:'Keep to gradual five-year plans', eff:{e:3}}]},
+  {y:1978, who:['CHN'], t:'Reform and Opening', x:'Deng Xiaoping proposes household farming, special economic zones and foreign investment.', c:[{t:'Open up', h:1, eff:{e:10, sci:4, stab:1}}, {t:'Stay with the plan', eff:{stab:2, e:-2}}]},
+  {y:2001, who:['CHN'], t:'Joining the WTO', x:'Membership means cutting tariffs and opening state industries to competition.', c:[{t:'Join', h:1, eff:{e:8, stab:-1}}, {t:'Protect state industry', eff:{e:1, stab:1}}]},
+  // Japan
+  {y:1716, who:['JPN'], t:'The Kyōhō Reforms', x:'Shogun Yoshimune inherits empty treasuries. He could also lift the ban on Western books.', c:[{t:'Austerity, and let Dutch learning in', h:1, eff:{e:2, sci:3, stab:1}}, {t:'Keep the old ways', eff:{stab:1}}]},
+  {y:1782, who:['JPN'], t:'The Tenmei Famine', x:'Cold summers and the eruption of Mount Asama ruin the rice harvest for years.', c:[{t:'Austerity and moral reform', h:1, eff:{pop:-3, stab:-2}}, {t:'Buy grain abroad through Nagasaki', eff:{pop:-1, e:1, stab:-3}}]},
+  {y:1853, who:['JPN'], t:'The Black Ships', x:'Commodore Perry anchors four warships in Edo Bay and demands that Japan open its ports.', c:[{t:'Sign the treaty', h:1, eff:{e:1, sci:3, stab:-5}}, {t:'Expel the barbarians', eff:{e:-3, stab:-2}}]},
+  {y:1868, who:['JPN'], t:'The Meiji Restoration', x:'Satsuma and Chōshū samurai have taken the palace in the young emperor\'s name.', c:[{t:'Restore imperial rule and modernise everything', h:1, eff:{sci:8, e:4, cul:3, stab:-3}}, {t:'Reform the shogunate instead', eff:{sci:4, e:2, stab:-1}}]},
+  {y:1889, who:['JPN'], t:'The Meiji Constitution', x:'Itō Hirobumi has studied Europe\'s constitutions.', c:[{t:'The Prussian model: the emperor above the Diet', h:1, eff:{stab:4}}, {t:'The British model: cabinets answer to parliament', eff:{stab:1, cul:3, e:1}}]},
+  {y:1904, who:['JPN'], t:'War with Russia', x:'Russia will not leave Manchuria and is reaching for Korea.', c:[{t:'Strike Port Arthur', h:1, eff:{e:-3, stab:3, cul:3}}, {t:'Trade Manchuria for Korea', eff:{stab:-3}}]},
+  {y:1923, who:['JPN'], t:'The Great Kantō Earthquake', x:'Tokyo and Yokohama burn; more than a hundred thousand are dead.', c:[{t:'Rebuild Tokyo as a modern capital', h:1, eff:{pop:-1, e:-3, prod:-5}}, {t:'Move the capital to Osaka', eff:{pop:-1, e:-5, stab:-2}}]},
+  {y:1931, who:['JPN'], t:'The Manchurian Incident', x:'Officers of the Kwantung Army have blown up a railway and blamed China, without orders from Tokyo.', c:[{t:'Back the army', h:1, eff:{e:2, stab:-2}}, {t:'Recall and try the plotters', eff:{e:1, stab:-4}}]},
+  {y:1941, who:['JPN'], t:'The Oil Embargo', x:'The United States has cut off oil until Japan leaves China. The navy has fuel for eighteen months.', c:[{t:'Strike south, and at Pearl Harbor', h:1, eff:{e:-10, pop:-3, stab:-6}}, {t:'Withdraw from China', eff:{e:2, stab:-8}}]},
+  {y:1946, who:['JPN'], t:'Occupation and a New Constitution', x:'The occupiers draft a constitution: sovereignty of the people, votes for women, renunciation of war.', c:[{t:'Embrace it', h:1, eff:{stab:3, cul:2, e:2}}, {t:'Amend as little as allowed', eff:{stab:1}}]},
+  {y:1960, who:['JPN'], t:'The Income Doubling Plan', x:'Prime Minister Ikeda promises to double national income in ten years.', c:[{t:'Go for growth', h:1, eff:{e:10, sci:3}}, {t:'Slower and more even', eff:{e:4, stab:2}}]},
+  {y:1985, who:['JPN'], t:'The Plaza Accord', x:'Japan\'s trading partners want a much stronger yen.', c:[{t:'Let the yen rise and ease credit', h:1, eff:{e:-2, stab:1}}, {t:'Refuse', eff:{e:2, stab:-2}}]},
+  {y:2011, who:['JPN'], t:'Tōhoku and Fukushima', x:'A magnitude 9 earthquake and tsunami kill nearly twenty thousand and melt down three reactors.', c:[{t:'Shut the reactors', h:1, eff:{e:-2, stab:-1}}, {t:'Keep them running under new rules', eff:{stab:-3}}]},
+  // Mughal Empire and India
+  {y:1707, who:['MUG'], t:'The Death of Aurangzeb', x:'The emperor dies at 88 after 49 years on the throne. His three sons each have an army.', c:[{t:'War of succession', h:1, eff:{stab:-6, e:-2}}, {t:'Divide the empire among them', eff:{stab:-3, e:-1}}]},
+  {y:1717, who:['MUG'], t:'The Company\'s Farman', x:'The English East India Company asks to trade in Bengal free of duty for 3,000 rupees a year.', c:[{t:'Grant it', h:1, eff:{e:1, stab:-2}}, {t:'Refuse', eff:{e:-1, stab:1}}]},
+  {y:1739, who:['MUG'], t:'Nader Shah at the Gates', x:'The ruler of Persia has crossed the Khyber Pass with 55,000 men.', c:[{t:'Meet him at Karnal', h:1, eff:{e:-8, stab:-8, cul:-3}}, {t:'Buy him off before he reaches Delhi', eff:{e:-5, stab:-4}}]},
+  {y:1757, who:['MUG'], t:'Plassey', x:'The Company has beaten the Nawab of Bengal, the empire\'s richest province, with bribery and 3,000 men.', c:[{t:'Bengal is beyond Delhi\'s reach', h:1, eff:{e:-6, stab:-4}}, {t:'Send the imperial army east', eff:{e:-3, stab:-2, prod:-10}}]},
+  {y:1765, who:['MUG'], t:'The Diwani of Bengal', x:'Beaten at Buxar, the emperor is asked to grant the Company the right to collect Bengal\'s taxes.', c:[{t:'Grant it for a pension', h:1, eff:{e:-6, stab:-3}}, {t:'Fight on with Awadh', eff:{e:-3, stab:-6}}]},
+  {y:1857, who:['MUG'], t:'The Great Rebellion', x:'Mutinous sepoys ride into Delhi and ask the old emperor to lead them.', c:[{t:'Accept the leadership', h:1, eff:{stab:-8, cul:4}}, {t:'Stay out of it', eff:{stab:-3}}]},
+  {y:1947, who:['MUG'], t:'Independence and Partition', x:'Britain is leaving within months. The Muslim League demands a separate Pakistan.', c:[{t:'Accept partition', h:1, eff:{pop:-1, stab:-5, cul:5}}, {t:'Hold out for one federation', eff:{stab:-8}}]},
+  {y:1950, who:['MUG'], t:'The Republic of India', x:'Ambedkar\'s constitution offers universal suffrage in a country where five in six adults cannot read.', c:[{t:'Every adult votes', h:1, eff:{stab:5, cul:3}}, {t:'Extend the vote in stages', eff:{stab:1}}]},
+  {y:1966, who:['MUG'], t:'The Green Revolution', x:'Two failed monsoons. High-yield wheat from Mexico could end the dependence on food aid.', c:[{t:'Plant the new seeds', h:1, eff:{pop:3, e:3, le:1}}, {t:'Keep traditional farming', eff:{stab:1}}]},
+  {y:1991, who:['MUG'], t:'The Balance of Payments Crisis', x:'Reserves cover two weeks of imports. The gold has been flown to London as collateral.', c:[{t:'Dismantle the Licence Raj', h:1, eff:{e:8, stab:-1}}, {t:'Borrow and carry on', eff:{e:-1, stab:1}}]},
+  // Persia
+  {y:1722, who:['IRN'], t:'The Siege of Isfahan', x:'An Afghan army has beaten the royal troops at Gulnabad and surrounds the capital.', c:[{t:'Hold the city', h:1, eff:{pop:-3, e:-6, stab:-8}}, {t:'Move the court to Qazvin', eff:{e:-3, stab:-5}}]},
+  {y:1736, who:['IRN'], t:'Nader Takes the Crown', x:'The general who drove out the Afghans and Ottomans calls an assembly on the Mughan plain.', c:[{t:'Crown Nader Shah', h:1, eff:{stab:2, cul:2, e:-2}}, {t:'Keep the Safavid child-king', eff:{stab:-2}}]},
+  {y:1813, who:['IRN'], t:'The Treaty of Gulistan', x:'Russia has taken Georgia and Baku.', c:[{t:'Cede the Caucasus', h:1, eff:{stab:-4, e:-1}}, {t:'Fight on', eff:{e:-4, stab:-3}}]},
+  {y:1891, who:['IRN'], t:'The Tobacco Protest', x:'The shah has sold a British company a monopoly on tobacco. The clergy call a boycott, and even the royal harem stops smoking.', c:[{t:'Cancel the concession', h:1, eff:{stab:3, e:-1}}, {t:'Enforce it', eff:{e:1, stab:-6}}]},
+  {y:1906, who:['IRN'], t:'The Constitutional Revolution', x:'Merchants and clerics take sanctuary and demand a house of justice.', c:[{t:'Grant a parliament', h:1, eff:{stab:-2, cul:4}}, {t:'Send in the Cossack Brigade', eff:{stab:-6}}]},
+  {y:1951, who:['IRN'], t:'Oil Nationalisation', x:'Prime Minister Mosaddegh moves to take over the Anglo-Iranian Oil Company.', c:[{t:'Nationalise', h:1, eff:{stab:-4, e:-3, cul:3}}, {t:'Settle for half the profits', eff:{e:3, stab:-1}}]},
+  {y:1963, who:['IRN'], t:'The White Revolution', x:'The shah proposes land reform, votes for women and a literacy corps.', c:[{t:'Reform from above', h:1, eff:{e:5, stab:-3}}, {t:'Go slowly with the clergy\'s consent', eff:{e:2, stab:1}}]},
+  {y:1979, who:['IRN'], t:'The Revolution', x:'Millions are in the streets and the shah has flown abroad.', c:[{t:'An Islamic Republic', h:1, eff:{e:-8, stab:-5, cul:3}}, {t:'A constitutional government under Bakhtiar', eff:{e:-2, stab:-6}}]},
+  {y:1980, who:['IRN'], t:'Iraq Invades', x:'Saddam Hussein\'s army crosses into Khuzestan.', c:[{t:'Fight until the land is recovered, and beyond', h:1, eff:{pop:-1, e:-6, stab:2}}, {t:'Accept an early ceasefire', eff:{e:-2, stab:-3}}]},
+  // Korea
+  {y:1724, who:['KOR'], t:'The Policy of Impartiality', x:'Court factions have been killing each other for a generation. King Yeongjo could appoint from all of them.', c:[{t:'Balance the factions', h:1, eff:{stab:4}}, {t:'Rule through one', eff:{stab:-3}}]},
+  {y:1801, who:['KOR'], t:'Western Learning', x:'Catholic books have arrived by way of Beijing, with astronomy and mathematics.', c:[{t:'Persecute the converts', h:1, eff:{stab:1, sci:-2}}, {t:'Tolerate the learning', eff:{sci:3, stab:-3}}]},
+  {y:1866, who:['KOR'], t:'Foreign Ships', x:'French and then American warships appear off Ganghwa Island.', c:[{t:'Drive them off and stay closed', h:1, eff:{stab:2, sci:-2}}, {t:'Open the ports', eff:{e:2, sci:3, stab:-4}}]},
+  {y:1876, who:['KOR'], t:'The Treaty of Ganghwa', x:'Japan uses on Korea the gunboat diplomacy once used on Japan.', c:[{t:'Sign', h:1, eff:{e:1, stab:-3}}, {t:'Refuse', eff:{e:-2, stab:-2}}]},
+  {y:1894, who:['KOR'], t:'The Donghak Uprising', x:'Peasants rise against taxes and foreigners.', c:[{t:'Ask Qing for troops', h:1, eff:{stab:-6, e:-2}}, {t:'Grant the peasants\' reforms', eff:{stab:-2, e:-1}}]},
+  {y:1905, who:['KOR'], t:'The Protectorate Treaty', x:'Japanese troops surround the palace while ministers are pressed to sign away foreign policy.', c:[{t:'It is signed', h:1, eff:{stab:-8}}, {t:'Refuse and appeal to the powers', eff:{stab:-5, e:-3}}]},
+  {y:1950, who:['KOR'], t:'The Korean War', x:'Northern tanks cross the 38th parallel on a Sunday morning.', c:[{t:'Hold the Pusan perimeter', h:1, eff:{pop:-4, e:-8, stab:-2}}, {t:'Seek a ceasefire at once', eff:{pop:-1, e:-3, stab:-6}}]},
+  {y:1962, who:['KOR'], t:'The First Five-Year Plan', x:'Korea is poorer than Ghana. Park Chung-hee wants export industries built with state credit.', c:[{t:'Export or die', h:1, eff:{e:10, sci:3, stab:-2}}, {t:'Make what the country imports', eff:{e:3}}]},
+  {y:1987, who:['KOR'], t:'The June Struggle', x:'A student has died under torture and the streets are full. The Olympics are a year away.', c:[{t:'Direct presidential elections', h:1, eff:{stab:4, cul:4}}, {t:'Martial law', eff:{stab:-8}}]},
+  {y:1997, who:['KOR'], t:'The Asian Financial Crisis', x:'The won has halved and the reserves are nearly gone.', c:[{t:'Take the IMF programme', h:1, eff:{e:-4, stab:-2}}, {t:'Capital controls', eff:{e:-2, stab:-1}}]},
+  // Siam
+  {y:1767, who:['THA'], t:'The Fall of Ayutthaya', x:'After a siege of fourteen months, Burmese armies burn a capital of four centuries.', c:[{t:'Rally under Taksin at Thonburi', h:1, eff:{pop:-4, e:-8, stab:-5, cul:-2}}, {t:'Submit as a vassal', eff:{pop:-1, e:-4, stab:-8}}]},
+  {y:1782, who:['THA'], t:'A New Capital', x:'General Chakri takes the throne as Rama I and looks across the river to a village called Bangkok.', c:[{t:'Build Bangkok', h:1, eff:{stab:5, cul:3, prod:-5}}, {t:'Stay at Thonburi', eff:{stab:2}}]},
+  {y:1855, who:['THA'], t:'The Bowring Treaty', x:'Britain asks for free trade and a 3% tariff. Burma next door refused such requests.', c:[{t:'Sign', h:1, eff:{e:4, stab:-2}}, {t:'Refuse', eff:{e:-1, stab:-3}}]},
+  {y:1893, who:['THA'], t:'Gunboats at Paknam', x:'French warships force the river mouth and anchor off the palace.', c:[{t:'Cede Laos', h:1, eff:{stab:-4}}, {t:'Fight', eff:{e:-4, stab:-5}}]},
+  {y:1905, who:['THA'], t:'Siam Ends Slavery', x:'King Chulalongkorn has been freeing slaves by stages for thirty years.', c:[{t:'Abolish it', h:1, eff:{stab:2, e:2, cul:2}}, {t:'Let it fade', eff:{stab:1}}]},
+  {y:1932, who:['THA'], t:'The Revolution of 1932', x:'Officers and officials educated in Paris seize Bangkok without a shot.', c:[{t:'A constitutional monarchy', h:1, eff:{stab:-2, cul:3}}, {t:'The king resists', eff:{stab:-6}}]},
+  {y:1941, who:['THA'], t:'Japan at the Border', x:'Japan demands passage for its armies to Malaya and Burma.', c:[{t:'Ally with Japan', h:1, eff:{e:-2, stab:-2}}, {t:'Resist', eff:{pop:-1, e:-5, stab:-3}}]},
+  {y:1997, who:['THA'], t:'The Baht Breaks', x:'Speculators are selling the baht and the reserves are spent.', c:[{t:'Float it', h:1, eff:{e:-6, stab:-3}}, {t:'Defend the peg', eff:{e:-9, stab:-2}}]},
+  // Ethiopia
+  {y:1769, who:['ETH'], t:'The Era of the Princes', x:'Ras Mikael Sehul has had the emperor strangled. Provincial lords now make and unmake emperors.', c:[{t:'The lords rule', h:1, eff:{stab:-8, e:-2}}, {t:'The court finds allies against them', eff:{stab:-4}}]},
+  {y:1855, who:['ETH'], t:'Tewodros II', x:'A former bandit has beaten the great lords one by one and been crowned King of Kings.', c:[{t:'One army, one state', h:1, eff:{stab:3, e:-1, prod:5}}, {t:'A federation of lords', eff:{stab:1}}]},
+  {y:1868, who:['ETH'], t:'The Expedition to Magdala', x:'Britain sends 13,000 soldiers to free consular hostages held by the emperor.', c:[{t:'Defy them', h:1, eff:{stab:-5}}, {t:'Free the hostages', eff:{stab:-1}}]},
+  {y:1889, who:['ETH'], t:'The Treaty of Wuchale', x:'Italy offers friendship and arms. The Italian text makes Ethiopia a protectorate; the Amharic text does not.', c:[{t:'Sign', h:1, eff:{e:1, stab:-2}}, {t:'Refuse', eff:{e:-1, stab:1}}]},
+  {y:1896, who:['ETH'], t:'Adwa', x:'An Italian army of 17,000 advances into Tigray.', c:[{t:'Call up a hundred thousand and fight', h:1, eff:{stab:8, cul:6, e:-2}}, {t:'Negotiate a border', eff:{stab:-3}}]},
+  {y:1923, who:['ETH'], t:'The League of Nations', x:'Membership would shield Ethiopia, if it ends the slave trade.', c:[{t:'Join', h:1, eff:{stab:1, cul:2}}, {t:'Stay out', eff:{stab:-1}}]},
+  {y:1935, who:['ETH'], t:'Italy Invades', x:'Mussolini attacks with aircraft, tanks and mustard gas.', c:[{t:'Fight, and appeal to the League', h:1, eff:{pop:-2, e:-6, stab:-5, cul:3}}, {t:'Accept a protectorate', eff:{stab:-10}}]},
+  {y:1974, who:['ETH'], t:'The Emperor Deposed', x:'Famine in Wollo and mutinies in the army. A committee of officers, the Derg, holds Addis Ababa.', c:[{t:'The Derg takes power', h:1, eff:{e:-5, stab:-6}}, {t:'A constitutional monarchy', eff:{e:1, stab:-3}}]},
+  {y:1984, who:['ETH'], t:'Famine', x:'Drought and civil war leave eight million short of food.', c:[{t:'Hide it, then resettle the north by force', h:1, eff:{pop:-2, stab:-4}}, {t:'Ask the world for help at once', eff:{pop:-1, stab:-1}}]},
+  {y:1993, who:['ETH'], t:'Eritrea Votes', x:'After thirty years of war, Eritreans vote 99.8% for independence.', c:[{t:'Let Eritrea go', h:1, eff:{stab:3}}, {t:'Hold it', eff:{stab:-5, e:-3}}]},
+  {y:2011, who:['ETH'], t:'The Grand Renaissance Dam', x:'A dam on the Blue Nile would be Africa\'s largest power station. Egypt objects.', c:[{t:'Build it', h:1, eff:{e:4, prod:-10, stab:1}}, {t:'Shelve it', eff:{stab:-1}}]},
+  // Egypt
+  {y:1811, who:['EGY'], t:'The Mamluks', x:'The old military caste still holds the land. Muhammad Ali invites its leaders to a celebration in the Citadel.', c:[{t:'Massacre them', h:1, eff:{stab:6, cul:-2}}, {t:'Buy them off', eff:{stab:-2}}]},
+  {y:1820, who:['EGY'], t:'Cotton and Factories', x:'A new long-staple cotton thrives in the Delta.', c:[{t:'State monopolies and state mills', h:1, eff:{e:6, stab:-2}}, {t:'Let the peasants sell freely', eff:{e:3, stab:1}}]},
+  {y:1831, who:['EGY'], t:'Syria', x:'The sultan has not paid for Egypt\'s help in Greece.', c:[{t:'Invade Syria', h:1, eff:{e:-2, stab:2, cul:2}}, {t:'Stay loyal', eff:{stab:1}}]},
+  {y:1840, who:['EGY'], t:'The Convention of London', x:'The European powers order Egypt out of Syria.', c:[{t:'Accept hereditary rule of Egypt and a smaller army', h:1, eff:{stab:-3, e:-3}}, {t:'Defy them', eff:{e:-6, stab:-5}}]},
+  {y:1859, who:['EGY'], t:'The Suez Canal', x:'Ferdinand de Lesseps has a concession and needs labour: tens of thousands of conscripted peasants.', c:[{t:'Dig it', h:1, eff:{e:3, stab:-3, prod:-10}}, {t:'Cancel the concession', eff:{stab:1}}]},
+  {y:1875, who:['EGY'], t:'The Debt', x:'Khedive Ismail owes nearly £100 million.', c:[{t:'Sell the canal shares to Britain', h:1, eff:{e:-2, stab:-3}}, {t:'Default', eff:{e:-4, stab:-4}}]},
+  {y:1882, who:['EGY'], t:'The Urabi Revolt', x:'Colonel Urabi demands a constitution and an end to foreign control. British ships are off Alexandria.', c:[{t:'The khedive calls in the British', h:1, eff:{stab:-6}}, {t:'Side with Urabi', eff:{stab:-3, e:-2, cul:3}}]},
+  {y:1952, who:['EGY'], t:'The Free Officers', x:'Cairo has burned and the king is despised.', c:[{t:'The army takes power', h:1, eff:{stab:-2, cul:2}}, {t:'The king reforms', eff:{stab:-4}}]},
+  {y:1956, who:['EGY'], t:'Nationalising the Canal', x:'America has withdrawn its loan for the Aswan High Dam.', c:[{t:'Take the canal', h:1, eff:{e:3, stab:4, cul:3}}, {t:'Look for another lender', eff:{e:1}}]},
+  {y:1978, who:['EGY'], t:'Camp David', x:'Sadat has flown to Jerusalem. Peace would return Sinai and cost Egypt its place in the Arab League.', c:[{t:'Sign the peace', h:1, eff:{e:3, stab:-3}}, {t:'Stay with the Arab front', eff:{e:-2, stab:1}}]},
+  {y:2011, who:['EGY'], t:'Tahrir Square', x:'Eighteen days of protest against thirty years of one president.', c:[{t:'The president falls', h:1, eff:{stab:-6, cul:2}}, {t:'Early reform', eff:{stab:-2}}]},
+  // Brazil
+  {y:1822, who:['BRA'], t:'Independence or Death', x:'Lisbon orders the prince regent home. On the banks of the Ipiranga he draws his sword.', c:[{t:'An empire under Pedro I', h:1, eff:{stab:3, cul:3}}, {t:'A republic', eff:{stab:-4, cul:2}}]},
+  {y:1850, who:['BRA'], t:'The Slave Trade', x:'British cruisers are seizing slave ships inside Brazilian harbours.', c:[{t:'End the trade', h:1, eff:{e:-1, cul:2, stab:-1}}, {t:'Defy Britain', eff:{e:1, stab:-3}}]},
+  {y:1864, who:['BRA'], t:'The Paraguayan War', x:'Paraguay\'s dictator has seized a Brazilian steamer and invaded Mato Grosso.', c:[{t:'The Triple Alliance fights to the end', h:1, eff:{pop:-1, e:-4, stab:-2}}, {t:'A negotiated peace', eff:{stab:-2}}]},
+  {y:1888, who:['BRA'], t:'The Golden Law', x:'Brazil is the last country in the Americas with slavery. Princess Isabel is regent.', c:[{t:'Abolish it now, without compensation', h:1, eff:{cul:5, stab:-4, e:-1}}, {t:'Gradually, with compensation', eff:{stab:-1, e:-2}}]},
+  {y:1889, who:['BRA'], t:'The Republic Proclaimed', x:'Marshal Deodoro rides to the war ministry. The emperor is old and tired.', c:[{t:'The republic is proclaimed', h:1, eff:{stab:-3}}, {t:'A third reign', eff:{stab:-2, cul:1}}]},
+  {y:1930, who:['BRA'], t:'The Revolution of 1930', x:'Coffee has collapsed, and the presidency was to pass from São Paulo to São Paulo again.', c:[{t:'Getúlio Vargas takes power', h:1, eff:{e:2, prod:5, stab:-2}}, {t:'The Old Republic holds', eff:{stab:-4}}]},
+  {y:1942, who:['BRA'], t:'U-boats off the Coast', x:'German submarines have sunk Brazilian merchant ships.', c:[{t:'Join the Allies', h:1, eff:{e:2, stab:1}}, {t:'Stay neutral', eff:{e:-1}}]},
+  {y:1956, who:['BRA'], t:'Fifty Years in Five', x:'President Kubitschek promises motorways, car plants and a new capital in the empty interior.', c:[{t:'Build Brasília', h:1, eff:{e:5, prod:-15, stab:1}}, {t:'Stay in Rio and keep the currency sound', eff:{e:2, stab:1}}]},
+  {y:1964, who:['BRA'], t:'The Coup', x:'President Goulart promises land reform; generals and governors move against him.', c:[{t:'The army takes over', h:1, eff:{e:3, stab:-3, cul:-3}}, {t:'The reforms go ahead', eff:{e:-1, stab:-5, cul:2}}]},
+  {y:1994, who:['BRA'], t:'The Real Plan', x:'Inflation is running at 2,000% a year.', c:[{t:'A new currency', h:1, eff:{e:6, stab:4}}, {t:'Freeze prices again', eff:{e:-3, stab:-3}}]},
+  // Argentina
+  {y:1829, who:['ARG'], t:'The Restorer of the Laws', x:'After years of civil war Buenos Aires offers Juan Manuel de Rosas unlimited power.', c:[{t:'Give him the sum of public power', h:1, eff:{stab:4, cul:-3, e:-1}}, {t:'A unitary constitution', eff:{stab:-4, e:1}}]},
+  {y:1853, who:['ARG'], t:'The Constitution of 1853', x:'Alberdi writes: to govern is to populate.', c:[{t:'A federal republic open to all immigrants', h:1, eff:{stab:3, pop:2, e:2}}, {t:'Buenos Aires goes its own way', eff:{stab:-3, e:1}}]},
+  {y:1879, who:['ARG'], t:'The Conquest of the Desert', x:'General Roca proposes to take Patagonia from its peoples by force.', c:[{t:'Send the army', h:1, eff:{e:3, stab:1, cul:-3}}, {t:'Treaties with the Mapuche and Tehuelche', eff:{e:1, stab:-1, cul:2}}]},
+  {y:1890, who:['ARG'], t:'The Baring Crisis', x:'The boom was built on London loans, and the loans have stopped.', c:[{t:'Honour the debt with austerity', h:1, eff:{e:-4, stab:-3}}, {t:'Default', eff:{e:-6, stab:-2}}]},
+  {y:1912, who:['ARG'], t:'The Sáenz Peña Law', x:'Elections have been rigged for decades.', c:[{t:'Secret, universal, compulsory male vote', h:1, eff:{stab:3, cul:3}}, {t:'Keep the system', eff:{stab:-3}}]},
+  {y:1930, who:['ARG'], t:'The First Coup', x:'The depression has hit and President Yrigoyen is old and isolated.', c:[{t:'The army removes him', h:1, eff:{stab:-4, e:-2}}, {t:'He finishes his term', eff:{stab:-2}}]},
+  {y:1946, who:['ARG'], t:'Perón', x:'Workers filled the Plaza de Mayo to free their colonel, and have now elected him.', c:[{t:'Nationalise the railways; rights for labour', h:1, eff:{stab:3, cul:2, e:-1, prod:-5}}, {t:'An open export economy', eff:{e:3, stab:-4}}]},
+  {y:1976, who:['ARG'], t:'The Junta', x:'Inflation, guerrillas and death squads. The generals move again.', c:[{t:'Military rule', h:1, eff:{stab:-5, cul:-5, e:-2}}, {t:'Early elections', eff:{stab:-3}}]},
+  {y:1982, who:['ARG'], t:'The Malvinas', x:'The junta is failing and looks to the islands Britain has held since 1833.', c:[{t:'Invade', h:1, eff:{stab:-6, e:-2}}, {t:'Keep negotiating', eff:{stab:-2}}]},
+  {y:2001, who:['ARG'], t:'The Corralito', x:'A peso pegged to the dollar, a deep recession and a run on the banks.', c:[{t:'Default and devalue', h:1, eff:{e:-8, stab:-6}}, {t:'Adopt the dollar outright', eff:{e:-5, stab:-4}}]},
+  // Australia
+  {y:1901, who:['AUS'], t:'Who May Come', x:'The first parliament debates immigration.', c:[{t:'The Immigration Restriction Act', h:1, eff:{stab:2, pop:-2, cul:-3}}, {t:'Open immigration', eff:{pop:3, e:2, stab:-3}}]},
+  {y:1915, who:['AUS'], t:'Australia and the Great War', x:'Britain is at war, and so Australia is at war.', c:[{t:'Send the volunteers overseas', h:1, eff:{pop:-1, e:-2, cul:3, stab:1}}, {t:'Home defence only', eff:{stab:-2}}]},
+  {y:1931, who:['AUS'], t:'The Depression', x:'A third of workers have no job and London wants its interest paid.', c:[{t:'The Premiers\' Plan: cut wages and spending', h:1, eff:{e:-5, stab:-3}}, {t:'Suspend the interest payments', eff:{e:-3, stab:-5}}]},
+  {y:1942, who:['AUS'], t:'The Fall of Singapore', x:'The fortress has surrendered and Darwin has been bombed.', c:[{t:'Bring the divisions home and look to America', h:1, eff:{stab:2, e:-2}}, {t:'Leave them where Churchill wants them', eff:{stab:-4}}]},
+  {y:1947, who:['AUS'], t:'Populate or Perish', x:'Seven million people hold a continent.', c:[{t:'Mass migration from all of Europe', h:1, eff:{pop:5, e:3, cul:2}}, {t:'British migrants only', eff:{pop:2}}]},
+  {y:1967, who:['AUS'], t:'The Referendum', x:'Should Aboriginal people be counted in the census, and the Commonwealth make laws for them?', c:[{t:'Yes, by 90.8%', h:1, eff:{cul:4, stab:2}}, {t:'It fails', eff:{cul:-2, stab:-2}}]},
+  {y:1983, who:['AUS'], t:'Floating the Dollar', x:'Money is pouring in and out against a fixed exchange rate.', c:[{t:'Float it and open the economy', h:1, eff:{e:5, stab:-1}}, {t:'Keep the peg and the tariffs', eff:{e:-1, stab:1}}]},
+  {y:2005, who:['AUS'], t:'The Mining Boom', x:'China will buy all the iron ore and coal Australia can dig.', c:[{t:'Ride the boom', h:1, eff:{e:6}}, {t:'Bank it in a national fund', eff:{e:3, stab:2}}]},
+];
+if (typeof EVENTS !== 'undefined') EVENTS.push(...WORLD_EVENTS);

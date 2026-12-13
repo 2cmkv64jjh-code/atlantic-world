@@ -160,14 +160,14 @@ async function loadData() {
       { const rou = C('ROU'), AT = G.pnames.indexOf('AUT'); if (rou >= 0 && AT >= 0) for (const y of Y.filter(y => y >= 1700 && y < 1918)) edit(y, (i, v, l) => { // Transylvania was Habsburg from 1699 to 1918, its border on the Carpathian crest; the Banat from 1718
         if (CTY[i] !== rou || v === AT || v < 0) return undefined; const [lo, la] = l, tr = la >= 45.45 && la < 47.75 && lo <= (la >= 46.2 ? 26.0 : 26.25), ban = y >= 1718 && la >= 44.6 && lo < 22.6; return tr || ban ? AT : undefined; }); }
       mid(1878, 'USA', 'RUS'); // Alaska was American from 1867
-      mid(1878, 'Egypt', 'TUR'); // the Khedivate kept its own government under nominal Ottoman rule
+      mid(1878, 'EGY', 'TUR'); // the Khedivate kept its own government under nominal Ottoman rule
       mid(1938, 'Iceland', 'DNK'); // the Kingdom of Iceland, sovereign since 1918
       mid(1938, 'TUR', 'Greece'); // Izmir was Turkish again from 1922
       { const hx = flick(1878, 'TUR', 'Bulgaria'); setIn(hx, 1879, 1990, 'TUR', 'Bulgaria'); } // Bulgaria autonomous 1878, independent 1908
       { const hx = flick(1878, 'TUR', 'Greece'); setIn(hx, 1881, 1990, 'TUR', 'Greece'); } // Thessaly, Greek from 1881
       { const hx = flick(1914, 'Morocco', 'ESP'); setIn(hx, 1915, 1955, 'Morocco', 'ESP'); } // the Spanish protectorate, 1912–1956
       { const hx = flick(1914, 'FRA', 'DEU'); setIn(hx, 1871, 1913, 'FRA', 'DEU'); } // Strasbourg and Alsace were German 1871–1918
-      { const hx = flick(1938, 'GBR', 'Egypt'); setIn(hx, 1923, 1955, 'GBR', 'Egypt'); } // Egypt independent from 1922
+      { const hx = flick(1938, 'GBR', 'EGY'); setIn(hx, 1923, 1955, 'GBR', 'EGY'); } // Egypt independent from 1922
       { const k49 = K(1949), k60 = K(1960), de = C('DEU'); if (k49 >= 0 && k60 >= 0 && de >= 0) for (let i = 0; i < N; i++) if (CTY[i] === de) POL[k49][i] = POL[k60][i]; } // the occupation zones end in 1949: West and East Germany
       { const ch = P('CHE'), cc = C('CHE'); if (ch >= 0 && cc >= 0) for (let k = 0; k < Y.length; k++) if (Y[k] >= 1815) for (let i = 0; i < N; i++) if (CTY[i] === cc && POL[k][i] !== ch) POL[k][i] = ch; } // Switzerland's borders, Geneva included, unchanged since 1815
     }
@@ -183,6 +183,7 @@ async function loadData() {
     CZE: [[1700, .65], [1750, .66], [1800, .83], [1850, 1.09], [1870, 1.15], [1890, 1.22], [1900, 1.27], [1910, 1.31], [1920, 1.26], [1930, 1.29], [1940, 1.3], [1946, 1.0], [1950, 1]] };
   for (const code in POP_FIX) { const d = S.countries[code], B = POP_FIX[code]; if (!d || !d.pop || d._fixed) continue; d._fixed = 1; const end = B[B.length - 1][0];
     d.pop = d.pop.map((v, i) => { const y = YRS0 + i * YSTEP; let f = 1; if (y < end) { f = B[0][1]; for (let k = 1; k < B.length; k++) if (y >= B[k - 1][0]) f = y >= B[k][0] ? B[k][1] : B[k - 1][1] + (B[k][1] - B[k - 1][1]) * (y - B[k - 1][0]) / (B[k][0] - B[k - 1][0]); } return v * f; }); }
+  if (typeof worldBorders === 'function') worldBorders();
   CINFO = CTAB.map(code => ({ code, n: 0, s: S.countries[code] }));
   for (let i = 0; i < N; i++) if (CTY[i] >= 0) CINFO[CTY[i]].n++;
   // natives: polities mostly in Americas that are not states
@@ -190,7 +191,9 @@ async function loadData() {
   const sumx = {}, cnt = {};
   POL.forEach(arr => { for (let i = 0; i < N; i++) { const p = arr[i]; if (p >= 0) { sumx[p] = (sumx[p] || 0) + HX[i]; cnt[p] = (cnt[p] || 0) + 1; } } });
   const xAt52 = projectLL(-52, 50)[0];
-  G.pnames.forEach((nm, p) => { if (cnt[p] && sumx[p] / cnt[p] < xAt52 && !STATES.has(nm)) NATIVE.add(p); });
+  { const oz = projectLL(112, -10), oz2 = projectLL(154, -44), sumy = {}; POL.forEach(arr => { for (let i = 0; i < N; i++) { const p = arr[i]; if (p >= 0) sumy[p] = (sumy[p] || 0) + HY[i]; } });
+    G.pnames.forEach((nm, p) => { if (!cnt[p] || STATES.has(nm) || /^[A-Z]{3}$/.test(nm)) return; const mx = sumx[p] / cnt[p], my = sumy[p] / cnt[p];
+      if (mx < xAt52 || (mx > oz[0] && mx < oz2[0] && my > oz[1] && my < oz2[1]) || /hunter-gatherers|cultures$|Papuans|Chukchi|Koryak|Yakut|Evenk|Samoyed|Khoi|San$|Inuit|Ainu/i.test(nm)) NATIVE.add(p); }); } // peoples without a state: the Americas, Australia, the far north
   WONDERS.forEach(w => { const [x, y] = projectLL(w.lon, w.lat); w.x = x; w.yy = y; w.h = pickHex(x, y); });
   CITIES.forEach(c => c.pop = t => cityPop(c, t));
 }

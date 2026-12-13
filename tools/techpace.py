@@ -10,7 +10,7 @@ async def main():
         br = await pw.chromium.launch(executable_path='/usr/bin/google-chrome')
         for nat in NATS:
             p = await br.new_page(); errs = []; p.on('pageerror', lambda e: errs.append(str(e)[:150]))
-            await p.goto('http://localhost:8765/index.html'); await p.wait_for_function("typeof newGame === 'function'", timeout=60000)
+            await p.goto(f'http://localhost:{__import__("os").environ.get("PORT", "8765")}/index.html'); await p.wait_for_function("typeof newGame === 'function'", timeout=60000)
             await p.evaluate(f"localStorage.clear(); newGame('{nat}')"); await p.wait_for_timeout(300)
             for _ in range(120):
                 await p.evaluate(JS_RESOLVE)

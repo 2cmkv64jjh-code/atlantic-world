@@ -123,7 +123,7 @@ for s, y in enumerate(BASE_YEARS):                                             #
     for k, v in per_year[y].items(): emp_all[k][v] += 1
 code_of = {k: v.most_common(1)[0][0] for k, v in emp_all.items()}; is_code = lambda v: bool(re.fullmatch(r'[A-Z]{3}', v or ''))
 # The same state under its different source names gets one code, so it keeps one colour and one name table (ERA_NAMES in world.js).
-ALIAS = [(r'Portuguese Brazil|Viceroyalty of Brazil', 'PRT'), (r'Dutch Brazil', 'NLD'), (r'Ethiopia \\(Italy\\)', 'ITA'), (r"^(Qing|Manchu Empire|China$|Chinese warlords|Republic of China|People's Republic of China)", 'CHN'), (r'Japan|Tokugawa', 'JPN'),
+ALIAS = [(r'Portuguese Brazil|Viceroyalty of Brazil', 'PRT'), (r'Dutch Brazil', 'NLD'), (r'Ethiopia \\(Italy\\)', 'ITA'), (r"^(Qing|Manchu Empire|China$|Chinese warlords|Post-Ming|Republic of China|People's Republic of China)", 'CHN'), (r'Japan|Tokugawa', 'JPN'),
          (r"Korea, Democratic|North Korea", 'PRK'), (r'^Korea|Joseon|Chosen|South Korea', 'KOR'), (r'^India$', 'IND'), (r'^Mughal', 'MUG'), (r'^Pakistan', 'PAK'),
          (r'Brazil', 'BRA'), (r'^Argentin|United Provinces of (the )?R[ií]o', 'ARG'), (r'^Australia$', 'AUS'), (r'^New Zealand$', 'NZL'), (r'^Egypt', 'EGY'),
          (r'Ethiopia|Abyssinia', 'ETH'), (r'Siam|Thailand|Rattanakosin|Ayutthaya', 'THA'), (r'Burma|^Ava$|Konbaung|Myanmar|Toungoo|Taungoo', 'MMR'),
