@@ -710,7 +710,7 @@ function showHelp(brief) {
   <li><b>GDP per person:</b> Maddison Project Database 2020 (2011 int$). Where a country's series starts late, it's backcast from a regional trend. After 2018: a convergence projection (frontier +1.2%/yr).</li>
   <li><b>Population:</b> Gapminder (to 1949) & UN World Population Prospects (to 2100, medium variant), via Our World in Data. Before 1800: Clio-Infra/Maddison growth ratios.</li>
   <li><b>Life expectancy:</b> Gapminder/UN/IHME (1800–2016), projected after. <b>Literacy:</b> OWID cross-country compilation, interpolated; modelled where missing.</li>
-  <li><b>Cities:</b> 356 urban areas compiled from Chandler (1987), Bairoch (1988), national censuses and UN World Urbanization Prospects 2018, with real founding years for towns founded after 1800 (Chicago 1833, Las Vegas 1905, Cancún 1970). 2060 is extrapolated. Districts reflect each city's real economic specialisations.</li>
+  <li><b>Cities:</b> ${CITIES.length} urban areas compiled from Chandler (1987), Bairoch (1988), national censuses and UN World Urbanization Prospects 2018, with real founding years for towns founded after 1800 (Chicago 1833, Las Vegas 1905, Cancún 1970). 2060 is extrapolated. Districts reflect each city's real economic specialisations.</li>
   <li><b>Transport:</b> railways, roads and air routes with the years they opened, compiled from national railway, highway and airline histories. They are routed over the terrain on the map, so lines are approximate.</li>
   <li><b>Border corrections:</b> the source snapshots are corrected where they are wrong or too coarse, e.g. New France, the Thirteen Colonies, Texas 1836, French Algeria 1848–1962, Alaska from 1867, the Soviet Union in 1930.</li>
   <li><b>Power stations:</b> WRI Global Power Plant Database v1.3 (CC BY 4.0), stations of 500 MW or more, plus landmark stations with their real opening and closing years (Pearl Street 1882, Niagara 1895, Hoover Dam 1936, Calder Hall 1956…). The database lists plants running around 2019, so earlier plants that closed are mostly missing; lines to cities are schematic.</li>
@@ -728,7 +728,7 @@ function menu() {
 }
 // ===================== FEEDBACK (for playtesters) =====================
 // No account or server: the notes go out through the tester's own email app (or are copied), with the game details filled in
-const BUILD = '2026-12-12';
+const BUILD = '2026-12-13';
 const FB_TO = ['forehandg', 'icloud.com'].join('@'); // where playtest feedback goes (kept in pieces to deter address scrapers)
 const RECENT_ERRS = []; window.addEventListener('error', e => { RECENT_ERRS.push(String(e.message || e).slice(0, 160)); if (RECENT_ERRS.length > 5) RECENT_ERRS.shift(); });
 window.addEventListener('unhandledrejection', e => { RECENT_ERRS.push('promise: ' + String(e.reason && e.reason.message || e.reason).slice(0, 160)); if (RECENT_ERRS.length > 5) RECENT_ERRS.shift(); });
@@ -755,6 +755,9 @@ function toggleAuto() { state.autoResearch = state.autoResearch === false ? true
 // ===================== BOOT =====================
 window.addEventListener('resize', resize);
 window.addEventListener('keydown', e => { if (/input|select|textarea/i.test(e.target.tagName)) return; if (e.key === 't' || e.key === 'T') { window.toggle3D && toggle3D(); return; } if (e.key === 'Escape') closePanel(); if (e.key === 'Enter' && mode === 'campaign' && !$('#modal').classList.contains('open')) endTurn(); });
+// body.mode-start marks the title screen (only the hero itself, not the nation picker or help shown in the same overlay)
+function syncStartClass() { const st = document.getElementById('start'); document.body.classList.toggle('mode-start', !!st && st.classList.contains('open') && !!st.querySelector('.hero')); }
+new MutationObserver(syncStartClass).observe(document.getElementById('start'), { attributes: true, attributeFilter: ['class'], childList: true });
 (async function boot() {
   try { await loadData(); } catch (e) { $('#loading').innerHTML = 'Could not load map data.'; return; }
   $('#loading').remove(); resize(); fitView(); buildLensBar(); showStart();
@@ -764,11 +767,11 @@ window.addEventListener('keydown', e => { if (/input|select|textarea/i.test(e.ta
 })();
 
 // ===================== MAP LAYERS PANEL =====================
-const LAYER_DEF = [['rail', '🛤', 'Railways', n => n ? `${n} lines · trains running` : "first lines 1830"], ['sea', '⚓', 'Sea lanes', n => { const c = window.canalCounts ? canalCounts(Math.round(view.year)) : 0; return `${n} routes${c ? ` · ${c} canals` : ''}`; }], ['road', '🛣', 'Roads', n => n ? `${n} roads, trails & motorways` : 'roads and trails'], ['air', '✈', 'Air routes', n => n ? `${n} air routes` : 'first airline 1919'], ['power', '⚡', 'Power', () => { const c = window.powerCounts ? powerCounts(Math.round(view.year)) : { n: 0 }; return c.n ? `${c.n} stations · ${c.gw} GW` : 'first public supply 1881'; }], ['battles', '⚔', 'Battles', () => { const b = window.battleCounts ? battleCounts(Math.round(view.year)) : 0; return b ? `${b} battlefields so far` : 'first: Blenheim 1704'; }], ['night', '🌙', 'Night', () => 'city lights from population & income']];
+const LAYER_DEF = [['rail', '🛤', 'Railways', n => n ? `${n} lines · trains running` : "first lines 1830"], ['sea', '⚓', 'Sea lanes', n => { const c = window.canalCounts ? canalCounts(Math.round(view.year)) : 0; return `${n} routes${c ? ` · ${c} canals` : ''}`; }], ['road', '🛣', 'Roads', n => n ? `${n} roads, trails & motorways` : 'roads and trails'], ['air', '✈', 'Air routes', n => n ? `${n} air routes` : 'first airline 1919'], ['power', '⚡', 'Power', () => { const c = window.powerCounts ? powerCounts(Math.round(view.year)) : { n: 0 }; return c.n ? `${c.n} stations · ${c.gw >= 1 ? c.gw + ' GW' : c.mw + ' MW'}` : 'first public supply 1881'; }], ['battles', '⚔', 'Battles', () => { const b = window.battleCounts ? battleCounts(Math.round(view.year)) : 0; return b ? `${b} battlefields so far` : 'first: Blenheim 1704'; }], ['night', '🌙', 'Night', () => 'city lights from population & income']];
 function drawLayersUI() {
   const box = document.getElementById('layers'); if (!box) return;
-  if (!window.V3 || !V3.active || !window.mapLayers || mode === 'start') { box.style.display = 'none'; return; }
-  const L = mapLayers(), cnt = window.layerCounts ? layerCounts(Math.round(view.year)) : {};
-  box.style.display = ''; const html = LAYER_DEF.map(([k, ic, n, sub]) => `<button class="${L[k] ? '' : 'off'}" onclick="setLayer('${k}', ${L[k] ? 0 : 1})" title="${n}"><span class="ic">${ic}</span><b>${n}</b><span>${sub(cnt[k] || 0)}</span></button>`).join('') + `<button class="ridebtn${V3.riding ? ' on' : ''}" onclick="V3.riding ? V3.ride(null) : V3.ride('rail')" title="Follow a real train, plane or ship of this year (Esc to stop)"><span class="ic">🎥</span><b>${V3.riding ? 'Stop riding' : 'Ride along'}</b><span>${V3.riding ? 'Esc to stop' : 'follow a train'}</span></button>`; if (box._h !== html) { box._h = html; box.innerHTML = html; }
+  if (!window.V3 || !window.mapLayers || mode === 'start') { box.style.display = 'none'; return; }
+  const flat = !V3.active, L = mapLayers(), cnt = window.layerCounts ? layerCounts(Math.round(view.year)) : {}; // the flat map draws railways, roads, canals, power stations and battlefields too
+  box.style.display = ''; box.classList.toggle('flat', flat); const html = LAYER_DEF.filter(([k]) => !flat || ['rail', 'road', 'sea', 'power', 'battles'].includes(k)).map(([k, ic, n, sub]) => `<button class="${L[k] ? '' : 'off'}" onclick="setLayer('${k}', ${L[k] ? 0 : 1})" title="${n}"><span class="ic">${ic}</span><b>${n}</b><span>${sub(cnt[k] || 0)}</span></button>`).join('') + (flat ? '' : `<button class="ridebtn${V3.riding ? ' on' : ''}" onclick="V3.riding ? V3.ride(null) : V3.ride('rail')" title="Follow a real train, plane or ship of this year (Esc to stop)"><span class="ic">🎥</span><b>${V3.riding ? 'Stop riding' : 'Ride along'}</b><span>${V3.riding ? 'Esc to stop' : 'follow a train'}</span></button>`); if (box._h !== html) { box._h = html; box.innerHTML = html; }
 }
 setInterval(() => { try { drawLayersUI(); } catch (e) {} }, 1500); window.addEventListener('ride-change', () => { try { drawLayersUI(); } catch (e) {} });

@@ -602,3 +602,14 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 - Results: share_tune error 0.90 (was 1.02). USA 1776 2.6M (real 2.5), 1800 4.6 (5.3), 1850 23.2 (23.2). Mexico 1830 8.5M (was 9.7; real ~7 with the north). Denmark 1900 2.6M (was 3.2; real 2.5).
 - The remaining sweep gaps are mostly the benchmark being narrower than the polity: Spain 1700 includes its Italian lands and the Netherlands; Sweden 1900 includes Norway; the Ottomans include Egypt and North Africa.
 - Checks: techpace USA, MEX, DNK clean.
+
+## Round: audit of the recent rounds, and art/design pass
+Problems found in the earlier work and fixed:
+- **Battle labels were world-sized 3D sprites**: huge up close, unreadable smudges from afar, drawn over city names in a different typeface. They are now part of the map's own label system (small red banners, newest battles first, placed above/below the marker so they never cover a city name; tap one for its note). Markers are smaller.
+- **Phones never saw the new layers.** Phones start on the flat map, which had no canals, power stations or battlefields and no layer buttons. The flat map now draws all three and shows the layer buttons (railways, canals, roads, power, battles).
+- **The title screen showed the interface and city labels through the dimmer.** `body.mode-start` was styled in CSS but never set by any code. It is now set while the title is up; labels, bars and the panel edge are hidden, the overlay is lighter, and the 3D map turns slowly behind the title.
+- Power: "0 GW" before 1 GW (now MW); Ironbridge listed as 1,000 MW from 1932 (now A 200 MW 1932–69 and B 1,000 MW 1969–2015); 30 early and since-closed stations added (Waterside, Fisk Street, Lots Road, Keokuk, Zschornewitz, Ardnacrusha, Barking, Tilbury, Berkeley, Bradwell, Ferrybridge C, Didcot A, Longannet…), so 1930 has 29 stations/10.5 GW and 1960 has 82/67 GW. Station rings are thinner.
+- Sources page said "356 urban areas" (now the live count); `BUILD` date bumped.
+New art:
+- Steam rises from cooling towers (coal and nuclear) when zoomed in; a battle in its year smokes and flashes with cannon fire.
+Checks: playtest.py to 1937 clean, techpace FRA/USA clean, phone first turns clean, 0.17 ms per frame of traffic. Tools: `visual_audit.py`, `flat_layers_check.py`.
