@@ -1,6 +1,8 @@
 **Play it (no account needed):** https://2cmkv64jjh-code.github.io/atlantic-world/
 
-# The Atlantic World 1700–2060
+# Ages of the World 1700–2060
+
+(Formerly "The Atlantic World". The repository keeps its old name so existing links still work.)
 
 A Civilization-style strategy game of North America and Europe, built from real public data:
 borders, population, GDP and life expectancy follow real history from 1700, then UN projections to 2060.
@@ -640,3 +642,9 @@ The map now covers the whole world, and the game has 37 playable nations.
 - **HUD.** The population chip reads "Home · +N overseas" when a nation holds colonies.
 - **Sea.** Faint meridians, parallels, the tropics and the map edge are drawn on the 3D sea.
 - Final checks before release: `playtest.py` to 1937 ERRS [] on the finished build; all 37 nations start and play three turns; all 55 battle scenes open; tour and phone HUD checked.
+
+## Renamed, and the Axis high tide of 1942 (13 Dec 2026)
+
+- The game is now called **Ages of the World** (start screen, title plate, menu, page title, feedback email subject, trailer).
+- **1942 snapshot** (`worldBorders()` in `world.js`): occupied land is drawn under the occupier from 1942 until the 1945 map. Europe: Poland, the Czech lands, Denmark, Norway, the Low Countries, northern and western France (Vichy keeps the south), the Baltic states, Belarus, Ukraine and Russia up to the late-1942 front (Leningrad, Moscow and the lower Volga stay Soviet); Slovakia and Croatia as their own states; Italian Albania and most of Greece; Romanian and Bulgarian zones. Asia: the Philippines, Malaya, Singapore, Hong Kong, the Dutch East Indies, Burma, northern New Guinea, the Solomons and occupied eastern China under Japan. Thailand and French-run Indochina keep their colours. Front lines are approximate.
+- Checks after this change: all 37 nations start and play three turns, ERRS []; all 55 battle scenes open, no errors.

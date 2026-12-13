@@ -632,7 +632,7 @@ function yearSub(t) { if (t > 2025) return 'projected';
   const e = recent.filter(e => score(e) > 0).sort((a, b) => score(b) - score(a) || b.y - a.y)[0]; window._subEvent = e || null; const yb = document.getElementById('yearbox'); if (yb) yb.classList.toggle('ev', !!e); return e ? e.t : ''; }
 // tap the headline: what that event was and what really happened
 function showSubEvent() { const e = window._subEvent; if (!e) return; const real = (e.c || []).find(c => c.h), others = (e.c || []).filter(c => !c.h);
-  const who = e.who === 'all' ? 'The whole Atlantic world' : (Array.isArray(e.who) ? e.who : [e.who]).map(c => { const n = NATIONS.find(n => n.codes.includes(c)); return n ? n.n : eraName(c, e.y); }).join(', ');
+  const who = e.who === 'all' ? 'The whole world' : (Array.isArray(e.who) ? e.who : [e.who]).map(c => { const n = NATIONS.find(n => n.codes.includes(c)); return n ? n.n : eraName(c, e.y); }).join(', ');
   openPanel(`<div class="kicker">${e.y} · ${esc(who)}</div><h2 class="title">${esc(e.t)}</h2><p>${esc(e.x || '')}</p>${real ? `<div class="sec">What happened</div><p>★ ${esc(real.t)}</p>` : ''}${others.length ? `<div class="sec">The other road</div><p>${others.map(c => esc(c.t)).join(' · ')}</p>` : ''}<p class="note">${mode === 'campaign' ? 'In your campaign this choice is yours when the moment comes.' : 'Start a campaign to make this choice yourself.'}</p>`); } // nothing about the place in view: no headline, rather than someone else's
 let ticksKey = '';
 function drawTicks() { const box = $('#ticks'); if (!box) return; const codes = viewCodes(view.year), key = [...codes].join(','); if (key === ticksKey) return; ticksKey = key; // events of the nation in view, as marks on the timeline
@@ -651,7 +651,7 @@ function enterExplore(t) {
   mode = 'explore'; state = null; rebuildOverride();
   view.player = null; view.playerHexSet = null; view.playerHexes = null; view.highlight = null;
   $('#start').className = 'overlay'; $('#hud-c').style.display = 'none'; $('#hud-e').style.display = 'flex'; $('#topstats').innerHTML = '';
-  $('#title-n').textContent = 'The Atlantic World'; $('#slider').value = t || 1700; setYear(t || 1700); closePanel(); baseKey = ''; draw();
+  $('#title-n').textContent = 'Ages of the World'; $('#slider').value = t || 1700; setYear(t || 1700); closePanel(); baseKey = ''; draw();
 }
 function togglePlay() { if (playTimer) { clearInterval(playTimer); playTimer = null; $('#play').textContent = '▶'; return; }
   let holdUntil = 0; // playback holds for a moment on each event of the nation in view, so the story can be read
@@ -689,7 +689,7 @@ function showStart() {
   const sv = loadSave();
   $('#start').className = 'overlay open';
   const firstShow = !window._introDone; window._introDone = true; if (firstShow && !matchMedia('(prefers-reduced-motion: reduce)').matches) { let tries = 0; const go = () => { if (window.V3 && V3.active && V3.intro) V3.intro(); else if (tries++ < 60) setTimeout(go, 100); }; setTimeout(go, 30); }
-  $('#start').innerHTML = `<div class="hero${firstShow ? ' intro' : ''}"><div class="star">★</div><h1>The Atlantic World</h1><div class="tag">1700 – 2060 · the whole world, built from real public data</div>
+  $('#start').innerHTML = `<div class="hero${firstShow ? ' intro' : ''}"><div class="star">★</div><h1>Ages of the World</h1><div class="tag">1700 – 2060 · the whole world, built from real public data</div>
   <div class="row col"><button class="btn gold big" onclick="showNationPick()">New Campaign</button>${sv && !sv.over ? `<button class="btn big" onclick="restore(loadSave())">Continue · ${esc(NATIONS.find(n => n.id === sv.natId).n)} ${sv.year}</button>` : ''}
   <button class="btn big" onclick="startTour()">🎬 Watch history<span class="btn-sub">a two-minute flight, 1700–2060</span></button><button class="btn big" onclick="enterExplore(1700)">Explore the Atlas</button><button class="btn ghost" onclick="showHelp()">How it works & data sources</button><button class="btn ghost" onclick="showFeedback()">💬 Send feedback</button></div></div>`;
   view.year = 1700; baseKey = ''; fitView(); if (window.V3) V3.sync(); draw();
@@ -731,7 +731,7 @@ function showHelp(brief) {
   openPanel(ps + data);
 }
 function menu() {
-  openPanel(`<div class="kicker">Menu</div><h2 class="title">The Atlantic World</h2><div class="list">
+  openPanel(`<div class="kicker">Menu</div><h2 class="title">Ages of the World</h2><div class="list">
   ${mode === 'campaign' ? '<button onclick="showNation()">Nation overview<span>stats, ranking, chronicle</span></button><button onclick="toggleAuto()">Auto-research next tech<span>' + (state.autoResearch === false ? 'off' : 'on') + '</span></button>' : ''}
   ${mode !== 'campaign' ? '<button onclick="closePanel();startTour()">🎬 Watch history<span>two-minute flight</span></button>' : ''}<button onclick="Sound.setMusic(!Sound.music);menu()">Music<span>${window.Sound && Sound.music ? 'on · ' + Sound.eraName(state ? state.year : view.year) : 'off'}</span></button><button onclick="Sound.setSfx(!Sound.sfx);menu()">Sound effects<span>${window.Sound && Sound.sfx ? 'on' : 'off'}</span></button><button onclick="showHelp()">How it works & sources<span></span></button><button onclick="closePanel();battleList()">⚔ Battles<span>how 43 battles were fought</span></button><button onclick="showFeedback()">💬 Send feedback<span>for playtesters</span></button><button onclick="showStart()">Main menu<span>${mode === 'campaign' ? 'game is saved' : ''}</span></button></div>`);
 }
@@ -756,7 +756,7 @@ function showFeedback() {
   <div class="row" style="gap:8px;margin-top:10px"><button class="btn gold" onclick="fbEmail()">✉️ Email it</button><button class="btn" onclick="fbCopy()">📋 Copy</button></div>
   <p class="dim" style="font-size:12px;margin-top:8px">“Email it” opens your email app with everything filled in, ready to send to the game's maker. Or copy it and paste it into a reply or a text.</p>`);
   setTimeout(() => { const n = $('#fbnote'); if (n && innerWidth >= 700) n.focus(); }, 50); }
-function fbEmail() { const subj = 'Atlantic World feedback' + (mode === 'campaign' && state ? ` — ${state.nat.n} ${state.year}` : ''); location.href = 'mailto:' + FB_TO + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(fbText()); }
+function fbEmail() { const subj = 'Ages of the World feedback' + (mode === 'campaign' && state ? ` — ${state.nat.n} ${state.year}` : ''); location.href = 'mailto:' + FB_TO + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(fbText()); }
 async function fbCopy() { const t = fbText(); try { await navigator.clipboard.writeText(t); toast('📋 Feedback copied — paste it into an email or message'); }
   catch (e) { const n = $('#fbnote'); if (n) { n.value = t; n.select(); } toast('Select the text and copy it'); } }
 function toggleAuto() { state.autoResearch = state.autoResearch === false ? true : false; saveGame(); menu(); }

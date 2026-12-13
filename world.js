@@ -411,6 +411,22 @@ function worldBorders() {
       for (let i = 0; i < N; i++) if (raj(i)) POL[k45][i] = GBR;
       for (let j = k45 + 1; j < Y.length && !SRC.has(Y[j]); j++) for (let i = 0; i < N; i++) if (raj(i) && Y[j] < 1947) POL[j][i] = GBR;
       from(1947, (i, p) => raj(i) ? orig[i] : undefined); } }
+  // 1942, the high tide of the Axis: occupied land is drawn under the occupier until the 1945 map. Approximate front lines
+  // of late 1942; Vichy France, Thailand and Indochina (French-run until March 1945) keep their own colours.
+  { const DEU = P('DEU'), ITA = P('ITA'), ROU = P('Romania'), BGR = P('Bulgaria'), HRV = P('Croatia'), SVK = P('Slovakia'), SOV = P('SOV');
+    const LL = new Array(N); const ll = i => LL[i] || (LL[i] = llOf(i));
+    const occ = inC('POL', 'CZE', 'DNK', 'NOR', 'NLD', 'BEL', 'LUX', 'EST', 'LVA', 'LTU', 'BLR', 'SRB', 'SVN'), fra = inC('FRA'), ukr = inC('UKR'), mda = inC('MDA'), rus = inC('RUS'), grc = inC('GRC'), svk = inC('SVK'),
+      ndh = inC('HRV', 'BIH'), itaB = inC('ALB', 'MNE', 'XKX', 'KOS'), mkd = inC('MKD'), jpA = inC('PHL', 'MYS', 'BRN', 'SGP', 'HKG', 'IDN', 'MMR', 'TLS', 'SLB'), png = inC('PNG'), chn = inC('CHN'), ind = inC('IND');
+    const gz = [113.26, 23.13];
+    from(1942, (i, p) => { if (TER[i] < 3 || p < 0) return; const [lon, lat] = ll(i);
+      if (occ(i)) return DEU; if (svk(i)) return p === ROU ? undefined : (G.pnames[p] === 'Hungary' ? undefined : SVK); if (ndh(i)) return HRV; if (itaB(i)) return ITA; if (mkd(i)) return BGR; if (mda(i)) return ROU;
+      if (fra(i) && lon > -6 && lon < 9 && lat > 42 && lat < 52 && (lat > 46.8 || lon < -0.3)) return DEU;
+      if (grc(i)) return lat < 35.8 || (lat > 40.2 && lon > 22 && lon < 24) ? DEU : (lat > 40.6 && lon >= 24 ? BGR : ITA);
+      if (ukr(i)) return lon < 30.6 && lat < 48.4 && lat > 45.3 ? ROU : DEU;
+      if (rus(i) && p === SOV && lon > 26 && lon < 46) { const lim = lat >= 59.3 ? 0 : lat >= 56 ? 32 : lat >= 53 ? 35.5 : lat >= 50 ? 38.5 : lat >= 47 ? 43.5 : lat >= 43.4 ? 44.5 : 0; if (lon < lim) return DEU; }
+      if (jpA(i)) return JPN; if (png(i) && lat > -7.3) return JPN; if (ind(i) && lon > 92 && lat < 14) return JPN;
+      if (chn(i) && p === CHN) { if ((lon >= 113 && lat >= 29.5 && lat <= 42.5) || (lon >= 110.5 && lat >= 34.6 && lat <= 42.5) || (lon >= 119.5 && lat >= 28) || (lat < 20.3 && lon > 108.4 && lon < 111.3) || (Math.abs(lon - gz[0]) < 1.6 && Math.abs(lat - gz[1]) < 1.3)) return JPN; }
+    }); }
 }
 // ---------- playable nations beyond the Atlantic ----------
 const WORLD_NATIONS = [
