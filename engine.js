@@ -156,6 +156,7 @@ async function loadData() {
       mid(1815, 'USA', 'ESP'); // New Orleans was American from 1803
       mid(1914, 'FRA', 'ITA'); // Corsica: French since 1768, not Italian in 1914
       { const bih = C('BIH'), BI = G.pnames.indexOf('BIH'), AT = G.pnames.indexOf('AUT'); if (bih >= 0 && BI >= 0 && AT >= 0) for (const y of Y.filter(y => y >= 1878 && y < 1914)) edit(y, (i, v) => CTY[i] === bih && v === BI ? AT : undefined); } // Bosnia-Herzegovina: run by Austria-Hungary from 1878, annexed 1908
+      { const deu = C('DEU'), DK = G.pnames.indexOf('DNK'), PR = G.pnames.indexOf('PRU'), DE = G.pnames.indexOf('DEU'); if (deu >= 0 && DK >= 0) for (const y of Y.filter(y => y >= 1864)) { const to = y < 1871 ? PR : DE; if (to >= 0) edit(y, (i, v) => CTY[i] === deu && v === DK ? to : undefined); } } // Schleswig-Holstein: lost by Denmark in 1864 (North Schleswig, back in 1920, is Danish land on this map)
       { const rou = C('ROU'), AT = G.pnames.indexOf('AUT'); if (rou >= 0 && AT >= 0) for (const y of Y.filter(y => y >= 1700 && y < 1918)) edit(y, (i, v, l) => { // Transylvania was Habsburg from 1699 to 1918, its border on the Carpathian crest; the Banat from 1718
         if (CTY[i] !== rou || v === AT || v < 0) return undefined; const [lo, la] = l, tr = la >= 45.45 && la < 47.75 && lo <= (la >= 46.2 ? 26.0 : 26.25), ban = y >= 1718 && la >= 44.6 && lo < 22.6; return tr || ban ? AT : undefined; }); }
       mid(1878, 'USA', 'RUS'); // Alaska was American from 1867
@@ -246,7 +247,9 @@ const ccityCache = {}; let ccityAll = null;
 function countryCityPop(c, t) { const k = c + ':' + t; if (k in ccityCache) return ccityCache[k];
   if (!ccityAll) { ccityAll = {}; for (const x of CITIES) { const kk = CTY[x.h]; if (kk >= 0) (ccityAll[kk] = ccityAll[kk] || []).push(x); } }
   let v = 0; for (const x of ccityAll[c] || []) v += cityPop(x, t); return (ccityCache[k] = v); }
-function shareAt(entry, t) { const [c, area, cs] = entry; if (!cs) return area; const all = countryCityPop(c, t); if (!(all > 0)) return area; let inn = 0; for (const x of cs) inn += cityPop(x, t); const w = window.W_CITY ?? 0.55; return (1 - w) * area + w * Math.max(area * 0.6, Math.min(inn / all, area * 15)); } // between 0.6 and 15 times its share of the land: one port town must not carry a tenth of Russia, and a land without big towns still has its farmers
+// The United States filled in from east to west, so land is a poor guide to where its people were: there the share follows its towns, with a low floor for the frontier
+const SHARE_RULE = { USA: { w: 0.62, lo: 0.1 } };
+function shareAt(entry, t) { const [c, area, cs] = entry; if (!cs) return area; const all = countryCityPop(c, t); if (!(all > 0)) return area; let inn = 0; for (const x of cs) inn += cityPop(x, t); const R_ = SHARE_RULE[CTAB[c]], w = R_ ? R_.w : (window.W_CITY ?? 0.55), lo = R_ ? R_.lo : 0.6; return (1 - w) * area + w * Math.max(area * lo, Math.min(inn / all, area * 15)); } // between 0.6 and 15 times its share of the land: one port town must not carry a tenth of Russia, and a land without big towns still has its farmers
 function aggShares(shares, t) {
   let pop = 0, gdp = 0, le = 0, lit = 0;
   for (const e of shares) { const c = e[0], s = CINFO[c].s; if (!s) continue; const sh = shareAt(e, t); const p = sv(s.pop, t) * s.f * sh; pop += p; gdp += p * sv(s.gdp, t); le += p * sv(s.le, t); lit += p * sv(s.lit, t); }

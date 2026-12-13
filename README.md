@@ -594,3 +594,11 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 - 13 cities added: Cluj-Napoca, Timișoara, Brașov, Oradea, Arad, Sibiu, Chernivtsi, Uzhhorod, Rijeka, Split, Mykolaiv (1789), Kherson (1778), Vinnytsia. The Habsburg lands of Transylvania, Bukovina and the Adriatic had no towns on the map.
 - Austria(-Hungary): 1850 35.2M (real 36), 1900 44.4M (45.2), 1910 48.0M (51.4); was 43.1M in 1910.
 - Checks: techpace AUT, TUR, RUS clean; city_scan sea 0, dup 0, cty 0; flicker only the 1938 Anschluss; share_tune 1.02. Tool: `danube_owners.py`.
+
+## Round: the American frontier; Schleswig-Holstein; nation sweep
+- New tool `tools/nation_pop_sweep.py`: every playable nation's population against standard figures at checkpoints.
+- `SHARE_RULE` in engine.js: inside the present-day USA, a region's share leans more on its towns (weight 0.62, floor 0.1× land), because the country filled in from east to west. Before, French Louisiana (1800) took 1.9M and Mexico's northern territories (1830) 2.8M by land area alone.
+- Schleswig-Holstein (Kiel) is no longer Danish after 1864 in later snapshots (Prussian, then German from 1871).
+- Results: share_tune error 0.90 (was 1.02). USA 1776 2.6M (real 2.5), 1800 4.6 (5.3), 1850 23.2 (23.2). Mexico 1830 8.5M (was 9.7; real ~7 with the north). Denmark 1900 2.6M (was 3.2; real 2.5).
+- The remaining sweep gaps are mostly the benchmark being narrower than the polity: Spain 1700 includes its Italian lands and the Netherlands; Sweden 1900 includes Norway; the Ottomans include Egypt and North Africa.
+- Checks: techpace USA, MEX, DNK clean.
