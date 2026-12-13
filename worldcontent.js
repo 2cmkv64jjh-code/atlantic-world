@@ -86,3 +86,101 @@ const WORLD_RULERS = {
   },
 };
 if (typeof RULERS !== 'undefined') for (const k in WORLD_RULERS) if (!RULERS[k]) RULERS[k] = WORLD_RULERS[k];
+
+// ---------- railways, roads, air routes and sea lanes of the wider world (same formats as transport.js) ----------
+// Railway years are when the through line between the two cities opened.
+const WORLD_RAIL = [
+  // India, Pakistan, Bangladesh, Sri Lanka
+  ['Mumbai', 'Pune', 1863], ['Mumbai', 'Ahmedabad', 1864], ['Kolkata', 'Patna', 1862], ['Patna', 'Varanasi', 1862], ['Varanasi', 'Kanpur', 1865], ['Kanpur', 'Agra', 1866], ['Agra', 'Delhi', 1866],
+  ['Lucknow', 'Kanpur', 1867], ['Varanasi', 'Lucknow', 1872], ['Mumbai', 'Nagpur', 1867], ['Nagpur', 'Kolkata', 1900], ['Chennai', 'Bengaluru', 1864], ['Pune', 'Hyderabad', 1874], ['Chennai', 'Pune', 1871],
+  ['Delhi', 'Jaipur', 1874], ['Jaipur', 'Ahmedabad', 1881], ['Delhi', 'Amritsar', 1870], ['Amritsar', 'Lahore', 1862], ['Lahore', 'Multan', 1865], ['Multan', 'Karachi', 1878], ['Lahore', 'Islamabad', 1880],
+  ['Islamabad', 'Peshawar', 1883], ['Chennai', 'Madurai', 1875], ['Chennai', 'Visakhapatnam', 1893], ['Visakhapatnam', 'Kolkata', 1900], ['Bengaluru', 'Mysore', 1882], ['Chennai', 'Coimbatore', 1862],
+  ['Coimbatore', 'Kochi', 1902], ['Kolkata', 'Jamshedpur', 1908], ['Jodhpur', 'Jaipur', 1885], ['Indore', 'Ahmedabad', 1880], ['Dhaka', 'Chittagong', 1895], ['Colombo', 'Kandy', 1867],
+  // China
+  ['Tianjin', 'Beijing', 1897], ['Beijing', 'Shijiazhuang', 1903], ['Shijiazhuang', 'Zhengzhou', 1905], ['Zhengzhou', 'Wuhan', 1906], ['Wuhan', 'Changsha', 1918], ['Changsha', 'Guangzhou', 1936],
+  ['Shanghai', 'Suzhou', 1906], ['Suzhou', 'Nanjing', 1908], ['Shanghai', 'Hangzhou', 1909], ['Hangzhou', 'Ningbo', 1937], ['Tianjin', 'Jinan', 1912], ['Jinan', 'Nanjing', 1912], ['Qingdao', 'Jinan', 1904],
+  ['Beijing', 'Shenyang', 1912], ['Harbin', 'Changchun', 1903], ['Changchun', 'Shenyang', 1903], ['Shenyang', 'Dalian', 1903], ['Harbin', 'Vladivostok', 1903], ['Shijiazhuang', 'Taiyuan', 1907],
+  ['Guangzhou', 'Hong Kong', 1911], ['Kunming', 'Hanoi', 1910], ['Zhengzhou', "Xi'an", 1934], ["Xi'an", 'Lanzhou', 1952], ['Lanzhou', 'Ürümqi', 1962], ['Chengdu', 'Chongqing', 1952], ['Chengdu', "Xi'an", 1958],
+  ['Hangzhou', 'Nanchang', 1937], ['Nanchang', 'Changsha', 1937], ['Nanchang', 'Fuzhou', 1959], ['Fuzhou', 'Xiamen', 1957], ['Guiyang', 'Kunming', 1966], ['Guiyang', 'Changsha', 1972], ['Guiyang', 'Chongqing', 1965],
+  ['Nanning', 'Guangzhou', 1955], ['Baotou', 'Beijing', 1923], ['Baotou', 'Lanzhou', 1958], ['Hefei', 'Nanjing', 1936], ['Lanzhou', 'Lhasa', 2006], ['Ürümqi', 'Kashgar', 1999], ['Ürümqi', 'Almaty', 1990],
+  ['Beijing', 'Ulaanbaatar', 1956], ['Ulaanbaatar', 'Irkutsk', 1949], ['Kunming', 'Vientiane', 2021],
+  ['Beijing', 'Tianjin', 2008, 'hsr'], ['Wuhan', 'Guangzhou', 2009, 'hsr'], ['Shanghai', 'Hangzhou', 2010, 'hsr'], ['Zhengzhou', "Xi'an", 2010, 'hsr'], ['Shanghai', 'Nanjing', 2010, 'hsr'], ['Nanjing', 'Jinan', 2011, 'hsr'],
+  ['Jinan', 'Beijing', 2011, 'hsr'], ['Guangzhou', 'Shenzhen', 2011, 'hsr'], ['Beijing', 'Zhengzhou', 2012, 'hsr'], ['Zhengzhou', 'Wuhan', 2012, 'hsr'], ['Harbin', 'Shenyang', 2012, 'hsr'], ['Shenyang', 'Dalian', 2012, 'hsr'],
+  ['Lanzhou', 'Ürümqi', 2014, 'hsr'], ['Chengdu', 'Chongqing', 2015, 'hsr'], ["Xi'an", 'Chengdu', 2017, 'hsr'], ['Shenzhen', 'Hong Kong', 2018, 'hsr'], ['Guiyang', 'Guangzhou', 2014, 'hsr'], ['Kunming', 'Guiyang', 2016, 'hsr'],
+  ['Taipei', 'Kaohsiung', 1908], ['Taipei', 'Kaohsiung', 2007, 'hsr'],
+  // Japan and Korea
+  ['Kyoto', 'Osaka', 1877], ['Tokyo', 'Nagoya', 1889], ['Nagoya', 'Kyoto', 1889], ['Osaka', 'Hiroshima', 1894], ['Hiroshima', 'Fukuoka', 1901], ['Tokyo', 'Sendai', 1887], ['Fukuoka', 'Nagasaki', 1898],
+  ['Kanazawa', 'Kyoto', 1898], ['Sendai', 'Sapporo', 1988], ['Tokyo', 'Nagoya', 1964, 'hsr'], ['Nagoya', 'Kyoto', 1964, 'hsr'], ['Kyoto', 'Osaka', 1964, 'hsr'], ['Osaka', 'Hiroshima', 1975, 'hsr'],
+  ['Hiroshima', 'Fukuoka', 1975, 'hsr'], ['Tokyo', 'Sendai', 1982, 'hsr'], ['Tokyo', 'Kanazawa', 2015, 'hsr'],
+  ['Seoul', 'Daegu', 1905], ['Daegu', 'Busan', 1905], ['Seoul', 'Pyongyang', 1906], ['Pyongyang', 'Shenyang', 1911], ['Seoul', 'Daegu', 2004, 'hsr'], ['Daegu', 'Busan', 2010, 'hsr'],
+  // South-east Asia
+  ['Yangon', 'Mandalay', 1889], ['Bangkok', 'Ayutthaya', 1897], ['Ayutthaya', 'Chiang Mai', 1921], ['Bangkok', 'George Town', 1918], ['George Town', 'Kuala Lumpur', 1903], ['Kuala Lumpur', 'Malacca', 1905],
+  ['Kuala Lumpur', 'Singapore', 1923], ['Hue', 'Da Nang', 1906], ['Hanoi', 'Hue', 1927], ['Da Nang', 'Ho Chi Minh City', 1936], ['Jakarta', 'Bandung', 1884], ['Bandung', 'Yogyakarta', 1894],
+  ['Yogyakarta', 'Surabaya', 1894], ['Jakarta', 'Semarang', 1912], ['Semarang', 'Surabaya', 1903], ['Jakarta', 'Bandung', 2023, 'hsr'],
+  // Siberia and Central Asia
+  ['Omsk', 'Novosibirsk', 1896], ['Novosibirsk', 'Krasnoyarsk', 1898], ['Krasnoyarsk', 'Irkutsk', 1898], ['Irkutsk', 'Khabarovsk', 1916], ['Khabarovsk', 'Vladivostok', 1897], ['Irkutsk', 'Harbin', 1903],
+  ['Ashgabat', 'Bukhara', 1886], ['Bukhara', 'Samarkand', 1888], ['Samarkand', 'Tashkent', 1899], ['Tashkent', 'Kokand', 1899], ['Tashkent', 'Almaty', 1930], ['Almaty', 'Novosibirsk', 1930],
+  ['Almaty', 'Astana', 1953], ['Astana', 'Omsk', 1953], ['Bishkek', 'Almaty', 1924], ['Dushanbe', 'Samarkand', 1929],
+  // Middle East
+  ['Tehran', 'Abadan', 1938], ['Tehran', 'Mashhad', 1957], ['Tehran', 'Tabriz', 1958], ['Tehran', 'Isfahan', 1971], ['Isfahan', 'Shiraz', 2009], ['Baghdad', 'Basra', 1920], ['Mosul', 'Baghdad', 1940],
+  ['Aleppo', 'Mosul', 1940], ['Adana', 'Aleppo', 1918], ['Damascus', 'Aleppo', 1906], ['Damascus', 'Amman', 1903], ['Riyadh', 'Dhahran', 1951], ['Mecca', 'Jeddah', 2018, 'hsr'], ['Jeddah', 'Medina', 2018, 'hsr'],
+  ['Tel Aviv', 'Jerusalem', 1892],
+  // Africa
+  ['Alexandria', 'Cairo', 1856], ['Cairo', 'Port Said', 1904], ['Algiers', 'Oran', 1871], ['Algiers', 'Constantine', 1886], ['Constantine', 'Tunis', 1884], ['Rabat', 'Fez', 1923], ['Casablanca', 'Rabat', 1925],
+  ['Tangier', 'Fez', 1927], ['Casablanca', 'Marrakesh', 1928], ['Fez', 'Oran', 1934], ['Casablanca', 'Tangier', 2018, 'hsr'], ['Dakar', 'Bamako', 1924], ['Abidjan', 'Ouagadougou', 1954], ['Accra', 'Kumasi', 1923],
+  ['Lagos', 'Ibadan', 1901], ['Ibadan', 'Kano', 1912], ['Mombasa', 'Nairobi', 1899], ['Nairobi', 'Kampala', 1931], ['Cape Town', 'Kimberley', 1885], ['Kimberley', 'Johannesburg', 1892], ['Johannesburg', 'Pretoria', 1893],
+  ['Johannesburg', 'Durban', 1895], ['Pretoria', 'Maputo', 1895], ['Kimberley', 'Harare', 1902], ['Harare', 'Lusaka', 1906], ['Lusaka', 'Lubumbashi', 1910], ['Lubumbashi', 'Mbuji-Mayi', 1928], ['Lusaka', 'Dar es Salaam', 1975],
+  // South America
+  ['Santiago', 'Valparaíso', 1863], ['Santiago', 'Concepción', 1873], ['Rosario', 'Córdoba (Argentina)', 1870], ['Córdoba (Argentina)', 'Tucumán', 1876], ['Buenos Aires', 'Rosario', 1886], ['Buenos Aires', 'Mendoza', 1885],
+  ['Mendoza', 'Santiago', 1910], ['Buenos Aires', 'Asunción', 1913], ['São Paulo', 'Rio de Janeiro', 1877], ['Rio de Janeiro', 'Belo Horizonte', 1910], ['São Paulo', 'Curitiba', 1910], ['Curitiba', 'Porto Alegre', 1910],
+  ['Porto Alegre', 'Montevideo', 1913], ['Cusco', 'Arequipa', 1908], ['La Paz (Bolivia)', 'Potosí', 1912], ['Quito', 'Guayaquil', 1908], ['Caracas', 'Valencia (Venezuela)', 1894], ['Santa Cruz de la Sierra', 'São Paulo', 1955],
+  ['Salvador', 'Recife', 1950],
+  // Australia and New Zealand
+  ['Sydney', 'Melbourne', 1883], ['Melbourne', 'Adelaide', 1887], ['Sydney', 'Brisbane', 1889], ['Sydney', 'Canberra', 1914], ['Adelaide', 'Perth', 1917], ['Adelaide', 'Darwin', 2004], ['Auckland', 'Wellington', 1908],
+];
+// [from, to, opened, superseded (0 = still in use), kind]
+const WORLD_ROADS = [
+  ['Lahore', 'Delhi', 1700, 0, 'trail'], ['Delhi', 'Agra', 1700, 0, 'trail'], ['Agra', 'Varanasi', 1700, 0, 'trail'], ['Varanasi', 'Patna', 1700, 0, 'trail'], ['Patna', 'Kolkata', 1700, 0, 'trail'], ['Peshawar', 'Lahore', 1700, 0, 'trail'],
+  ['Kabul', 'Peshawar', 1700, 0, 'trail'], ['Beijing', 'Jinan', 1700, 0, 'trail'], ['Jinan', 'Nanjing', 1700, 0, 'trail'], ['Beijing', "Xi'an", 1700, 0, 'trail'], ["Xi'an", 'Lanzhou', 1700, 0, 'trail'], ['Lanzhou', 'Kashgar', 1700, 0, 'trail'],
+  ['Kashgar', 'Samarkand', 1700, 0, 'trail'], ['Samarkand', 'Bukhara', 1700, 0, 'trail'], ['Bukhara', 'Mashhad', 1700, 0, 'trail'], ['Mashhad', 'Tehran', 1700, 0, 'trail'], ['Isfahan', 'Shiraz', 1700, 0, 'trail'], ['Tehran', 'Isfahan', 1700, 0, 'trail'],
+  ['Tabriz', 'Tehran', 1700, 0, 'trail'], ['Baghdad', 'Aleppo', 1700, 0, 'trail'], ['Damascus', 'Mecca', 1700, 0, 'trail'], ['Cairo', 'Mecca', 1700, 0, 'trail'], ['Tokyo', 'Kyoto', 1700, 0, 'trail'], ['Kyoto', 'Osaka', 1700, 0, 'trail'],
+  ['Seoul', 'Busan', 1700, 0, 'trail'], ['Lima', 'Cusco', 1700, 0, 'trail'], ['Cusco', 'Potosí', 1700, 0, 'trail'], ['Potosí', 'Tucumán', 1700, 0, 'trail'], ['Tucumán', 'Córdoba (Argentina)', 1700, 0, 'trail'], ['Córdoba (Argentina)', 'Buenos Aires', 1700, 0, 'trail'],
+  ['Santiago', 'Mendoza', 1700, 0, 'trail'], ['Bogotá', 'Quito', 1700, 0, 'trail'], ['Rio de Janeiro', 'Ouro Preto', 1707, 0, 'trail'], ['São Paulo', 'Rio de Janeiro', 1700, 0, 'trail'], ['Timbuktu', 'Marrakesh', 1700, 1900, 'trail'],
+  ['Kano', 'Tripoli', 1700, 1900, 'trail'], ['Gondar', 'Khartoum', 1700, 0, 'trail'], ['Cape Town', 'Kimberley', 1871, 0, 'trail'], ['Sydney', 'Melbourne', 1838, 0, 'trail'],
+  ['Beijing', 'Shijiazhuang', 1993, 0, 'motorway'], ['Shanghai', 'Nanjing', 1996, 0, 'motorway'], ['Beijing', 'Tianjin', 1993, 0, 'motorway'], ['Guangzhou', 'Shenzhen', 1994, 0, 'motorway'], ['Shenyang', 'Dalian', 1990, 0, 'motorway'],
+  ['Tokyo', 'Nagoya', 1969, 0, 'motorway'], ['Nagoya', 'Osaka', 1965, 0, 'motorway'], ['Seoul', 'Busan', 1970, 0, 'motorway'], ['Delhi', 'Agra', 2012, 0, 'motorway'], ['Mumbai', 'Pune', 2002, 0, 'motorway'], ['Delhi', 'Mumbai', 2023, 0, 'motorway'],
+  ['Kuala Lumpur', 'Singapore', 1994, 0, 'motorway'], ['Bangkok', 'Chiang Mai', 1950, 0, 'road'], ['São Paulo', 'Rio de Janeiro', 1951, 0, 'motorway'], ['Brasília', 'Belo Horizonte', 1960, 0, 'road'], ['Brasília', 'Belém', 1960, 0, 'road'],
+  ['Buenos Aires', 'Rosario', 1980, 0, 'motorway'], ['Johannesburg', 'Pretoria', 1968, 0, 'motorway'], ['Johannesburg', 'Durban', 1986, 0, 'motorway'], ['Lagos', 'Ibadan', 1978, 0, 'motorway'], ['Cairo', 'Alexandria', 1959, 0, 'road'],
+  ['Sydney', 'Canberra', 1994, 0, 'motorway'], ['Sydney', 'Melbourne', 2013, 0, 'motorway'], ['Tehran', 'Isfahan', 1990, 0, 'motorway'], ['Riyadh', 'Dhahran', 1985, 0, 'motorway'], ['Riyadh', 'Mecca', 1985, 0, 'motorway'],
+  ['Lima', 'Santiago', 1950, 0, 'road'], ['Bogotá', 'Caracas', 1950, 0, 'road'], ['Nairobi', 'Mombasa', 1968, 0, 'road'], ['Cape Town', 'Johannesburg', 1950, 0, 'road'], ['Kabul', 'Kandahar', 1966, 0, 'road'],
+];
+// [from, to, first scheduled service]
+const WORLD_AIR = [
+  ['London', 'Cairo', 1927], ['Cairo', 'Baghdad', 1927], ['Baghdad', 'Karachi', 1929], ['Karachi', 'Delhi', 1929], ['Delhi', 'Kolkata', 1933], ['Kolkata', 'Yangon', 1933], ['Yangon', 'Bangkok', 1933], ['Bangkok', 'Singapore', 1933],
+  ['Singapore', 'Darwin', 1934], ['Darwin', 'Brisbane', 1934], ['Brisbane', 'Sydney', 1930], ['Sydney', 'Melbourne', 1930], ['Amsterdam', 'Jakarta', 1930], ['Cairo', 'Khartoum', 1931], ['Khartoum', 'Nairobi', 1931],
+  ['Nairobi', 'Johannesburg', 1932], ['Johannesburg', 'Cape Town', 1932], ['Toulouse', 'Dakar', 1925], ['Dakar', 'Recife', 1930], ['Recife', 'Rio de Janeiro', 1930], ['Rio de Janeiro', 'Buenos Aires', 1930], ['Buenos Aires', 'Santiago', 1929],
+  ['Miami', 'Rio de Janeiro', 1930], ['San Francisco', 'Honolulu', 1935], ['Honolulu', 'Manila', 1935], ['Manila', 'Hong Kong', 1937], ['Tokyo', 'Osaka', 1929], ['Tokyo', 'Seoul', 1929], ['Seoul', 'Dalian', 1929], ['Shanghai', 'Beijing', 1933],
+  ['Shanghai', 'Wuhan', 1929], ['Wuhan', 'Chongqing', 1931], ['Karachi', 'Mumbai', 1932], ['Mumbai', 'Chennai', 1932], ['Tokyo', 'Honolulu', 1954], ['Sydney', 'Auckland', 1940], ['London', 'Johannesburg', 1952], ['London', 'Tokyo', 1953],
+  ['Moscow', 'Beijing', 1956], ['London', 'Sydney', 1959], ['Tokyo', 'San Francisco', 1954], ['New York', 'Tokyo', 1960], ['London', 'Hong Kong', 1958], ['Sydney', 'Singapore', 1959], ['Paris', 'Rio de Janeiro', 1960],
+  ['London', 'Lagos', 1960], ['New York', 'São Paulo', 1960], ['London', 'Dubai', 1975], ['Dubai', 'Mumbai', 1985], ['Dubai', 'Sydney', 1996], ['Dubai', 'London', 1987], ['Doha', 'London', 1997], ['Singapore', 'London', 1971],
+  ['Beijing', 'New York', 1981], ['Shanghai', 'San Francisco', 1981], ['Seoul', 'Los Angeles', 1972], ['Delhi', 'London', 1948], ['Addis Ababa', 'Cairo', 1946], ['Addis Ababa', 'Beijing', 1973], ['Johannesburg', 'Perth', 1957],
+  ['Santiago', 'Auckland', 1974], ['Singapore', 'New York', 2004], ['Perth', 'London', 2018], ['Istanbul', 'Tokyo', 1989], ['Nairobi', 'Mumbai', 1950], ['Lima', 'Miami', 1947], ['Bogotá', 'Miami', 1946], ['Mexico City', 'Lima', 1950],
+];
+// [from, to, first year, last year, ships, 1 = through a ship canal]
+const WORLD_SEA = [
+  ['Lisbon', 'Salvador', 1700, 2060, 2], ['Lisbon', 'Rio de Janeiro', 1700, 2060, 2], ['Salvador', 'Luanda', 1700, 1850, 2], ['Amsterdam', 'Cape Town', 1700, 1869, 2], ['Cape Town', 'Jakarta', 1700, 1869, 2], ['London', 'Cape Town', 1700, 2060, 2],
+  ['Cape Town', 'Kolkata', 1700, 1869, 2], ['Cape Town', 'Mumbai', 1700, 1869, 1], ['Lisbon', 'Luanda', 1700, 1975, 1], ['Guangzhou', 'Jakarta', 1700, 2060, 2], ['Guangzhou', 'Manila', 1700, 2060, 1], ['Manila', 'Acapulco', 1700, 1815, 1],
+  ['Nagasaki', 'Jakarta', 1700, 1858, 1], ['Surat', 'Jeddah', 1700, 1900, 1], ['Surat', 'Basra', 1700, 1900, 1], ['Muscat', 'Zanzibar', 1700, 1900, 2], ['Zanzibar', 'Mumbai', 1750, 2060, 1], ['Chennai', 'Malacca', 1700, 1870, 1],
+  ['Kolkata', 'Guangzhou', 1780, 1870, 2], ['Kolkata', 'Yangon', 1826, 2060, 1], ['Seville', 'Lima', 1700, 1820, 1], ['Lima', 'Valparaíso', 1700, 2060, 1], ['Buenos Aires', 'Montevideo', 1726, 2060, 2], ['London', 'Buenos Aires', 1810, 2060, 2],
+  ['Liverpool', 'Rio de Janeiro', 1808, 2060, 2], ['London', 'Sydney', 1788, 1869, 2], ['Sydney', 'Auckland', 1840, 2060, 1], ['Sydney', 'Melbourne', 1835, 2060, 2], ['Melbourne', 'Perth', 1850, 2060, 1], ['Liverpool', 'Lagos', 1850, 2060, 1],
+  ['Singapore', 'Hong Kong', 1842, 2060, 3], ['Hong Kong', 'Shanghai', 1843, 2060, 3], ['Shanghai', 'Nagasaki', 1859, 2060, 2], ['Shanghai', 'Tokyo', 1859, 2060, 3], ['Kolkata', 'Singapore', 1819, 2060, 2], ['Mumbai', 'Aden', 1839, 2060, 2],
+  ['San Francisco', 'Tokyo', 1867, 2060, 3], ['San Francisco', 'Honolulu', 1850, 2060, 2], ['Honolulu', 'Sydney', 1870, 2060, 1], ['Vancouver', 'Tokyo', 1887, 2060, 2], ['Los Angeles', 'Shanghai', 1950, 2060, 3], ['Seattle', 'Busan', 1960, 2060, 2],
+  ['Valparaíso', 'Sydney', 1850, 2060, 1], ['Tokyo', 'Busan', 1876, 2060, 2], ['Vladivostok', 'Nagasaki', 1870, 2060, 1], ['Dubai', 'Mumbai', 1900, 2060, 2], ['Abadan', 'Mumbai', 1912, 2060, 1], ['Dhahran', 'Tokyo', 1950, 2060, 2],
+  ['Singapore', 'Jakarta', 1819, 2060, 2], ['Singapore', 'Bangkok', 1826, 2060, 1], ['Hong Kong', 'Manila', 1842, 2060, 1], ['Durban', 'Mumbai', 1860, 2060, 1], ['Mombasa', 'Mumbai', 1890, 2060, 1], ['Rio de Janeiro', 'Hamburg', 1870, 2060, 1],
+  ['London', 'Mumbai', 1869, 2060, 3, 1], ['Marseille', 'Singapore', 1869, 2060, 2, 1], ['London', 'Sydney', 1869, 2060, 2, 1], ['Amsterdam', 'Jakarta', 1869, 2060, 2, 1], ['Rotterdam', 'Shanghai', 1990, 2060, 3, 1], ['Port Said', 'Aden', 1869, 2060, 2, 1],
+  ['New York', 'San Francisco', 1914, 2060, 2, 1], ['New York', 'Valparaíso', 1914, 2060, 1, 1], ['Liverpool', 'Lima', 1914, 2060, 1, 1], ['Shanghai', 'New York', 1950, 2060, 2, 1],
+];
+if (typeof RAIL_LINES !== 'undefined') RAIL_LINES.push(...WORLD_RAIL);
+if (typeof ROADS !== 'undefined') ROADS.push(...WORLD_ROADS);
+if (typeof AIR_ROUTES !== 'undefined') AIR_ROUTES.push(...WORLD_AIR);
+if (typeof SEA_LANES !== 'undefined') SEA_LANES.push(...WORLD_SEA);

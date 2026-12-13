@@ -5,7 +5,7 @@
 import csv, json, sys, math
 
 SRC = sys.argv[1] if len(sys.argv) > 1 else '/tmp/gppd/gppd.csv'
-OUT = sys.argv[2] if len(sys.argv) > 2 else '/home/claude/game/power.js'
+OUT = sys.argv[2] if len(sys.argv) > 2 else 'power.js'
 FUEL = {'Coal': 'C', 'Gas': 'G', 'Oil': 'O', 'Nuclear': 'N', 'Hydro': 'H', 'Wind': 'W', 'Solar': 'S', 'Biomass': 'B', 'Petcoke': 'O', 'Geothermal': 'B', 'Waste': 'B', 'Cogeneration': 'G', 'Storage': 'H', 'Other': 'B', 'Wave and Tidal': 'H'}
 
 # [lat, lon, MW, fuel, first year, last year or 0, name]
@@ -75,7 +75,8 @@ def main():
   for r in rows:
     try: lat, lon, mw = float(r['latitude']), float(r['longitude']), float(r['capacity_mw'] or 0)
     except ValueError: continue
-    if not (-170 <= lon <= 60 and 5 <= lat <= 75) or mw < 500 or not r['commissioning_year']: continue
+    old = -170 <= lon <= 60 and 5 <= lat <= 75   # the first map's extent keeps its 500 MW floor; the rest of the world starts at 800 MW to keep the file small
+    if not (-56 <= lat <= 84) or mw < (500 if old else 800) or not r['commissioning_year']: continue
     if any(d in r['name'].lower() for d in DROP): continue
     f, y0, y1 = FUEL.get(r['primary_fuel'], 'B'), max(1880, int(float(r['commissioning_year']))), 0
     if r['country'] == 'GBR' and f == 'C': y1 = 2025          # Britain closed its last coal station in 2024
