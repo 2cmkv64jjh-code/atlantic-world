@@ -356,6 +356,13 @@ function worldBorders() {
   const before = (y, fn) => { for (let j = 0; j < Y.length && Y[j] < y; j++) { const a = POL[j]; for (let i = 0; i < N; i++) { const v = fn(i, a[i], j); if (v !== undefined) a[i] = v; } } };
   const inC = (...codes) => { const s = new Set(codes.map(C).filter(k => k >= 0)); return i => s.has(CTY[i]); };
   const ESP = P('ESP'), PRT = P('PRT'), GBR = P('GBR'), CHN = P('CHN'), JPN = P('JPN'), BRA = P('BRA'), ETH = P('ETH');
+  // colonies the source names on their own: put them under the power that held them
+  const recode = (name, code, y0 = 0, y1 = 9999) => { const a = G.pnames.indexOf(name); if (a < 0) return; const b = P(code); Y.forEach((y, j) => { if (y >= y0 && y < y1) { const arr = POL[j]; for (let i = 0; i < N; i++) if (arr[i] === a) arr[i] = b; } }); };
+  recode('Cape Colony', 'GBR'); recode('Natal', 'GBR'); recode('Griqualand West', 'GBR'); recode('Dutch settlements', 'NLD'); recode('Angola', 'PRT', 0, 1975); recode('Portuguese East Africa', 'PRT');
+  recode('Portuguese Guinea', 'PRT'); recode('Sierra Leone', 'GBR', 0, 1961); recode('Senegal', 'FRA', 0, 1960); recode('Delagoa Bay', 'PRT');
+  // the Dutch Cape Colony dates from 1652 and Portuguese Luanda from 1575: the earliest maps leave them out
+  { const k83 = Y.indexOf(1783), NLD = P('NLD'), za = inC('ZAF'); if (k83 >= 0) { const a83 = POL[k83]; before(1783, (i, p) => za(i) && a83[i] === NLD && p < 0 ? NLD : undefined); }
+    const lu = CITIES.find(c => c.n === 'Luanda'); if (lu) { const hs = new Set([lu.h, ...neighbors(lu.h).filter(j => TER[j] >= 3)]); before(1815, (i, p) => hs.has(i) ? PRT : undefined); } }
   // Ethiopia is missing from the 1700 map: give it its 1715 borders
   { const k15 = Y.indexOf(1715); if (k15 >= 0) { const a15 = POL[k15]; before(1715, (i, p) => a15[i] === ETH ? ETH : undefined); } }
   // Taiwan was a Qing prefecture from 1683 until Japan took it in 1895
@@ -375,6 +382,9 @@ function worldBorders() {
     from(1901, (i, p) => au(i) && p === GBR ? P('AUS') : undefined);
     from(1907, (i, p) => nz(i) && p === GBR ? P('NZL') : undefined);
     from(1910, (i, p) => za(i) && p === GBR ? P('ZAF') : undefined); }
+  // Ahmad Shah Durrani founded Afghanistan in 1747; Ibn Saud proclaimed Saudi Arabia in 1932. Both take the borders of the next source map.
+  { const k83 = Y.indexOf(1783), AFG = P('AFG'); if (k83 >= 0) { const a = POL[k83].slice(); from(1747, i => a[i] === AFG ? AFG : undefined); } }
+  { const k45 = Y.indexOf(1945), SAU = P('SAU'); if (k45 >= 0) { const a = POL[k45].slice(); from(1932, i => a[i] === SAU ? SAU : undefined); } }
   // India and Pakistan: the source's 1945 map already shows them independent; that came in August 1947
   { const k45 = Y.indexOf(1945), IND = P('IND'), PAK = P('PAK');
     if (k45 >= 0) { const orig = POL[k45].slice(), raj = i => orig[i] === IND || orig[i] === PAK;
@@ -396,6 +406,19 @@ const WORLD_NATIONS = [
   { id: 'ARG', n: 'Argentina', codes: ['ARG'], start: 1816, blurb: 'The United Provinces of the River Plate declare independence. Real history: among the ten richest countries by 1910.', diff: 'Normal' },
   { id: 'AUS', n: 'Australia', codes: ['AUS'], start: 1901, blurb: 'Six colonies federate into a commonwealth on a continent of their own.', diff: 'Easy' },
 ];
+WORLD_NATIONS.push(
+  { id: 'VNM', n: 'Vietnam', codes: ['VNM'], start: 1700, blurb: 'Đại Việt: one emperor, two warring houses of lords, and a frontier moving south. Real history: a thousand years of resisting empires, and it kept on.', diff: 'Hard' },
+  { id: 'MMR', n: 'Burma', codes: ['MMR'], start: 1700, blurb: 'The kingdom of Ava on the Irrawaddy. Real history: the Konbaung kings conquered their neighbours, then met British India.', diff: 'Hard' },
+  { id: 'AFG', n: 'Afghanistan', codes: ['AFG'], start: 1747, blurb: 'Ahmad Shah Durrani\'s new empire between Persia and India. Real history: the buffer that great powers could invade and never hold.', diff: 'Very hard' },
+  { id: 'CHL', n: 'Chile', codes: ['CHL'], start: 1818, blurb: 'A narrow republic between the Andes and the Pacific, with copper and nitrate still in the ground.', diff: 'Normal' },
+  { id: 'COL', n: 'Gran Colombia → Colombia', codes: ['COL'], start: 1821, blurb: 'Bolívar\'s union of New Granada, Venezuela and Quito. Real history: it lasted eleven years.', diff: 'Hard' },
+  { id: 'PER', n: 'Peru', codes: ['PER'], start: 1824, blurb: 'The last stronghold of Spain in South America, freed at Ayacucho. Guano is about to make it rich, briefly.', diff: 'Hard' },
+  { id: 'NZL', n: 'New Zealand', codes: ['NZL'], start: 1907, blurb: 'A new dominion at the far end of the world\'s trade routes, the first country where women voted.', diff: 'Easy' },
+  { id: 'ZAF', n: 'South Africa', codes: ['ZAF'], start: 1910, blurb: 'Four colonies joined in a union on the richest goldfield on Earth, with most of its people shut out of power.', diff: 'Hard' },
+  { id: 'SAU', n: 'Saudi Arabia', codes: ['SAU'], start: 1932, blurb: 'Ibn Saud has united the desert kingdoms. Six years from now, a well at Dammam will change everything.', diff: 'Easy' },
+  { id: 'IDN', n: 'Indonesia', codes: ['IDN'], start: 1945, blurb: 'Seventeen thousand islands declare themselves one nation two days after Japan surrenders.', diff: 'Normal' },
+  { id: 'PAK', n: 'Pakistan', codes: ['PAK'], start: 1947, blurb: 'A new state in two halves, 1,600 km apart, born in the largest migration in history.', diff: 'Very hard' },
+);
 if (typeof NATIONS !== 'undefined') for (const n of WORLD_NATIONS) if (!NATIONS.some(x => x.id === n.id)) NATIONS.push(n);
 
 // ---------- real turning points of the nations beyond the Atlantic (appended to EVENTS; ★ marks what happened) ----------
@@ -528,4 +551,95 @@ const WORLD_EVENTS = [
   {y:1983, who:['AUS'], t:'Floating the Dollar', x:'Money is pouring in and out against a fixed exchange rate.', c:[{t:'Float it and open the economy', h:1, eff:{e:5, stab:-1}}, {t:'Keep the peg and the tariffs', eff:{e:-1, stab:1}}]},
   {y:2005, who:['AUS'], t:'The Mining Boom', x:'China will buy all the iron ore and coal Australia can dig.', c:[{t:'Ride the boom', h:1, eff:{e:6}}, {t:'Bank it in a national fund', eff:{e:3, stab:2}}]},
 ];
+WORLD_EVENTS.push(
+  // Vietnam
+  {y:1771, who:['VNM'], t:'The Tây Sơn Rising', x:'Three brothers from a hill village raise the poor against both houses of lords.', c:[{t:'The old order falls', h:1, eff:{stab:-6, pop:-2}}, {t:'The lords cut taxes in time', eff:{stab:-2, e:-1}}]},
+  {y:1802, who:['VNM'], t:'Gia Long Unites Vietnam', x:'Nguyễn Ánh has won the whole country, with some help from French officers.', c:[{t:'A Confucian court at Huế', h:1, eff:{stab:5, cul:2}}, {t:'Keep the French engineers and their trade', eff:{sci:3, e:2, stab:-2}}]},
+  {y:1858, who:['VNM'], t:'French Guns at Đà Nẵng', x:'France and Spain attack, citing the execution of missionaries.', c:[{t:'Resist', h:1, eff:{e:-3, stab:-5}}, {t:'Open ports and tolerate the missions', eff:{e:2, stab:-3}}]},
+  {y:1945, who:['VNM'], t:'The August Revolution', x:'Japan has surrendered and the French have not yet returned.', c:[{t:'Declare independence', h:1, eff:{stab:3, cul:4, e:-2}}, {t:'Autonomy inside the French Union', eff:{stab:-3}}]},
+  {y:1954, who:['VNM'], t:'Geneva', x:'Điện Biên Phủ has fallen. The powers propose a temporary line at the 17th parallel.', c:[{t:'Accept the division', h:1, eff:{stab:-2, pop:-1}}, {t:'Fight on', eff:{pop:-2, e:-4}}]},
+  {y:1986, who:['VNM'], t:'Đổi Mới', x:'Inflation is at 700% and rice is rationed.', c:[{t:'Renovation: markets and trade', h:1, eff:{e:10, stab:1}}, {t:'Keep the plan', eff:{e:-2, stab:1}}]},
+  // Burma
+  {y:1752, who:['MMR'], t:'Alaungpaya', x:'The capital has fallen to the south. A village headman refuses to submit and gathers an army.', c:[{t:'He founds a new dynasty', h:1, eff:{stab:5, cul:2, e:-1}}, {t:'The south rules', eff:{stab:-3}}]},
+  {y:1765, who:['MMR'], t:'The Qing Invasions', x:'China sends four armies across the frontier in four years.', c:[{t:'Fight them all', h:1, eff:{e:-3, stab:2, cul:2}}, {t:'Offer tribute', eff:{stab:-3}}]},
+  {y:1824, who:['MMR'], t:'War with British India', x:'Burmese generals have taken Assam and Manipur and look towards Bengal.', c:[{t:'Press on', h:1, eff:{e:-6, stab:-5}}, {t:'Settle the border', eff:{stab:-2}}]},
+  {y:1853, who:['MMR'], t:'King Mindon', x:'Half the kingdom is lost. The new king sends students to Europe and plans a capital at Mandalay.', c:[{t:'Reform', h:1, eff:{sci:3, e:2, cul:2}}, {t:'Recover the south by war', eff:{e:-5, stab:-4}}]},
+  {y:1885, who:['MMR'], t:'The Third War', x:'Britain sends an ultimatum over a fine on a timber company.', c:[{t:'King Thibaw refuses', h:1, eff:{stab:-10}}, {t:'Accept a British resident', eff:{stab:-5, e:-2}}]},
+  {y:1962, who:['MMR'], t:'The Burmese Way to Socialism', x:'General Ne Win takes power and proposes to close the country and nationalise everything.', c:[{t:'Close the country', h:1, eff:{e:-8, stab:2, cul:-3}}, {t:'A federal democracy', eff:{e:2, stab:-4}}]},
+  // Afghanistan
+  {y:1761, who:['AFG'], t:'Panipat', x:'The Marathas hold Delhi. Ahmad Shah can march once more into India.', c:[{t:'March, and win the largest battle of the century', h:1, eff:{e:3, stab:2, pop:-1}}, {t:'Stay in Kandahar', eff:{stab:1}}]},
+  {y:1839, who:['AFG'], t:'The Army of the Indus', x:'British India invades to put its own candidate on the throne.', c:[{t:'Resist', h:1, eff:{e:-4, stab:-3, cul:3}}, {t:'Accept Shah Shuja', eff:{stab:-6}}]},
+  {y:1893, who:['AFG'], t:'The Durand Line', x:'Britain proposes a frontier that cuts the Pashtun lands in two.', c:[{t:'Sign', h:1, eff:{stab:-2, e:1}}, {t:'Refuse', eff:{e:-2, stab:-2}}]},
+  {y:1919, who:['AFG'], t:'Amanullah', x:'The young king wants full independence, schools for girls and a constitution.', c:[{t:'Independence and reform', h:1, eff:{stab:-3, cul:4, sci:2}}, {t:'Independence only', eff:{stab:1, cul:1}}]},
+  {y:1979, who:['AFG'], t:'The Soviet Invasion', x:'A communist coup has set off risings everywhere; Soviet troops land at Kabul.', c:[{t:'Ten years of war', h:1, eff:{pop:-5, e:-8, stab:-8}}, {t:'A neutral coalition government', eff:{e:-2, stab:-5}}]},
+  // Chile
+  {y:1833, who:['CHL'], t:'The Portales Constitution', x:'After a decade of coups, Diego Portales wants a strong, impersonal government.', c:[{t:'Order first', h:1, eff:{stab:5}}, {t:'A liberal federal charter', eff:{stab:-2, cul:2}}]},
+  {y:1879, who:['CHL'], t:'The War of the Pacific', x:'Bolivia has taxed Chilean nitrate companies against a treaty, and Peru stands behind it.', c:[{t:'Occupy Antofagasta', h:1, eff:{e:6, stab:3, pop:-1}}, {t:'Go to arbitration', eff:{stab:-2}}]},
+  {y:1891, who:['CHL'], t:'Congress against the President', x:'President Balmaceda decrees the budget without Congress. The navy sides with Congress.', c:[{t:'Civil war', h:1, eff:{stab:-5, e:-2}}, {t:'A compromise', eff:{stab:-1}}]},
+  {y:1970, who:['CHL'], t:'Allende', x:'A Marxist has won a three-way election with 36.6% and promises a peaceful road to socialism.', c:[{t:'Nationalise the copper', h:1, eff:{e:-3, stab:-5, cul:2}}, {t:'Govern with the centre', eff:{stab:-1}}]},
+  {y:1973, who:['CHL'], t:'11 September', x:'Shortages, strikes and a Congress that has declared the government illegal.', c:[{t:'The armed forces seize power', h:1, eff:{stab:-4, cul:-5, e:2}}, {t:'A plebiscite on the president', eff:{stab:-6}}]},
+  {y:1988, who:['CHL'], t:'The Plebiscite', x:'Eight more years of General Pinochet: yes or no?', c:[{t:'No wins, and is respected', h:1, eff:{stab:4, cul:3}}, {t:'The result is annulled', eff:{stab:-8, e:-3}}]},
+  // Gran Colombia and Colombia
+  {y:1821, who:['COL'], t:'The Congress of Cúcuta', x:'Three former colonies need one constitution.', c:[{t:'One centralised republic', h:1, eff:{stab:2, cul:3}}, {t:'A federation', eff:{stab:-1, cul:1}}]},
+  {y:1830, who:['COL'], t:'The Union Breaks', x:'Venezuela and Quito want to leave, and Bolívar is dying.', c:[{t:'Let them go', h:1, eff:{stab:-3}}, {t:'Hold the union by force', eff:{e:-4, stab:-5}}]},
+  {y:1851, who:['COL'], t:'Abolition in New Granada', x:'Some sixteen thousand people are still enslaved.', c:[{t:'Free them all on 1 January', h:1, eff:{cul:3, stab:-2}}, {t:'Free them gradually', eff:{stab:-1}}]},
+  {y:1899, who:['COL'], t:'The War of a Thousand Days', x:'Liberals rise against a Conservative government kept in office by fraud.', c:[{t:'Fight it out', h:1, eff:{pop:-2, e:-6, stab:-6}}, {t:'Share power', eff:{stab:-2}}]},
+  {y:1903, who:['COL'], t:'The Canal Treaty', x:'The United States offers $10 million and $250,000 a year for a canal zone in Panama.', c:[{t:'The Senate rejects it', h:1, eff:{stab:-4, e:-1}}, {t:'Ratify', eff:{e:3, stab:-2}}]},
+  {y:1948, who:['COL'], t:'The Bogotazo', x:'The Liberal leader Gaitán is shot in the street and the capital burns.', c:[{t:'A decade of La Violencia', h:1, eff:{stab:-8, e:-3}}, {t:'A government of national unity', eff:{stab:-4}}]},
+  {y:2016, who:['COL'], t:'Peace with the FARC', x:'Four years of talks in Havana have produced an agreement to end a war of fifty years.', c:[{t:'Sign and ratify', h:1, eff:{stab:4, e:1}}, {t:'Keep fighting', eff:{stab:-2}}]},
+  // Peru
+  {y:1836, who:['PER'], t:'The Peru-Bolivian Confederation', x:'Marshal Santa Cruz of Bolivia offers a union of the Andean republics.', c:[{t:'Join', h:1, eff:{stab:-3, e:1}}, {t:'Refuse', eff:{stab:1}}]},
+  {y:1845, who:['PER'], t:'The Guano Age', x:'Seabird droppings from the Chincha Islands are the best fertiliser in the world.', c:[{t:'Consign it and borrow against it', h:1, eff:{e:6, stab:1}}, {t:'Put the money into railways and schools', eff:{e:3, sci:2}}]},
+  {y:1879, who:['PER'], t:'The Alliance with Bolivia', x:'Chile has occupied the coast of Bolivia, and Peru signed a defensive treaty with Bolivia in 1873.', c:[{t:'Honour the alliance', h:1, eff:{e:-8, stab:-6, pop:-1}}, {t:'Stay neutral', eff:{stab:-3}}]},
+  {y:1968, who:['PER'], t:'The Revolution of the Armed Forces', x:'General Velasco takes the oilfields and promises the land to those who work it.', c:[{t:'Land reform and nationalisation', h:1, eff:{stab:-2, e:-2, cul:3}}, {t:'Return to the barracks', eff:{stab:1}}]},
+  {y:1990, who:['PER'], t:'The Fujishock', x:'Prices are rising 7,000% a year and the Shining Path is near Lima.', c:[{t:'Shock therapy', h:1, eff:{e:5, stab:-3}}, {t:'Gradual stabilisation', eff:{e:-3}}]},
+  // New Zealand
+  {y:1915, who:['NZL'], t:'To Gallipoli', x:'One in ten New Zealanders will serve overseas.', c:[{t:'Send the Expeditionary Force', h:1, eff:{pop:-1, cul:2, e:-1}}, {t:'Volunteers for home defence only', eff:{stab:-2}}]},
+  {y:1935, who:['NZL'], t:'The First Labour Government', x:'Michael Joseph Savage promises security from the cradle to the grave.', c:[{t:'Build the welfare state', h:1, eff:{stab:4, le:1, e:-1}}, {t:'Balance the budget first', eff:{e:1, stab:-2}}]},
+  {y:1973, who:['NZL'], t:'Britain Joins Europe', x:'The market that took most of the butter and lamb is closing.', c:[{t:'Find new markets in Asia', h:1, eff:{e:-3, stab:-1}}, {t:'Subsidise the farmers', eff:{e:-4, stab:1}}]},
+  {y:1984, who:['NZL'], t:'Rogernomics, and No Nuclear Ships', x:'A currency crisis on election night. The new government floats the dollar, ends subsidies and bars nuclear warships.', c:[{t:'Reform at speed', h:1, eff:{e:4, stab:-3, cul:2}}, {t:'Reform by stages', eff:{e:1}}]},
+  // South Africa
+  {y:1913, who:['ZAF'], t:'The Natives Land Act', x:'A bill would bar Africans, two thirds of the people, from owning land outside 7% of the country.', c:[{t:'Pass it', h:1, eff:{stab:1, cul:-4}}, {t:'Reject it', eff:{stab:-3, cul:3}}]},
+  {y:1948, who:['ZAF'], t:'Apartheid', x:'The National Party wins on a promise of total separation.', c:[{t:'Apartheid becomes law', h:1, eff:{cul:-6, stab:-2}}, {t:'The United Party holds on', eff:{stab:-1}}]},
+  {y:1960, who:['ZAF'], t:'Sharpeville', x:'Police have shot dead 69 people protesting against the pass laws.', c:[{t:'Ban the ANC', h:1, eff:{stab:-5, cul:-3}}, {t:'Open talks', eff:{stab:-3, cul:3}}]},
+  {y:1990, who:['ZAF'], t:'Free Mandela?', x:'Sanctions bite, the townships cannot be governed, and the Cold War is over.', c:[{t:'Unban the ANC and negotiate', h:1, eff:{stab:3, cul:6}}, {t:'Hold on', eff:{stab:-8, e:-4}}]},
+  {y:1994, who:['ZAF'], t:'One Person, One Vote', x:'The first election open to all.', c:[{t:'A government of national unity', h:1, eff:{stab:5, cul:5}}, {t:'Winner takes all', eff:{stab:-2, cul:2}}]},
+  // Saudi Arabia
+  {y:1938, who:['SAU'], t:'Dammam No. 7', x:'After five dry years an American crew strikes oil at 1,440 metres.', c:[{t:'Keep the American concession', h:1, eff:{e:8}}, {t:'Demand a state company', eff:{e:4, stab:-1}}]},
+  {y:1973, who:['SAU'], t:'The Oil Weapon', x:'War on the Suez Canal. The Arab producers can cut supply to the backers of Israel.', c:[{t:'Embargo', h:1, eff:{e:10, stab:2}}, {t:'Keep pumping', eff:{e:3}}]},
+  {y:1979, who:['SAU'], t:'The Seizure of the Grand Mosque', x:'Armed zealots hold the holiest site in Islam for two weeks.', c:[{t:'Give the clergy more power', h:1, eff:{stab:2, cul:-3}}, {t:'Loosen their grip instead', eff:{stab:-4, cul:2}}]},
+  {y:2016, who:['SAU'], t:'Vision 2030', x:'Oil will not last for ever. The crown prince proposes tourism, entertainment and new cities.', c:[{t:'Diversify', h:1, eff:{e:3, cul:3, stab:-1}}, {t:'Stay with oil', eff:{stab:1}}]},
+  // Indonesia
+  {y:1946, who:['IDN'], t:'The Dutch Return', x:'The Netherlands means to take back its colony.', c:[{t:'Fight, and negotiate', h:1, eff:{pop:-1, e:-4, stab:2, cul:4}}, {t:'A federation under the Dutch crown', eff:{stab:-3}}]},
+  {y:1965, who:['IDN'], t:'The Thirtieth of September', x:'Six generals are murdered in a failed coup blamed on the Communist Party.', c:[{t:'General Suharto takes over, with a purge', h:1, eff:{pop:-1, stab:-5, cul:-4, e:2}}, {t:'Sukarno keeps the balance', eff:{stab:-4, e:-3}}]},
+  {y:1975, who:['IDN'], t:'East Timor', x:'Portugal has left its colony, and a left-wing party has declared independence.', c:[{t:'Invade', h:1, eff:{stab:-2, cul:-2}}, {t:'Stay out', eff:{stab:1}}]},
+  {y:1998, who:['IDN'], t:'Reformasi', x:'The rupiah has lost four fifths of its value and students occupy parliament.', c:[{t:'Suharto resigns', h:1, eff:{stab:-4, cul:4}}, {t:'A crackdown', eff:{stab:-8}}]},
+  // Pakistan
+  {y:1948, who:['PAK'], t:'Kashmir', x:'The maharaja of a Muslim-majority state has acceded to India.', c:[{t:'Fight for it', h:1, eff:{stab:-2, e:-2}}, {t:'Take it to the United Nations at once', eff:{stab:-3}}]},
+  {y:1958, who:['PAK'], t:'Martial Law', x:'Seven prime ministers in eleven years. General Ayub Khan steps in.', c:[{t:'The army rules', h:1, eff:{e:3, stab:-2, cul:-2}}, {t:'Hold the promised election', eff:{stab:-3, cul:2}}]},
+  {y:1971, who:['PAK'], t:'East Pakistan', x:'The Awami League of the east has won a majority of the seats of the whole country.', c:[{t:'Send in the army', h:1, eff:{pop:-3, e:-6, stab:-8}}, {t:'Let Mujib form the government', eff:{stab:-4}}]},
+  {y:1998, who:['PAK'], t:'The Chagai Tests', x:'India has just tested five nuclear devices.', c:[{t:'Test', h:1, eff:{stab:3, e:-3}}, {t:'Hold back for aid and guarantees', eff:{e:2, stab:-3}}]},
+);
 if (typeof EVENTS !== 'undefined') EVENTS.push(...WORLD_EVENTS);
+
+// ---------- wonders of the wider world ----------
+const WORLD_WONDERS = [
+  {id:'todaiji', n:'Great Buddha Hall of Tōdai-ji', y:1709, lat:34.689, lon:135.8398, tech:null, by:['JPN'], b:{cul:4, stab:1}, d:'Rebuilt at Nara after a century in ruins; for almost three centuries the largest wooden building in the world.'},
+  {id:'chehelsotoun', n:'Chehel Sotoun', y:1706, lat:32.6577, lon:51.672, tech:null, by:['IRN'], b:{cul:3}, d:'The Safavid palace of forty columns at Isfahan, restored after a fire.'},
+  {id:'fasilghebbi', n:'Castles of Gondar', y:1730, lat:12.608, lon:37.47, tech:null, by:['ETH'], b:{cul:3, stab:2}, d:'The royal enclosure of Fasil Ghebbi, finished with the castles of Bakaffa and Empress Mentewab.'},
+  {id:'jantarmantar', n:'Jantar Mantar', y:1734, lat:26.9247, lon:75.8246, tech:null, by:['MUG'], b:{sci:2, cul:2}, d:'Jai Singh II\'s observatory at Jaipur, with a sundial 27 metres high.'},
+  {id:'yuanmingyuan', n:'Yuanmingyuan', y:1744, lat:40.008, lon:116.298, tech:null, by:['CHN'], b:{cul:5}, d:'The Garden of Perfect Brightness outside Beijing. An Anglo-French army burned it in 1860.'},
+  {id:'grandpalace', n:'Grand Palace of Bangkok', y:1785, lat:13.75, lon:100.4915, tech:null, by:['THA'], b:{cul:4, stab:2}, d:'Rama I\'s palace and the Temple of the Emerald Buddha, built for a new capital.'},
+  {id:'hwaseong', n:'Hwaseong Fortress', y:1796, lat:37.2869, lon:127.0119, tech:null, by:['KOR'], b:{stab:3, cul:2}, d:'King Jeongjo\'s walled city at Suwon, built with cranes designed by Jeong Yak-yong.'},
+  {id:'muhammadali', n:'Mosque of Muhammad Ali', y:1848, lat:30.0287, lon:31.2599, tech:null, by:['EGY'], b:{cul:3, stab:2}, d:'An Ottoman-style mosque on the Citadel of Cairo, over the tomb of its builder.'},
+  {id:'teatroamazonas', n:'Teatro Amazonas', y:1896, lat:-3.1303, lon:-60.0234, tech:null, by:['BRA'], b:{cul:3}, d:'An opera house in the rainforest at Manaus, paid for by rubber.'},
+  {id:'teatrocolon', n:'Teatro Colón', y:1908, lat:-34.6011, lon:-58.3833, tech:null, by:['ARG'], b:{cul:4}, d:'The opera house of Buenos Aires, among the best halls in the world for sound.'},
+  {id:'cristoredentor', n:'Christ the Redeemer', y:1931, lat:-22.9519, lon:-43.2105, tech:null, by:['BRA'], b:{cul:5, stab:2}, d:'The statue on Corcovado above Rio de Janeiro.'},
+  {id:'harbourbridge', n:'Sydney Harbour Bridge', y:1932, lat:-33.8523, lon:151.2108, tech:null, by:['AUS'], b:{g:0.01, cul:2}, d:'The steel arch that joined the two shores of Sydney.'},
+  {id:'aswan', n:'Aswan High Dam', y:1970, lat:23.9706, lon:32.8778, tech:'electricity', by:['EGY'], b:{g:0.02, prod:1}, d:'It ended the Nile flood, doubled Egypt\'s electricity and drowned Nubia under Lake Nasser.'},
+  {id:'operahouse', n:'Sydney Opera House', y:1973, lat:-33.8568, lon:151.2153, tech:null, by:['AUS'], b:{cul:6}, d:'Jørn Utzon\'s shells on Bennelong Point.'},
+  {id:'itaipu', n:'Itaipu Dam', y:1984, lat:-25.408, lon:-54.589, tech:'electricity', by:['BRA'], b:{g:0.02, prod:1}, d:'On the Paraná between Brazil and Paraguay; for decades the largest generator of electricity on Earth.'},
+  {id:'threegorges', n:'Three Gorges Dam', y:2006, lat:30.8231, lon:111.0037, tech:'electricity', by:['CHN'], b:{g:0.02, prod:2}, d:'The largest power station ever built, on the Yangtze.'},
+  {id:'skytree', n:'Tokyo Skytree', y:2012, lat:35.7101, lon:139.8107, tech:null, by:['JPN'], b:{cul:3}, d:'A broadcasting tower 634 metres high.'},
+];
+if (typeof WONDERS !== 'undefined') for (const w of WORLD_WONDERS) if (!WONDERS.some(x => x.id === w.id)) WONDERS.push(w);

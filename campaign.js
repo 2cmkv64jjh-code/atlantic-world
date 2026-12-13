@@ -227,7 +227,7 @@ function yields(t = state.year) {
   const st = playerStats(t), civ = activeCivicEff(), won = ownWonders().map(w => w.b), F = FOCUS[state.focus], d = districtBonus(t);
   const stabF = 0.75 + state.stab / 200;
   const sci = sciFormula(st.pop, st.gdppc, st.lit) * (1 + state.sAdd + sumEff(civ, 'sci') + sumEff(won, 'sci') + d.sci) * (F.s || 1) * stabF;
-  const prod = st.gdp / 1e9 * 0.05 * Math.max(0.2, 1 + state.pAdd + sumEff(civ, 'prod') + sumEff(won, 'prod') + d.prod) * (F.p || 1) * stabF;
+  const prod = (st.gdp + 0.5 * ((st.base.col && st.base.col.gdp) || 0) * state.mE) / 1e9 * 0.05 * Math.max(0.2, 1 + state.pAdd + sumEff(civ, 'prod') + sumEff(won, 'prod') + d.prod) * (F.p || 1) * stabF;
   const cul = Math.max(0, (1 + st.lit / 100 * Math.sqrt(st.pop / 1e6) * 1.5 + sumEff(civ, 'cul') + sumEff(won, 'cul') + d.cul + state.culBonus) * (F.c || 1));
   return { st, sci, prod, cul, d };
 }
@@ -688,7 +688,7 @@ function showStart() {
   const sv = loadSave();
   $('#start').className = 'overlay open';
   const firstShow = !window._introDone; window._introDone = true; if (firstShow && !matchMedia('(prefers-reduced-motion: reduce)').matches) { let tries = 0; const go = () => { if (window.V3 && V3.active && V3.intro) V3.intro(); else if (tries++ < 60) setTimeout(go, 100); }; setTimeout(go, 30); }
-  $('#start').innerHTML = `<div class="hero${firstShow ? ' intro' : ''}"><div class="star">★</div><h1>The Atlantic World</h1><div class="tag">1700 – 2060 · a strategy game built from real public data</div>
+  $('#start').innerHTML = `<div class="hero${firstShow ? ' intro' : ''}"><div class="star">★</div><h1>The Atlantic World</h1><div class="tag">1700 – 2060 · the whole world, built from real public data</div>
   <div class="row col"><button class="btn gold big" onclick="showNationPick()">New Campaign</button>${sv && !sv.over ? `<button class="btn big" onclick="restore(loadSave())">Continue · ${esc(NATIONS.find(n => n.id === sv.natId).n)} ${sv.year}</button>` : ''}
   <button class="btn big" onclick="startTour()">🎬 Watch history<span class="btn-sub">a 90-second flight, 1700–2060</span></button><button class="btn big" onclick="enterExplore(1700)">Explore the Atlas</button><button class="btn ghost" onclick="showHelp()">How it works & data sources</button><button class="btn ghost" onclick="showFeedback()">💬 Send feedback</button></div></div>`;
   view.year = 1700; baseKey = ''; fitView(); if (window.V3) V3.sync(); draw();
@@ -710,9 +710,9 @@ function showHelp(brief) {
   <li>Tap any tile, city or ★ wonder on the map. Pinch or scroll to zoom: hills, forests and rivers appear up close.</li></ul>`;
   const data = `<div class="sec">Data sources</div><ul class="help small">
   <li><b>Historical borders:</b> aourednik/historical-basemaps (snapshots 1700, 1715, 1783, 1800, 1815, 1878, 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1994, 2000, 2010). Between snapshots, borders hold until the next one.</li>
-  <li><b>Coastlines, lakes, rivers, mountain ranges, deserts:</b> Natural Earth. Terrain is classified from these and from latitude/climate rules, on a ~78 km hex grid.</li>
+  <li><b>The map:</b> the whole world in the Equal Earth projection, so every hex (about 61 km across) covers the same real area. Coastlines, lakes, glaciers and rivers: Natural Earth. Terrain: Köppen-Geiger climate classes (Rubel & Kottek, observed 1976–2000) with heights and relief from ETOPO1.</li>
   <li><b>GDP per person:</b> Maddison Project Database 2020 (2011 int$). Where a country's series starts late, it's backcast from a regional trend. After 2018: a convergence projection (frontier +1.2%/yr).</li>
-  <li><b>Population:</b> Gapminder (to 1949) & UN World Population Prospects (to 2100, medium variant), via Our World in Data. Before 1800: Clio-Infra/Maddison growth ratios.</li>
+  <li><b>Population:</b> Gapminder (to 1949) & UN World Population Prospects (to 2100, medium variant), via Our World in Data. Before 1800: Clio-Infra/Maddison growth ratios. Countries beyond the Atlantic: Gapminder for population, income and life expectancy, Maddison for income levels; literacy before 1975 from regional estimates.</li>
   <li><b>Life expectancy:</b> Gapminder/UN/IHME (1800–2016), projected after. <b>Literacy:</b> OWID cross-country compilation, interpolated; modelled where missing.</li>
   <li><b>Cities:</b> ${CITIES.length} urban areas compiled from Chandler (1987), Bairoch (1988), national censuses and UN World Urbanization Prospects 2018, with real founding years for towns founded after 1800 (Chicago 1833, Las Vegas 1905, Cancún 1970). 2060 is extrapolated. Districts reflect each city's real economic specialisations.</li>
   <li><b>Transport:</b> railways, roads and air routes with the years they opened, compiled from national railway, highway and airline histories. They are routed over the terrain on the map, so lines are approximate.</li>

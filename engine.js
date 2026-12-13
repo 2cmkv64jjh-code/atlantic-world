@@ -313,7 +313,32 @@ function nationShares(nat, t) { // land share AND the cities inside, the same me
   for (const x of CITIES) if (hs.has(x.h) && CTY[x.h] >= 0) (cin[CTY[x.h]] = cin[CTY[x.h]] || []).push(x);
   return (natShareCache[key] = Object.entries(m).map(([c, n]) => [+c, n / CINFO[c].n, cin[c] || []]));
 }
-function nationReal(nat, t) { return aggShares(nationShares(nat, t), t); }
+// ---- home and overseas. A nation's people, income per person, life expectancy and literacy are those of its home
+// territory: the land joined to its capital, allowing a hop over one sea tile (so Japan's islands, Britain and Ireland,
+// Denmark's islands count as one). Colonies beyond the sea are kept apart in `col`, so that British India does not
+// turn Britain into a poor and illiterate country on paper. Land empires (Russia, the Qing, the Ottomans) are all home.
+const NAT_CAPITAL = { GBR: 'London', FRA: 'Paris', ESP: 'Madrid', PRT: 'Lisbon', NLD: 'Amsterdam', DNK: 'Copenhagen', SWE: 'Stockholm', RUS: 'Moscow', TUR: 'Istanbul', AUT: 'Vienna', PRU: 'Berlin', SAR: 'Turin',
+  USA: 'Washington', MEX: 'Mexico City', CAN: 'Ottawa', CHN: 'Beijing', JPN: 'Tokyo', MUG: 'Delhi', IRN: 'Tehran', KOR: 'Seoul', THA: 'Bangkok', ETH: 'Addis Ababa', EGY: 'Cairo', BRA: 'Rio de Janeiro', ARG: 'Buenos Aires', AUS: 'Sydney' };
+const HOME_ALSO = { DNK: ['NOR'] };   // the twin kingdom: Norway was home, not a colony
+const homeCache = new Map();
+function homeSplit(hx, nat, t, ver = '') {
+  const key = nat.id + ':' + snapIndex(t) + ':' + hx.length + ':' + ver; let r = homeCache.get(key); if (r) return r;
+  const S = hx instanceof Set ? hx : new Set(hx); let start = -1;
+  const cap = CITIES.find(c => c.n === NAT_CAPITAL[nat.id]); if (cap && S.has(cap.h)) start = cap.h;
+  if (start < 0) { let best = -1; for (const c of CITIES) if (S.has(c.h)) { const p = cityPop(c, t); if (p > best) { best = p; start = c.h; } } }
+  if (start < 0) { r = { home: [...S], over: [] }; homeCache.set(key, r); return r; }
+  const seen = new Set([start]), q = [start], also = new Set((HOME_ALSO[nat.id] || []).map(c => CTAB.indexOf(c)));
+  if (also.size) for (const i of S) if (also.has(CTY[i]) && !seen.has(i)) { seen.add(i); q.push(i); }
+  for (let k = 0; k < q.length; k++) for (const j of neighbors(q[k])) {
+    if (S.has(j)) { if (!seen.has(j)) { seen.add(j); q.push(j); } }
+    else if (TER[j] <= 2) for (const m of neighbors(j)) if (S.has(m) && !seen.has(m)) { seen.add(m); q.push(m); } }
+  r = { home: q, over: [...S].filter(i => !seen.has(i)) }; if (homeCache.size > 400) homeCache.clear(); homeCache.set(key, r); return r;
+}
+function realOfHexes(hx, nat, t, ver, whole) {
+  const sp = homeSplit(hx, nat, t, ver); if (!sp.over.length) return whole();
+  const h = aggShares(sharesOf(sp.home), t), o = aggShares(sharesOf(sp.over), t); h.col = { pop: o.pop, gdp: o.gdp }; return h;
+}
+function nationReal(nat, t) { return realOfHexes(nationHexesC(nat, t), nat, t, '', () => aggShares(nationShares(nat, t), t)); }
 function nationCities(nat, t) { const hs = new Set(nationHexesC(nat, t)); return CITIES.filter(c => hs.has(c.h) && cityPop(c, t) > 0).sort((a, b) => cityPop(b, t) - cityPop(a, t)); }
 
 // ===================== FORMAT =====================
@@ -676,7 +701,7 @@ function showAdvisors() {
   const wonders = WONDERS.filter(w => wonderOwner(w, t)).slice(-4).reverse();
   const ev = EVENTS.filter(e => e.y <= t && e.y > t - 15 && !e.proj).sort((a, b) => a.y - b.y).slice(-4).reverse();
   const A = (icon, name, body) => `<div class="adv"><div class="adv-i">${icon}</div><div><div class="adv-n">${name}</div>${body}</div></div>`;
-  let html = `<div class="kicker">Council of Advisors · ${t}${t > 2025 ? ' (projected)' : ''}</div><h2 class="title">State of the Atlantic World</h2>`;
+  let html = `<div class="kicker">Council of Advisors · ${t}${t > 2025 ? ' (projected)' : ''}</div><h2 class="title">State of the World</h2>`;
   if (state && state.nat) html += A('👑', 'Chancellor', `<p>${campaignAdvice().join('<br>')}</p>`);
   html += A('💰', 'Treasurer', `<p>Largest economy: <b>${esc(pdisplay(byG[0][0], t))}</b> at ${fmt$(byG[0][1].gdp)}, then ${byG.slice(1, 4).map(x => esc(pdisplay(x[0], t)) + ' ' + fmt$(x[1].gdp)).join(', ')}. Richest per person (over 1M people): <b>${esc(pdisplay(byPc[0][0], t))}</b> (${fmtPc(byPc[0][1].gdppc)}).</p>`);
   html += A('🏙️', 'Demographer', `<p>About <b>${fmtN(totalPop)}</b> people live on this map. Largest cities: ${cities.slice(0, 5).map(x => `<b>${esc(x[0].n)}</b> ${fmtN(x[1] * 1000)}`).join(', ')}.</p>`);

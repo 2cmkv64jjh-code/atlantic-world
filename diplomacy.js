@@ -16,7 +16,7 @@ function effHexes(t = state.year) {
 function effSet(t = state.year) { effHexes(t); return effCache.set; }
 function playerCities(t = state.year) { const s = effSet(t); return CITIES.filter(c => s.has(c.h) && cityPop(c, t) > 0).sort((a, b) => cityPop(b, t) - cityPop(a, t)); }
 function sharesOf(hexes) { const m = {}, hs = hexes instanceof Set ? hexes : new Set(hexes); for (const i of hs) { const c = CTY[i]; if (c >= 0) m[c] = (m[c] || 0) + 1; } const cin = {}; for (const c of CITIES) if (hs.has(c.h) && CTY[c.h] >= 0) (cin[CTY[c.h]] = cin[CTY[c.h]] || []).push(c); return Object.entries(m).map(([c, n]) => [+c, n / CINFO[c].n, cin[c] || []]); }
-function playerReal(t = state.year) { return aggShares(sharesOf(effHexes(t)), t); }
+function playerReal(t = state.year) { const hx = effHexes(t); return realOfHexes(hx, state.nat, t, 'p' + (state.terrVer || 0), () => aggShares(sharesOf(hx), t)); }
 function myPid(t = state.year) {
   const si = snapIndex(t), cnt = {};
   for (const i of nationHexesC(state.nat, t)) { const p = POL[si][i]; if (p >= 0) cnt[p] = (cnt[p] || 0) + 1; }
@@ -181,7 +181,7 @@ function rivalHexes(nat, t) {
 }
 function rivalReal(nat, t) {
   if (!state || (!Object.keys(state.gains).length && !Object.keys(state.lost).length)) return nationReal(nat, t);
-  return aggShares(sharesOf(rivalHexes(nat, t)), t);
+  { const hx = rivalHexes(nat, t); return realOfHexes(hx, nat, t, 'r' + (state.terrVer || 0) + ':' + Object.keys(state.gains).length + ':' + Object.keys(state.lost).length, () => aggShares(sharesOf(hx), t)); }
 }
 function rivalDelta(nat) { // tiles won/lost by this rival vs history, in its dealings with you
   const codes = new Set(nat.codes); let lost = 0, won = 0;
