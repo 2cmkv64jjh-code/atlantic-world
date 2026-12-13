@@ -15,7 +15,7 @@ import { ShaderPass } from './vendor/jsm/postprocessing/ShaderPass.js';
 // ---------- shared state ----------
 let R3, scene, camera, controls, root, sky, skyScene, pmrem, envRT, sunL, moonL, hemi, stars;
 let overlay, canvas, raf = 0, active = false, last = 0, envTimer = 0;
-let city = null, year = 1900, tod = 0.36, autoTime = true, autoRot = true, lastInteract = 0;
+let city = null, year = 1900, tod = 0.36, season = 'today', autoTime = true, autoRot = true, lastInteract = 0;
 let systems = [], pick = [], built = null;
 const U = { uNight: { value: 0 }, uTime: { value: 0 }, uShop: { value: 1 }, uLight: { value: 1 } };
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z), C = h => new THREE.Color(h);
@@ -2097,6 +2097,7 @@ function init() {
     <div class="cv-yr"><b id="cv-year">1900</b><input id="cv-slider" type="range" min="1700" max="2060" step="1" aria-label="Year"></div>
     <span class="cv-sep cv-x"></span>
     <span class="cv-x" title="Time of day">☀</span><input class="cv-x" id="cv-tod" type="range" min="0" max="1" step="0.001" style="width:120px" aria-label="Time of day">
+    <select class="cv-x cv-season" id="cv-season" title="Season: the sun's height and the length of the day follow the city's latitude" aria-label="Season">${SEASONS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
     <label class="cv-chk cv-x"><input type="checkbox" id="cv-auto" checked> day cycle</label>
     <label class="cv-chk cv-x"><input type="checkbox" id="cv-rot" checked> orbit</label>
     <label class="cv-chk cv-x" title="Bloom glow on lights and windows"><input type="checkbox" id="cv-glow" checked> glow</label>
@@ -2128,6 +2129,7 @@ function init() {
   const sl = overlay.querySelector('#cv-slider'); let deb = 0; sl.oninput = () => { overlay.querySelector('#cv-year').textContent = sl.value; clearTimeout(deb); deb = setTimeout(() => setYear(+sl.value), 180); };
   overlay.querySelector('#cv-tod').oninput = e => { tod = +e.target.value; autoTime = false; overlay.querySelector('#cv-auto').checked = false; };
   overlay.querySelector('#cv-auto').onchange = e => { autoTime = e.target.checked; };
+  overlay.querySelector('#cv-season').onchange = e => { season = e.target.value; sunUpdate(true); };
   overlay.querySelector('#cv-glow').onchange = e => { glowOn = e.target.checked; };
   overlay.querySelector('#cv-film').onchange = e => { if (grade) grade.enabled = e.target.checked; };
   overlay.querySelector('#cv-rot').onchange = e => { autoRot = e.target.checked; };
@@ -2257,7 +2259,7 @@ function setGrade(y) { if (!grade) return; const K = [ // year, sepia, saturatio
 function resize() { const w = window.innerWidth, h = window.innerHeight; R3.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (composer) { composer.setPixelRatio(R3.getPixelRatio()); composer.setSize(w, h); } }
 function setYear(y) { year = y; const keep = camera.position.clone().sub(controls.target); emitters = []; build(city, year); camera.position.copy(controls.target).add(keep.setLength(Math.min(keep.length(), built.Rc * 7))); hud(); }
 function sunUpdate(force) {
-  const el = Math.sin((tod - 0.25) * Math.PI * 2) * 1.15, az = tod * Math.PI * 2 + 0.6, dir = v3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).normalize();
+  const lat = built && built.site ? built.site.lat : (city ? llOf(city.h)[1] : 45), d = sunDir(lat, season === 'today' ? dayOfYear() : +season, tod * 24), dir = v3(d[0], d[1], d[2]).normalize(); // the real sun for this latitude, season and hour
   sky.material.uniforms.sunPosition.value.copy(dir);
   const day = smooth(-0.12, 0.25, dir.y), night = 1 - smooth(-0.18, 0.06, dir.y);
   U.uNight.value = night;

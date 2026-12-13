@@ -380,8 +380,8 @@ function updateRailLines(t) {
   railLines = segs.length ? flowLines(segs, t >= 1950 ? '#ffd27a' : '#e0a060', R * 1.6, R * 10, 0.55) : null; if (railLines) scene.add(railLines);
 }
 // glowing route lines with light pulses running along them (the layers panel turns them on and off)
-const LAYERS = (() => { try { return Object.assign({ rail: 1, road: 1, sea: 1, air: 1, night: 0 }, JSON.parse(localStorage.getItem('aw-layers') || '{}')); } catch (e) { return { rail: 1, sea: 1, air: 1 }; } })();
-window.setLayer = (k, on) => { LAYERS[k] = on ? 1 : 0; try { localStorage.setItem('aw-layers', JSON.stringify(LAYERS)); } catch (e) {} railKey = ''; seaKey = ''; airKey = ''; nightKey = ''; groundKey = ''; needs = true; if (k === 'night' && scene) { applyNight(); updateNight(view.year); requestRender(); } window.drawLayersUI && drawLayersUI(); };
+const LAYERS = (() => { try { return Object.assign({ rail: 1, road: 1, sea: 1, air: 1, night: 0, power: 0, battles: 0 }, JSON.parse(localStorage.getItem('aw-layers') || '{}')); } catch (e) { return { rail: 1, sea: 1, air: 1 }; } })();
+window.setLayer = (k, on) => { LAYERS[k] = on ? 1 : 0; try { localStorage.setItem('aw-layers', JSON.stringify(LAYERS)); } catch (e) {} railKey = ''; seaKey = ''; airKey = ''; nightKey = ''; groundKey = ''; pwKey = ''; pwLineKey = ''; canalKey = ''; needs = true; if (k === 'night' && scene) { applyNight(); updateNight(view.year); requestRender(); } window.drawLayersUI && drawLayersUI(); };
 window.mapLayers = () => LAYERS;
 window.netPaths = () => { ensureRails(); return { rails: railPaths, roads: roadPaths, roadOn }; };
 window.layerCounts = t => { ensureLanes(); ensureRails(); return { rail: railPaths.filter(r => t >= r.y0).length, road: roadPaths.filter(r => roadOn(r, t)).length, sea: lanePaths.filter(l => t >= l.y0 && t <= l.y1).length, air: AIR.filter((a, k) => t >= airOpen(k)).length }; };
@@ -402,6 +402,13 @@ function updateRouteLines(t) {
   if (sk !== seaKey) { seaKey = sk; seaLines = rebuild(seaLines, () => { if (!LAYERS.sea) return null; const s = [];
     for (const L of lanePaths) { if (t < L.y0 || t > L.y1) continue; for (let i = 1; i < L.pts.length; i++) s.push([[L.pts[i - 1][0], -1.2, L.pts[i - 1][1], L.cum[i - 1]], [L.pts[i][0], -1.2, L.pts[i][1], L.cum[i]]]); }
     return s.length ? flowLines(s, '#7cc4ff', R * 1.2, R * 14) : null; }); }
+  const ck = LAYERS.sea + ':' + (typeof CANALS === 'undefined' ? 0 : CANALS.filter(c => t >= c[1] && (!c[2] || t < c[2])).length) + (TOP ? 'T' : '');
+  if (ck !== canalKey) { canalKey = ck; canalLines = rebuild(canalLines, () => { if (!LAYERS.sea || typeof CANALS === 'undefined') return null; const s = []; // canals along their real waypoints, from their opening year
+    for (const c of CANALS) { if (t < c[1] || (c[2] && t >= c[2])) continue; const P = c[3].map(([la, lo]) => projectLL(lo, la)); let d = 0;
+      for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / (R * 0.5)));
+        for (let k = 0; k < n; k++) { const f0 = k / n, f1 = (k + 1) / n, x0 = ax + (bx - ax) * f0, z0 = az + (bz - az) * f0, x1 = ax + (bx - ax) * f1, z1 = az + (bz - az) * f1, h = (x, z) => { const j = pickHex(x, z); return Math.max(0, TOP && j >= 0 ? TOP[j] : 0) + 0.35; };
+          s.push([[x0, h(x0, z0), z0, d + L * f0], [x1, h(x1, z1), z1, d + L * f1]]); } d += L; } }
+    return s.length ? flowLines(s, '#58b6ff', R * 0.5, R * 1.6, 0.9) : null; }); }
   const ak = LAYERS.air + ':' + AIR.filter((a, k) => t >= airOpen(k)).length + ':' + (typeof airportEraSig === 'function' ? airportEraSig(t) : '');
   if (ak !== airKey) { airKey = ak; airLines = rebuild(airLines, () => { if (!LAYERS.air) return null; const s = [];
     for (const [k, [a, b, y0]] of AIR.entries()) { if (t < airOpen(k)) continue; const C1 = CITIES.find(c => c.n === a), C2 = CITIES.find(c => c.n === b); if (!C1 || !C2) continue; const A = airportOf(C1), B = airportOf(C2), L = Math.hypot(B.x - A.x, B.z - A.z), climb = R * 6; // airport to airport, with the climb and descent
@@ -592,8 +599,58 @@ function updateAirports(t) { if (TOP && !aptTop) { aptTop = true; APT.clear(); a
   const key = open.join('|') + (TOP ? 'T' : '') + aptSig; aptMesh.visible = !!LAYERS.air && open.length > 0; if (key === aptKey) return; aptKey = key; let n = 0;
   for (const name of open) { const C = cityByName(name); if (!C || n >= 300) continue; const ap = airportOf(C); tmpM.compose(tmpP.set(ap.x, ap.g + 0.15, ap.z), tmpQ.setFromAxisAngle(UPV, ap.ang), tmpS.set(1, 1, 1)); aptMesh.setMatrixAt(n++, tmpM); }
   aptMesh.count = n; aptMesh.instanceMatrix.needsUpdate = true; }
+// ---------- power stations (WRI Global Power Plant Database + landmark stations) and schematic links to the cities they serve ----------
+const PW_KIND = { C: 'tower', N: 'nuke', G: 'stack', O: 'stack', B: 'stack', H: 'dam', W: 'wind', S: 'solar' };
+const PW_COL = { C: '#55575c', N: '#eceae4', G: '#b8bcc2', O: '#8a6d4a', B: '#7d8f4a', H: '#a7b0b6', W: '#f4f4f4', S: '#22334f' };
+let pwMeshes = null, pwKey = '', pwLines = null, pwLineKey = '', canalLines = null, canalKey = '', btMesh = null, btRing = null, btSprites = [], btKey = '';
+function pwGeo() { const tower = () => new THREE.LatheGeometry([[1.0, 0], [0.72, 1.1], [0.62, 1.7], [0.7, 2.2]].map(([r, y]) => new THREE.Vector2(r, y)), 14); // a cooling tower's waisted shell
+  return { tower: mergeGeometries([tower(), new THREE.CylinderGeometry(0.12, 0.16, 3.2, 8).translate(1.3, 1.6, 0), new THREE.BoxGeometry(1.2, 0.7, 0.9).translate(-1.2, 0.35, 0)]),
+    nuke: mergeGeometries([tower().translate(-0.95, 0, 0), tower().translate(0.95, 0, 0), new THREE.SphereGeometry(0.55, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0, 1.3)]), // twin towers and a reactor dome
+    stack: mergeGeometries([new THREE.BoxGeometry(1.8, 0.8, 1.0).translate(0, 0.4, 0), new THREE.CylinderGeometry(0.14, 0.18, 2.6, 8).translate(0.6, 1.3, 0), new THREE.CylinderGeometry(0.14, 0.18, 2.6, 8).translate(-0.2, 1.3, 0)]),
+    dam: mergeGeometries([new THREE.BoxGeometry(2.6, 1.1, 0.35).translate(0, 0.55, 0), new THREE.BoxGeometry(0.8, 0.5, 0.6).translate(0, 0.25, 0.5)]),
+    wind: mergeGeometries([new THREE.CylinderGeometry(0.05, 0.08, 2.4, 6).translate(0, 1.2, 0), ...[0, 2.09, 4.19].map(a => new THREE.BoxGeometry(0.08, 1.1, 0.04).translate(0, 0.55, 0).rotateZ(a).translate(0, 2.4, 0.06))]),
+    solar: new THREE.BoxGeometry(2.4, 0.12, 1.4).translate(0, 0.06, 0) }; }
+function pwOn(e, t) { return t >= e[4] && (!e[5] || t < e[5]); }
+function updatePower(t) {
+  if (typeof POWER === 'undefined') return;
+  if (!pwMeshes) { const G_ = pwGeo(); pwMeshes = {}; for (const k in G_) { const m = new THREE.InstancedMesh(G_[k], new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.1 }), 900); m.count = 0; m.castShadow = true; m.frustumCulled = false; scene.add(m); pwMeshes[k] = m; } const ring = new THREE.InstancedMesh(new THREE.RingGeometry(1.9, 2.5, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd84d', transparent: true, opacity: 0.85, depthWrite: false }), 1200); ring.count = 0; ring.frustumCulled = false; ring.renderOrder = 2; scene.add(ring); pwMeshes.ring = ring; } // a glowing ring marks each station
+  const on = !!LAYERS.power, yk = Math.floor(t); for (const k in pwMeshes) pwMeshes[k].visible = on;
+  const key = on + ':' + yk + (TOP ? 'T' : ''); if (key === pwKey) return; pwKey = key; if (!on) { if (pwLines) pwLines.visible = false; return; }
+  const n = {}, col = new THREE.Color(); for (const k in pwMeshes) n[k] = 0;
+  for (const e of POWER) { if (!pwOn(e, t)) continue; const k = PW_KIND[e[3]] || 'stack', m = pwMeshes[k]; if (n[k] >= 900) continue;
+    const [x, z] = projectLL(e[1], e[0]), j = pickHex(x, z), g = TOP && j >= 0 ? TOP[j] : 0, sz = R * 0.3 * Math.max(0.55, Math.min(1.7, 0.75 + 0.33 * Math.log10(Math.max(1, e[2]) / 300)));
+    tmpM.compose(tmpP.set(x, g + 0.05, z), tmpQ.setFromAxisAngle(UPV, (hashStr(e[6]) % 360) * Math.PI / 180), tmpS.set(sz, sz, sz)); m.setMatrixAt(n[k], tmpM); m.setColorAt(n[k], col.set(PW_COL[e[3]] || '#999')); n[k]++;
+    if (n.ring < 1200) { tmpM.compose(tmpP.set(x, g + 0.4, z), tmpQ, tmpS); pwMeshes.ring.setMatrixAt(n.ring++, tmpM); } }
+  for (const k in pwMeshes) { const m = pwMeshes[k]; m.count = n[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  // schematic links: each station to the nearest city of 50,000+ that year (not surveyed line routes)
+  const lk = Math.floor(t / 5); if (lk !== pwLineKey || !pwLines) { pwLineKey = lk; pwLines = rebuild(pwLines, () => { const segs = [], big = CITIES.filter(c => cityPop(c, t) >= 50);
+    for (const e of POWER) { if (!pwOn(e, t) || t < 1890) continue; const [x, z] = projectLL(e[1], e[0]); let best = null, bd = R * 9;
+      for (const c of big) { const d = Math.hypot(c.x - x, c.y - z); if (d < bd) { bd = d; best = c; } }
+      if (best && bd > R * 0.4) { const j = pickHex(x, z), g = TOP && j >= 0 ? TOP[j] : 0, gc = TOP && best.h >= 0 ? TOP[best.h] : 0; segs.push([[x, g + R * 0.25, z, 0], [best.x, gc + R * 0.25, best.y, bd]]); } }
+    return segs.length ? flowLines(segs, t < 1950 ? '#ffb45a' : '#ffd84d', R * 2.5, R * 3, 0.7) : null; }); }
+  if (pwLines) pwLines.visible = on; }
+// ---------- battlefields: positions from OpenStreetMap (historic=battlefield) where tagged, each from its year, pulsing while recent ----------
+function btLabel(text) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = 96; g.font = '600 44px Cinzel, Georgia, serif'; const w = Math.min(500, g.measureText(text).width + 48);
+  g.fillStyle = 'rgba(40,10,10,.78)'; g.beginPath(); g.roundRect((512 - w) / 2, 14, w, 68, 34); g.fill(); g.strokeStyle = '#e06a4a'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#ffe9d6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 50);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true })); sp.scale.set(R * 3.2, R * 0.6, 1); sp.renderOrder = 5; return sp; }
+function updateBattles(t, time) {
+  if (typeof BATTLES === 'undefined') return; const on = !!LAYERS.battles;
+  if (!btMesh) { btMesh = new THREE.InstancedMesh(mergeGeometries([new THREE.CylinderGeometry(0.18, 0.3, 1.6, 6).translate(0, 0.8, 0), new THREE.ConeGeometry(0.34, 0.5, 6).translate(0, 1.85, 0)]), new THREE.MeshStandardMaterial({ color: '#b8322a', roughness: 0.5, metalness: 0.2 }), BATTLES.length); btMesh.frustumCulled = false; btMesh.castShadow = true; scene.add(btMesh);
+    btRing = new THREE.InstancedMesh(new THREE.RingGeometry(1.0, 1.35, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff5a3c', transparent: true, opacity: 0.9, depthWrite: false }), BATTLES.length); btRing.frustumCulled = false; scene.add(btRing);
+    btSprites = BATTLES.map(b => { const sp = btLabel(`⚔ ${b[0]} ${b[1]}`); sp.visible = false; scene.add(sp); return sp; }); }
+  btMesh.visible = btRing.visible = on; const near = camera.position.distanceTo(controls.target) < 5200;
+  let n = 0, nr = 0; const sz = R * 0.45;
+  BATTLES.forEach((b, i) => { const vis = on && t >= b[1], sp = btSprites[i]; sp.visible = vis && near; if (!vis) return;
+    const [x, z] = projectLL(b[3], b[2]), j = pickHex(x, z), g = Math.max(0, TOP && j >= 0 ? TOP[j] : 0);
+    tmpM.compose(tmpP.set(x, g, z), tmpQ.identity(), tmpS.set(sz, sz, sz)); btMesh.setMatrixAt(n++, tmpM);
+    const age = t - b[1]; if (age < 3) { const pulse = 1 + 0.35 * Math.sin(time * 4); tmpM.compose(tmpP.set(x, g + 0.3, z), tmpQ.identity(), tmpS.set(sz * 1.4 * pulse, 1, sz * 1.4 * pulse)); btRing.setMatrixAt(nr++, tmpM); } // recent: a pulsing ring
+    sp.position.set(x, g + R * 1.2, z); });
+  btMesh.count = n; btRing.count = nr; btMesh.instanceMatrix.needsUpdate = true; btRing.instanceMatrix.needsUpdate = true; }
+window.battleCounts = t => typeof BATTLES === 'undefined' ? 0 : BATTLES.filter(b => t >= b[1]).length;
+window.canalCounts = t => typeof CANALS === 'undefined' ? 0 : CANALS.filter(c => t >= c[1] && (!c[2] || t < c[2])).length;
+window.powerCounts = t => { if (typeof POWER === 'undefined') return { n: 0, gw: 0 }; let n = 0, mw = 0; for (const e of POWER) if (pwOn(e, t)) { n++; mw += e[2]; } return { n, gw: Math.round(mw / 1000) }; };
 function updateTransport(time) {
-  if (!trainMesh) return; const t = view.year; if (railPaths) retime(); updateRailLines(t); updateRouteLines(t); for (const m of flowMats) m.uniforms.uT.value = time;
+  if (!trainMesh) return; const t = view.year; updateBattles(t, time); if (railPaths) retime(); updateRailLines(t); updateRouteLines(t); for (const m of flowMats) m.uniforms.uT.value = time;
   const dist = camera.position.distanceTo(controls.target), near = dist < 4500; // small traffic is only drawn when close enough to see it
   trainMesh.visible = hsrMesh.visible = !!LAYERS.rail; if (aptMesh) aptMesh.visible = !!LAYERS.air; [wagonMesh, carMesh, truckMesh].forEach(m => m.visible = !!LAYERS.road && near); planeMesh.visible = propMesh.visible = !!LAYERS.air;
   [shipSail, shipSteam, shipBox].forEach(m => m && (m.visible = !!LAYERS.sea));
@@ -621,7 +678,7 @@ function updateTransport(time) {
   // aircraft: biplanes and propeller airliners, then jets; more of them every decade
   const zf = Math.max(0.22, Math.min(1, dist / 3600)); // aircraft shrink as you zoom in, so they never swamp the map
   let m = 0, pr = 0; const jet = t >= 1958, perR = t < 1958 ? 1 : t < 1980 ? 2 : t < 2000 ? 3 : 4;
-  updateAirports(t);
+  updateAirports(t); updatePower(t);
   if (LAYERS.air) for (const [k, [a, b, y0]] of AIR.entries()) { if (t < airOpen(k)) continue; const C1 = cityByName(a), C2 = cityByName(b); if (!C1 || !C2) continue; const A = airportOf(C1), B = airportOf(C2);
     const L = Math.hypot(B.x - A.x, B.z - A.z), spd = R * (jet ? 6 : 3), climb = R * (jet ? 6 : 4);
     for (let q = 0; q < perR; q++) { const u = (time * spd / L + k * .37 + q / perR) % 1, back = (k + q) % 2, s2 = back ? 1 - u : u, x = A.x + (B.x - A.x) * s2, z = A.z + (B.z - A.z) * s2,
