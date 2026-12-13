@@ -623,3 +623,16 @@ Checks: playtest.py to 1937 clean, techpace FRA/USA clean, phone first turns cle
 - **Street-level facades.** The facade shader adds shop signs with lettering, shop doors, window sills, curtains, a plinth and sky reflected in the glass by day; shopfronts glow at night.
 - **Trailer remade** (36 s, Motion artifact): new scene for battle scenes, street-level inset, fresh screenshots and counts. Capture scripts: `tools/trailer_capture.py`, `tools/trailer_capture2.py`.
 - Checks: `playtest.py` to 1937 ERRS []; battle data validated (43 battles, positions in bounds); phone battle list and turn-report link tested.
+
+## The whole world (branch `world`, December 2026)
+
+The map now covers the whole world, and the game has 37 playable nations.
+
+- **Map.** Equal Earth projection (central meridian 11° E, cut at the Bering Strait), 569 × 286 hexes of 61 km, the same size as before, so every hex is the same real area. Terrain comes from Köppen-Geiger climate classes with ETOPO1 heights and relief; coasts, lakes, glaciers, rivers and today's countries from Natural Earth; borders from the same 16 historical snapshots. Build it with `tools/world/` (see its README).
+- **Countries.** `series.json` holds 191 countries. New ones use Gapminder for population, income and life expectancy and Maddison 2020 for income levels (`tools/world/build_series.py`). World population in the data: 0.65 bn in 1700, 1.62 bn in 1900, 7.86 bn in 2020.
+- **Cities.** 287 more cities (`world.js`), 691 in all, each with populations from 1700 to 2060 and its districts.
+- **Nations.** Added: Qing China, Japan, the Mughal Empire → India, Persia, Korea, Siam, Vietnam, Burma, Afghanistan, Ethiopia, Egypt, Saudi Arabia, South Africa, Brazil, Argentina, Chile, Gran Colombia → Colombia, Peru, Indonesia, Pakistan, Australia, New Zealand. Each has its rulers, two goals, real turning points (430 events in all), great people (146) and wonders (71).
+- **Borders beyond the source maps** (`worldBorders()` in `world.js`): Latin American independence 1818–31, Brazil 1822, Australia 1901, New Zealand 1907, South Africa 1910, India and Pakistan 1947, Afghanistan 1747, Saudi Arabia 1932, Qing Taiwan and Manchuria, and a table of colonial rule with its handovers.
+- **Home and overseas.** A nation's people, income per person, life expectancy and literacy are those of its home territory (the land joined to its capital, one sea tile allowed). Colonies are counted apart and add half their output to production.
+- **Layers.** 219 more railway links, 70 roads, 68 air routes, 64 sea lanes (ships cross the map edge in the Pacific and pass Suez and Panama), 1,944 power stations, 12 more battle scenes (55 in all).
+- **Checks on the world build:** `playtest.py` to 1937 ERRS []; `event_check.py` BAD []; `city_scan.py` sea 0, dup 0, cty 0; `flicker_scan.py` only real changes; research pacing clean to 2060 for Britain, China and Spain. Run the tools with `PORT=8766` against a server in the world copy.
