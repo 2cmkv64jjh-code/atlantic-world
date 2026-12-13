@@ -164,7 +164,7 @@ const pickP = (arr, r) => arr[Math.floor(r() * arr.length) % arr.length];
 
 
 // ===================== REAL GEOGRAPHY =====================
-const GEO = {}; let GEOIDX = null; let GEOPACK = null; // base geometry of every city in one file (the per-city files remain for the build tools)
+const GEO = {}; let GEOIDX = null; let GEOPACK = null; const COREPACK = {}; // base geometry of every city in one file (the per-city files remain for the build tools)
 window.__cvGEO = GEO;
 async function loadGeo(c) {
   if (GEO[c.n] !== undefined) return GEO[c.n];
@@ -179,7 +179,8 @@ let CORE = {}, COREIDX = null;
 async function loadCore(c) { // real building footprints of the centre (OpenStreetMap), used from 2000 on
   if (CORE[c.n] !== undefined) return CORE[c.n];
   try { if (!COREIDX) COREIDX = await fetch('geo/core/index.json').then(r => r.ok ? r.json() : []); const slug = GEOIDX && GEOIDX[c.n];
-    CORE[c.n] = slug && COREIDX.includes(slug) ? await fetch('geo/core/' + slug + '.json').then(r => r.json()) : null; }
+    if (slug && COREIDX.includes(slug)) { const k = [...slug].reduce((t, ch) => t + ch.charCodeAt(0), 0) % 16;   // centre buildings come in 16 packs (tools/world/pack_geo.py)
+      const pk = COREPACK[k] || (COREPACK[k] = await fetch('geo/core/p' + k + '.json').then(r => r.json())); CORE[c.n] = pk[slug] || null; } else CORE[c.n] = null; }
   catch (e) { CORE[c.n] = null; }
   return CORE[c.n];
 }
@@ -1906,7 +1907,16 @@ function landmarkKit(era, site, c, y, r) {
   const flag = (x, h, z) => { const pole = mk([cyl(0.25, 0.3, h, '#d8d8d8', x, 0, z, 6)]); const f = new THREE.Mesh(new THREE.PlaneGeometry(7, 4.5, 8, 1), new THREE.MeshStandardMaterial({ color: flagCol, side: THREE.DoubleSide, roughness: 0.8 }));
     f.position.set(x + 3.6, h - 2.5, z); const p0 = f.geometry.attributes.position.array.slice(); systems.push({ update: (dt, t) => { const a = f.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const px = p0[i * 3]; a.array[i * 3 + 2] = Math.sin(px * 0.9 - t * 5) * 0.5 * (px + 3.5) / 7; } a.needsUpdate = true; } }); const gg = new THREE.Group(); gg.add(pole, f); return gg; };
   // --- government ---
-  K.GOV = (x, z) => { const p = [box(60, 16, 34, stone), box(62, 1.5, 36, '#bfb39c', 0, 16), cyl(12, 12, 14, stone, 0, 17), hemiG(12.5, era >= 2 ? '#d9dfe0' : '#8fa39a', 0, 31), cyl(2, 2, 6, stone, 0, 42.5), cone(2.4, 4, '#c9a24a', 0, 48)];
+  K.GOV = (x, z) => {
+    if (site.faith === 'east' && era <= 1) { // palace hall on a stone terrace, double-eaved roof (imperial yellow tiles in China)
+      const roof = c.c === 'CHN' ? '#c9a23a' : '#4a4f55', red = c.c === 'JPN' ? '#efe6d3' : '#a8322a', q = [box(74, 4, 46, '#e8e2d2'), box(66, 1.2, 40, '#d6cfbd', 0, 4), box(56, 11, 28, red, 0, 5), prism(64, 6, 36, roof).translate(0, 16, 0), box(42, 6, 18, red, 0, 21), prism(52, 8, 26, roof).translate(0, 27, 0), box(14, 5, 6, '#e8e2d2', 0, 0, 24)];
+      for (let k = -4; k <= 4; k++) q.push(cyl(0.9, 0.9, 11, '#7a2a22', k * 6.4, 5, 14.5, 8));
+      return grp(x, z, mk(q), flag(0, 44, 0)); }
+    if (era <= 1 && (site.faith === 'south' || ['PAK', 'AFG', 'BGD'].includes(c.c))) { // red sandstone fort-palace with a marble dome and corner pavilions
+      const rs = '#b5553f', mb = '#efe6d3', q = [box(64, 14, 38, rs), box(66, 2, 40, '#9a4634', 0, 14), box(16, 20, 5, '#c2664c', 0, 0, 19), box(7, 13, 5.4, '#3a2a22', 0, 0, 19.2), cyl(9, 9, 6, mb, 0, 16), sph(10, mb, 0, 25, 0, 1.15), cone(1, 5, '#d4a52a', 0, 35)];
+      for (const [mx, mz] of [[-28, -15], [28, -15], [-28, 15], [28, 15]]) q.push(cyl(3, 3, 5, mb, mx, 16, mz, 8), sph(3.4, mb, mx, 22, mz, 1.1));
+      return grp(x, z, mk(q), flag(0, 50, 0)); }
+    const p = [box(60, 16, 34, stone), box(62, 1.5, 36, '#bfb39c', 0, 16), cyl(12, 12, 14, stone, 0, 17), hemiG(12.5, era >= 2 ? '#d9dfe0' : '#8fa39a', 0, 31), cyl(2, 2, 6, stone, 0, 42.5), cone(2.4, 4, '#c9a24a', 0, 48)];
     for (let k = -3; k <= 3; k++) p.push(cyl(0.9, 1, 14, '#efe8d8', k * 4.2, 0, 19, 8)); p.push(box(30, 3, 6, stone, 0, 14, 19)); p.push(prism(30, 5, 6, stone).translate(0, 17, 19));
     return grp(x, z, mk(p), flag(0, 58, 0)); };
   K.HALL = (x, z) => { const p = [box(34, 14, 20, stone), prism(34, 8, 20, PAL.roof[site.reg][0]).translate(0, 14, 0), box(6, 30, 6, stone, 0, 0, -13), cone(4.4, 10, PAL.roof[site.reg][0], 0, 30, -13, 4)]; return grp(x, z, mk(p), flag(0, 44, -13)); };
@@ -1930,7 +1940,12 @@ function landmarkKit(era, site, c, y, r) {
     else { p = [box(24, 22, 56, stone), prism(24, 12, 56, '#5b5f66').rotateY(Math.PI / 2).translate(0, 22, 0), box(28, 12, 14, stone, 0, 0, 0), box(10, 52, 10, stone, -8, 0, -30), box(10, 52, 10, stone, 8, 0, -30), cone(5.6, 26, '#5b5f66', -8, 52, -30, 8), cone(5.6, 26, '#5b5f66', 8, 52, -30, 8)]; }
     const m = mk(p); m.scale.setScalar(sc); return grp(x, z, m); };
   // --- culture: opera house / theatre ---
-  K.CULTURE = (x, z) => { const p = [box(46, 18, 36, '#e8dcc0'), box(48, 2, 38, '#c9b79a', 0, 18), hemiG(11, era >= 2 ? '#7fa596' : '#9a8a6a', 0, 20), box(30, 6, 8, '#e8dcc0', 0, 0, 22)];
+  K.CULTURE = (x, z) => {
+    if (era <= 1 && (site.faith === 'east' || site.faith === 'south')) { // an open-fronted playhouse: raised stage hall under a tiled roof
+      const east = site.faith === 'east', wall = east ? '#8e3a2c' : '#e2c9a0', roof = east ? '#4a4f55' : '#a9553a', q = [box(46, 3, 34, '#d9d2c0'), box(34, 10, 22, wall, 0, 3, -3), prism(42, 7, 28, roof).translate(0, 13, -3), box(22, 1.2, 10, '#b89a6a', 0, 3, 12)];
+      for (const sx of [-10, 10]) q.push(cyl(0.8, 0.8, 9, east ? '#7a2a22' : '#f0e6d0', sx, 4.2, 16, 8)); q.push(prism(26, 4, 12, roof).translate(0, 13.2, 12));
+      return grp(x, z, mk(q)); }
+    const p = [box(46, 18, 36, '#e8dcc0'), box(48, 2, 38, '#c9b79a', 0, 18), hemiG(11, era >= 2 ? '#7fa596' : '#9a8a6a', 0, 20), box(30, 6, 8, '#e8dcc0', 0, 0, 22)];
     for (let k = -4; k <= 4; k++) p.push(cyl(0.8, 0.9, 14, '#f4ecd8', k * 3.4, 4, 21, 8)); for (const s of [-1, 1]) p.push(sph(1.6, '#d4a52a', s * 18, 22, 14)); return grp(x, z, mk(p)); };
   // --- campus ---
   K.CAMPUS = (x, z) => { const p = [box(70, 0.4, 70, '#5f8a4c', 0, 0)]; const bc = era >= 3 && site.reg === 'na' ? '#9a4f3a' : stone;
