@@ -162,10 +162,13 @@ async function loadData() {
       { const ch = P('CHE'), cc = C('CHE'); if (ch >= 0 && cc >= 0) for (let k = 0; k < Y.length; k++) if (Y[k] >= 1815) for (let i = 0; i < N; i++) if (CTY[i] === cc && POL[k][i] !== ch) POL[k][i] = ch; } // Switzerland's borders, Geneva included, unchanged since 1815
     }
   }
-  // Germany's population series before 1945 counts the German Empire of 1913 (Posen, Silesia, East and West Prussia, Pomerania beyond the Oder, Alsace-Lorraine).
-  // Those lands are present-day Poland, Russia and France here, which carry their own people, so scale it to today's borders
-  { const d = S.countries.DEU; if (d && d.pop && !d._border) { d._border = 1; const B = [[1700, .73], [1870, .74], [1913, .79], [1919, .84], [1938, .86], [1946, 1]];
-    d.pop = d.pop.map((v, i) => { const y = YRS0 + i * YSTEP; let f = 1; if (y < 1946) { f = B[0][1]; for (let k = 1; k < B.length; k++) if (y >= B[k - 1][0]) f = y >= B[k][0] ? B[k][1] : B[k - 1][1] + (B[k][1] - B[k - 1][1]) * (y - B[k - 1][0]) / (B[k][0] - B[k - 1][0]); } return v * f; }); } }
+  // Population series corrections, applied once at load: [year, factor] points, linear between, 1 after the last
+  //  DEU: before 1945 the series counts the German Empire of 1913 (Posen, Silesia, East and West Prussia, Pomerania beyond the Oder, Alsace-Lorraine),
+  //       which are present-day Poland, Russia and France here and carry their own people
+  //  GBR: before 1800 the series runs well above the censuses and estimates for Great Britain and Northern Ireland (6.9M in 1700, 7.9M in 1750, 11.3M in 1800)
+  const POP_FIX = { DEU: [[1700, .73], [1870, .74], [1913, .79], [1919, .84], [1938, .86], [1946, 1]], GBR: [[1700, .70], [1750, .72], [1800, .92], [1830, .96], [1850, 1]] };
+  for (const code in POP_FIX) { const d = S.countries[code], B = POP_FIX[code]; if (!d || !d.pop || d._fixed) continue; d._fixed = 1; const end = B[B.length - 1][0];
+    d.pop = d.pop.map((v, i) => { const y = YRS0 + i * YSTEP; let f = 1; if (y < end) { f = B[0][1]; for (let k = 1; k < B.length; k++) if (y >= B[k - 1][0]) f = y >= B[k][0] ? B[k][1] : B[k - 1][1] + (B[k][1] - B[k - 1][1]) * (y - B[k - 1][0]) / (B[k][0] - B[k - 1][0]); } return v * f; }); }
   CINFO = CTAB.map(code => ({ code, n: 0, s: S.countries[code] }));
   for (let i = 0; i < N; i++) if (CTY[i] >= 0) CINFO[CTY[i]].n++;
   // natives: polities mostly in Americas that are not states
