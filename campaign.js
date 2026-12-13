@@ -694,8 +694,12 @@ function showStart() {
   view.year = 1700; baseKey = ''; fitView(); if (window.V3) V3.sync(); draw();
 }
 function showNationPick() {
-  $('#start').innerHTML = `<div class="pick"><h2>Choose your civilization</h2><div class="nations">${NATIONS.map(n => { const r = nationReal(n, n.start);
-    return `<button class="nat" style="--c:${POLITY_COLORS[n.codes[0]]}" onclick="newGame('${n.id}')"><b>${esc(n.n)}</b><span class="meta">Starts ${n.start} · ${fmtN(r.pop)} people · ${fmt$(r.gdp)} · ${n.diff}</span><em>${esc(n.blurb)}</em></button>`; }).join('')}</div>
+  const REGIONS = [['Europe', ['GBR', 'FRA', 'ESP', 'PRT', 'NLD', 'PRU', 'AUT', 'SAR', 'DNK', 'SWE', 'RUS']], ['The Middle East and Africa', ['TUR', 'IRN', 'EGY', 'ETH', 'SAU', 'ZAF', 'AFG']],
+    ['South and East Asia', ['CHN', 'JPN', 'KOR', 'MUG', 'PAK', 'THA', 'VNM', 'MMR', 'IDN']], ['The Americas', ['USA', 'CAN', 'MEX', 'BRA', 'ARG', 'CHL', 'COL', 'PER']], ['Oceania', ['AUS', 'NZL']]];
+  const placed = new Set(REGIONS.flatMap(r => r[1])), rest = NATIONS.filter(n => !placed.has(n.id)).map(n => n.id); if (rest.length) REGIONS.push(['More', rest]);
+  const card = n => { const r = nationReal(n, n.start);
+    return `<button class="nat" style="--c:${POLITY_COLORS[n.codes[0]]}" onclick="newGame('${n.id}')"><b>${esc(n.n)}</b><span class="meta">Starts ${n.start} · ${fmtN(r.pop)} people · ${fmt$(r.gdp)} · ${n.diff}</span><em>${esc(n.blurb)}</em></button>`; };
+  $('#start').innerHTML = `<div class="pick"><h2>Choose your civilization</h2><div class="sub" style="margin:-4px 0 10px">${NATIONS.length} nations across the world. People and economy are those of the home territory at the start.</div>${REGIONS.map(([name, ids]) => { const ns = ids.map(id => NATIONS.find(n => n.id === id)).filter(Boolean); return ns.length ? `<h3 class="reg">${name}</h3><div class="nations">${ns.map(card).join('')}</div>` : ''; }).join('')}
   <button class="btn ghost" onclick="showStart()">← Back</button></div>`;
 }
 function showHelp(brief) {

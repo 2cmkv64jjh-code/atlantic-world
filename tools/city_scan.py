@@ -3,7 +3,7 @@ from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as pw:
         br = await pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-        p = await br.new_page(); await p.goto('http://localhost:8765/index.html'); await p.wait_for_function("typeof CITIES!=='undefined' && typeof newGame==='function'", timeout=120000)
+        p = await br.new_page(); await p.goto(f'http://localhost:{__import__("os").environ.get("PORT", "8765")}/index.html'); await p.wait_for_function("typeof CITIES!=='undefined' && typeof newGame==='function'", timeout=120000)
         r = await p.evaluate("""(()=>{ const Y=[1700,1750,1800,1850,1900,1950,2000,2025,2060], jumps=[], drops=[], sea=[], cty=[], dup=[];
           for (const c of CITIES) { const v=c.p;
             for (let k=1;k<v.length;k++){ const a=v[k-1], b=v[k];

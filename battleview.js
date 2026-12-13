@@ -111,7 +111,7 @@
   window.bvStep = d => { playing = false; go(ph + d, d > 0); }; window.bvGo = n => { playing = false; go(n, false); }; window.bvPlay = () => { if (ph === info.p.length && u >= 1) { playing = true; go(0); return; } playing = !playing; cap(); };
   // every battle, by year
   window.battleList = function () { closeBattle(); if (typeof openPanel !== 'function' || typeof BATTLES === 'undefined') return; const E = window.esc || (s => s);
-    openPanel(`<div class="kicker">${BATTLES.length} battles · 1704–1945</div><h2 class="title">How they were fought</h2><p class="dim" style="margin:0 0 10px">Each opens an animated map of the battle, with the people who mattered and what decided it.</p>
+    openPanel(`<div class="kicker">${BATTLES.length} battles · ${Math.min(...BATTLES.map(x => x[1]))}–${Math.max(...BATTLES.map(x => x[1]))}</div><h2 class="title">How they were fought</h2><p class="dim" style="margin:0 0 10px">Each opens an animated map of the battle, with the people who mattered and what decided it.</p>
       <div class="list bv-list">${BATTLES.map(b => { const i = BATTLE_INFO[b[0]]; return `<button onclick="closePanel();openBattle('${b[0].replace(/'/g, "\\'")}')"><span><span class="yr">${b[1]}</span>${E(b[0])}</span><span>${i ? (i.w < 0 ? 'no clear victor' : E(i.s[i.w][0])) : ''}</span></button>`; }).join('')}</div>`); };
   window._bv = { state: () => ({ ph, u, playing, n: info && info.p.length }), go };
 })();
