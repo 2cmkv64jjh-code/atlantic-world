@@ -274,3 +274,14 @@ function airportAt(n, t) { const E = AIRPORT_ERAS[n];
   const a = AIRPORTS[n]; return a ? { lat: a[0], lon: a[1], name: AIRPORT_NAMES[n] || null, era: 0 } : null; }
 // A signature that changes whenever any city's airport changes, so the map rebuilds its airports and routes
 function airportEraSig(t) { let s = ''; for (const n in AIRPORT_ERAS) s += airportAt(n, t).era; return s; }
+
+// ===================== SUN POSITION =====================
+// The method of SunCalc (Vladimir Agafonkin, BSD-2): solar declination from the day of the year, then altitude and azimuth from latitude and local solar time.
+// Returns altitude (radians above the horizon) and azimuth (radians from south, positive towards the west), as SunCalc does.
+function sunPos(lat, doy, solarHour) { const r = Math.PI / 180, phi = lat * r, dec = -23.44 * r * Math.cos(2 * Math.PI * (doy + 10) / 365.24), H = (solarHour - 12) * 15 * r;
+  const alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
+  const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi)); return { alt, az }; }
+// The same as a unit vector in scene space: x east, y up, z south
+function sunDir(lat, doy, solarHour) { const { alt, az } = sunPos(lat, doy, solarHour); return [-Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt)]; }
+function dayOfYear(d = new Date()) { return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / 864e5); }
+const SEASONS = [['today', 'Today\'s date'], [355, 'Midwinter (21 Dec)'], [79, 'Spring (20 Mar)'], [172, 'Midsummer (21 Jun)'], [265, 'Autumn (22 Sep)']];
