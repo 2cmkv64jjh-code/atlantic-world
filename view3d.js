@@ -57,6 +57,14 @@ function init() {
     fragmentShader: 'uniform float uTime; varying vec2 vW;\n#include <fog_pars_fragment>\nfloat h(vec2 p){ return .5*sin(p.x*.0047+uTime*.5)*sin(p.y*.0061-uTime*.37)+.3*sin((p.x*.8+p.y)*.0113+uTime*.8)+.2*sin((p.x-p.y*1.3)*.0171-uTime*.6); }\nvoid main(){ float w = h(vW); vec3 c = mix(vec3(.05,.18,.32), vec3(.12,.34,.52), .5+.25*w); c += vec3(.8,.9,1.)*smoothstep(.55,.95,w)*.05; gl_FragColor = vec4(c,.74);\n#include <fog_fragment>\n}' });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(W, Hh, 1, 1), waterMat);
   water.rotation.x = -Math.PI / 2; water.position.set(MAPW / 2, -1.5, MAPH / 2); water.renderOrder = 2; scene.add(water);
+  if (G.world) { // graticule on the sea: parallels and meridians every 30 degrees, the equator, tropics and polar circles a little brighter, and the edge of the map
+    const seg = (pts, arr) => { for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k]; if (Math.abs(a[0] - b[0]) > HW * 8) continue; arr.push(a[0], -1.1, a[1], b[0], -1.1, b[1]); } };
+    const par = la => { const p = []; for (let lo = -169; lo <= 191; lo += 2) p.push(projectLL(lo > 180 ? lo - 360 : lo, la)); return p; }, mer = lo => { const p = []; for (let la = -56; la <= 84; la += 2) p.push(projectLL(lo, la)); return p; };
+    const thin = [], bold = [];
+    for (const la of [-30, 30, 60]) seg(par(la), thin); for (let lo = -150; lo <= 180; lo += 30) seg(mer(lo), thin);
+    for (const la of [0, 23.44, -23.44, 66.56]) seg(par(la), bold); seg(mer(-168.999), bold); seg(mer(190.999 - 360), bold);
+    const mk = (arr, op) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#bfe3ff', transparent: true, opacity: op, depthWrite: false })); l.renderOrder = 2; scene.add(l); };
+    mk(thin, 0.10); mk(bold, 0.22); }
 
   buildHexes(); buildTerrainProps(); buildShips(); buildTransport(); buildImprovements(); applyNight();
   const lm = (w, c) => { const m = new LineMaterial({ linewidth: w, vertexColors: !c, color: c || 0xffffff, worldUnits: false, transparent: true, depthTest: true }); return m; };
@@ -253,18 +261,25 @@ function shipGeoms() {
   cbox.push(part(new THREE.BoxGeometry(.14, .24, .26), .55, .26, 0, '#f2f2f2'));
   return [sail, steam, mergeGeometries(cbox)];
 }
-function waterPath(a, b) { return waterPath1(a, b, i => TER[i] <= 1) || strait(a, b); }
+// On the world map the sea wraps: a ship leaving the east edge (169 W, in the Bering Strait and mid-Pacific) enters at the west edge.
+function seaNeighbors(i) {
+  if (!G.world) return neighbors(i);
+  const r = (i / COLS) | 0, c = i % COLS, o = [], d = (r & 1) ? [[0, -1], [0, 1], [-1, 0], [-1, 1], [1, 0], [1, 1]] : [[0, -1], [0, 1], [-1, -1], [-1, 0], [1, -1], [1, 0]];
+  for (const [dr, dc] of d) { const rr = r + dr; if (rr >= 0 && rr < ROWS) o.push(rr * COLS + (c + dc + COLS) % COLS); }
+  return o;
+}
+function waterPath(a, b, canal) { return (canal ? null : waterPath1(a, b, i => TER[i] <= 1)) || strait(a, b); }
 // the hex map closes a few narrow straits (Gibraltar, the Dardanelles, the Danish sounds, the St Lawrence):
 // cheapest path where sea costs 1 and a coastal land tile costs 12, so ships cross only short necks of land
 function strait(a, b) {
   const A = CITIES.find(c => c.n === a), B = CITIES.find(c => c.n === b); if (!A || !B) return null;
-  const wet = i => TER[i] <= 2, coastal = i => !wet(i) && neighbors(i).some(wet), cost = i => wet(i) ? 1 : coastal(i) ? 12 : 0;
+  const wet = i => TER[i] <= 2, coastal = i => !wet(i) && seaNeighbors(i).some(wet), cost = i => wet(i) ? 1 : coastal(i) ? 12 : 0;
   const dist = new Float32Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), buckets = [];
   const push = (i, d) => { (buckets[d] = buckets[d] || []).push(i); };
   dist[A.h] = 0; push(0 + 0, 0); buckets[0] = [A.h];
   for (let d = 0; d < buckets.length && d < 4000; d++) { const bk = buckets[d]; if (!bk) continue;
     for (const i of bk) { if (dist[i] !== d) continue; if (i === B.h) { const p = []; for (let k = i; k >= 0; k = prev[k]) p.push(k); p.reverse(); return p.filter(wet).length > 3 ? p : null; }
-      for (const j of neighbors(i)) { const c = j === B.h ? 1 : cost(j); if (!c) continue; const nd = d + c; if (nd < dist[j]) { dist[j] = nd; prev[j] = i; push(j, nd); } } } }
+      for (const j of seaNeighbors(i)) { const c = j === B.h ? 1 : cost(j); if (!c) continue; const nd = d + c; if (nd < dist[j]) { dist[j] = nd; prev[j] = i; push(j, nd); } } } }
   return null;
 }
 function waterPath1(a, b, sea) { // breadth-first over open sea between the sea tiles next to two ports
@@ -275,7 +290,7 @@ function waterPath1(a, b, sea) { // breadth-first over open sea between the sea 
   const prev = new Int32Array(N).fill(-2); const q = new Int32Array(N); let qh = 0, qt = 0;
   for (const s of starts) { prev[s] = -1; q[qt++] = s; }
   while (qh < qt) { const i = q[qh++]; if (goals.has(i)) { const p = []; for (let k = i; k >= 0; k = prev[k]) p.push(k); p.reverse(); return p; }
-    for (const j of neighbors(i)) if (prev[j] === -2 && sea(j)) { prev[j] = i; q[qt++] = j; } }
+    for (const j of seaNeighbors(i)) if (prev[j] === -2 && sea(j)) { prev[j] = i; q[qt++] = j; } }
   return null;
 }
 function buildShips() {
@@ -284,9 +299,9 @@ function buildShips() {
 }
 function ensureLanes() {
   if (lanePaths) return; lanePaths = [];
-  for (const [a, b, y0, y1, k] of LANES.concat(typeof SEA_LANES !== 'undefined' ? SEA_LANES : [])) { const p = waterPath(a, b); if (!p || p.length < 4) continue;
-    const pts = p.map(i => [HX[i], HY[i]]), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    lanePaths.push({ pts, cum, len: cum[cum.length - 1], y0, y1, k, a, b, seed: lanePaths.length * 0.37 }); }
+  for (const [a, b, y0, y1, k, canal] of LANES.concat(typeof SEA_LANES !== 'undefined' ? SEA_LANES : [])) { const p = waterPath(a, b, canal); if (!p || p.length < 4) continue; // a sixth item marks a lane through a ship canal (Suez, Panama)
+    const pts = p.map(i => [HX[i], HY[i]]), cum = [0], jump = [false]; for (let i = 1; i < pts.length; i++) { const dd = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]), jp = dd > HW * 4; jump.push(jp); cum.push(cum[i - 1] + (jp ? HW : dd)); } // a step across the map edge counts as one hex
+    lanePaths.push({ pts, cum, jump, len: cum[cum.length - 1], y0, y1, k, a, b, seed: lanePaths.length * 0.37 }); }
 }
 function updateShips(time) {
   if (!shipSail) return; ensureLanes();
@@ -297,6 +312,7 @@ function updateShips(time) {
     const kk = Math.max(1, Math.round(L.k * (t < 1830 ? 1 : t < 1900 ? 1.5 : t < 1960 ? 2 : 2.5)));
     for (let s = 0; s < kk && n < 400; s++) { const back = s % 2 === 1; let d = ((time * speed / L.len + L.seed + s / kk) % 1) * L.len; if (back) d = L.len - d;
       let i = 1; while (i < L.cum.length - 1 && L.cum[i] < d) i++;
+      if (L.jump[i]) continue; // between the two edges of the map
       const [x0, z0] = L.pts[i - 1], [x1, z1] = L.pts[i], u = (d - L.cum[i - 1]) / Math.max(1e-6, L.cum[i] - L.cum[i - 1]), x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u;
       const ang = Math.atan2(-(z1 - z0), x1 - x0) + (back ? Math.PI : 0);
       tmpM.compose(tmpP.set(x, -1.4 + Math.sin(time * 1.7 + s) * 0.15, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), tmpS.set(size, size, size)); mesh.setMatrixAt(n++, tmpM);
@@ -414,7 +430,7 @@ function updateRouteLines(t) {
   ensureLanes();
   const sk = LAYERS.sea + ':' + lanePaths.filter(l => t >= l.y0 && t <= l.y1).length;
   if (sk !== seaKey) { seaKey = sk; seaLines = rebuild(seaLines, () => { if (!LAYERS.sea) return null; const s = [];
-    for (const L of lanePaths) { if (t < L.y0 || t > L.y1) continue; for (let i = 1; i < L.pts.length; i++) s.push([[L.pts[i - 1][0], -1.2, L.pts[i - 1][1], L.cum[i - 1]], [L.pts[i][0], -1.2, L.pts[i][1], L.cum[i]]]); }
+    for (const L of lanePaths) { if (t < L.y0 || t > L.y1) continue; for (let i = 1; i < L.pts.length; i++) if (!L.jump[i]) s.push([[L.pts[i - 1][0], -1.2, L.pts[i - 1][1], L.cum[i - 1]], [L.pts[i][0], -1.2, L.pts[i][1], L.cum[i]]]); }
     return s.length ? flowLines(s, '#7cc4ff', R * 1.2, R * 14) : null; }); }
   const ck = LAYERS.sea + ':' + (typeof CANALS === 'undefined' ? 0 : CANALS.filter(c => t >= c[1] && (!c[2] || t < c[2])).length) + (TOP ? 'T' : '');
   if (ck !== canalKey) { canalKey = ck; canalLines = rebuild(canalLines, () => { if (!LAYERS.sea || typeof CANALS === 'undefined') return null; const s = []; // canals along their real waypoints, from their opening year

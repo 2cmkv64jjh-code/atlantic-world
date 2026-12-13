@@ -160,14 +160,14 @@ async function loadData() {
       { const rou = C('ROU'), AT = G.pnames.indexOf('AUT'); if (rou >= 0 && AT >= 0) for (const y of Y.filter(y => y >= 1700 && y < 1918)) edit(y, (i, v, l) => { // Transylvania was Habsburg from 1699 to 1918, its border on the Carpathian crest; the Banat from 1718
         if (CTY[i] !== rou || v === AT || v < 0) return undefined; const [lo, la] = l, tr = la >= 45.45 && la < 47.75 && lo <= (la >= 46.2 ? 26.0 : 26.25), ban = y >= 1718 && la >= 44.6 && lo < 22.6; return tr || ban ? AT : undefined; }); }
       mid(1878, 'USA', 'RUS'); // Alaska was American from 1867
-      mid(1878, 'Egypt', 'TUR'); // the Khedivate kept its own government under nominal Ottoman rule
+      mid(1878, 'EGY', 'TUR'); // the Khedivate kept its own government under nominal Ottoman rule
       mid(1938, 'Iceland', 'DNK'); // the Kingdom of Iceland, sovereign since 1918
       mid(1938, 'TUR', 'Greece'); // Izmir was Turkish again from 1922
       { const hx = flick(1878, 'TUR', 'Bulgaria'); setIn(hx, 1879, 1990, 'TUR', 'Bulgaria'); } // Bulgaria autonomous 1878, independent 1908
       { const hx = flick(1878, 'TUR', 'Greece'); setIn(hx, 1881, 1990, 'TUR', 'Greece'); } // Thessaly, Greek from 1881
       { const hx = flick(1914, 'Morocco', 'ESP'); setIn(hx, 1915, 1955, 'Morocco', 'ESP'); } // the Spanish protectorate, 1912–1956
       { const hx = flick(1914, 'FRA', 'DEU'); setIn(hx, 1871, 1913, 'FRA', 'DEU'); } // Strasbourg and Alsace were German 1871–1918
-      { const hx = flick(1938, 'GBR', 'Egypt'); setIn(hx, 1923, 1955, 'GBR', 'Egypt'); } // Egypt independent from 1922
+      { const hx = flick(1938, 'GBR', 'EGY'); setIn(hx, 1923, 1955, 'GBR', 'EGY'); } // Egypt independent from 1922
       { const k49 = K(1949), k60 = K(1960), de = C('DEU'); if (k49 >= 0 && k60 >= 0 && de >= 0) for (let i = 0; i < N; i++) if (CTY[i] === de) POL[k49][i] = POL[k60][i]; } // the occupation zones end in 1949: West and East Germany
       { const ch = P('CHE'), cc = C('CHE'); if (ch >= 0 && cc >= 0) for (let k = 0; k < Y.length; k++) if (Y[k] >= 1815) for (let i = 0; i < N; i++) if (CTY[i] === cc && POL[k][i] !== ch) POL[k][i] = ch; } // Switzerland's borders, Geneva included, unchanged since 1815
     }
@@ -183,6 +183,7 @@ async function loadData() {
     CZE: [[1700, .65], [1750, .66], [1800, .83], [1850, 1.09], [1870, 1.15], [1890, 1.22], [1900, 1.27], [1910, 1.31], [1920, 1.26], [1930, 1.29], [1940, 1.3], [1946, 1.0], [1950, 1]] };
   for (const code in POP_FIX) { const d = S.countries[code], B = POP_FIX[code]; if (!d || !d.pop || d._fixed) continue; d._fixed = 1; const end = B[B.length - 1][0];
     d.pop = d.pop.map((v, i) => { const y = YRS0 + i * YSTEP; let f = 1; if (y < end) { f = B[0][1]; for (let k = 1; k < B.length; k++) if (y >= B[k - 1][0]) f = y >= B[k][0] ? B[k][1] : B[k - 1][1] + (B[k][1] - B[k - 1][1]) * (y - B[k - 1][0]) / (B[k][0] - B[k - 1][0]); } return v * f; }); }
+  if (typeof worldBorders === 'function') worldBorders();
   CINFO = CTAB.map(code => ({ code, n: 0, s: S.countries[code] }));
   for (let i = 0; i < N; i++) if (CTY[i] >= 0) CINFO[CTY[i]].n++;
   // natives: polities mostly in Americas that are not states
@@ -190,18 +191,28 @@ async function loadData() {
   const sumx = {}, cnt = {};
   POL.forEach(arr => { for (let i = 0; i < N; i++) { const p = arr[i]; if (p >= 0) { sumx[p] = (sumx[p] || 0) + HX[i]; cnt[p] = (cnt[p] || 0) + 1; } } });
   const xAt52 = projectLL(-52, 50)[0];
-  G.pnames.forEach((nm, p) => { if (cnt[p] && sumx[p] / cnt[p] < xAt52 && !STATES.has(nm)) NATIVE.add(p); });
+  { const oz = projectLL(112, -10), oz2 = projectLL(154, -44), sumy = {}; POL.forEach(arr => { for (let i = 0; i < N; i++) { const p = arr[i]; if (p >= 0) sumy[p] = (sumy[p] || 0) + HY[i]; } });
+    G.pnames.forEach((nm, p) => { if (!cnt[p] || STATES.has(nm) || /^[A-Z]{3}$/.test(nm)) return; const mx = sumx[p] / cnt[p], my = sumy[p] / cnt[p];
+      if (mx < xAt52 || (mx > oz[0] && mx < oz2[0] && my > oz[1] && my < oz2[1]) || /hunter-gatherers|cultures$|Papuans|Chukchi|Koryak|Yakut|Evenk|Samoyed|Khoi|San$|Inuit|Ainu/i.test(nm)) NATIVE.add(p); }); } // peoples without a state: the Americas, Australia, the far north
   WONDERS.forEach(w => { const [x, y] = projectLL(w.lon, w.lat); w.x = x; w.yy = y; w.h = pickHex(x, y); });
   CITIES.forEach(c => c.pop = t => cityPop(c, t));
 }
 
 // Lambert azimuthal equal-area (sphere) matching +proj=laea +lat_0=50 +lon_0=-45
-function projectLL(lon, lat) {
-  const d = Math.PI / 180, R0 = 6371.0072, p0 = 50 * d, l0 = -45 * d, p = lat * d, l = lon * d;
-  const k = Math.sqrt(2 / (1 + Math.sin(p0) * Math.sin(p) + Math.cos(p0) * Math.cos(p) * Math.cos(l - l0)));
-  const x = R0 * k * Math.cos(p) * Math.sin(l - l0), y = R0 * k * (Math.cos(p0) * Math.sin(p) - Math.sin(p0) * Math.cos(p) * Math.cos(l - l0));
-  return [x - G.X0, G.Y1 - y + R];
+// Equal Earth (Savric, Patterson, Jenny 2018) on the sphere, central meridian 11 E: the whole world at equal area,
+// cut down the Bering Strait. Must match tools/world/wgeo.py.
+const EE = { A1: 1.340264, A2: -0.081106, A3: 0.000893, A4: 0.003796, M: Math.sqrt(3) / 2, L0: 11, R0: 6371.0072 };
+function eeFwd(lon, lat) {
+  const d = Math.PI / 180, l = ((((lon - EE.L0 + 180) % 360) + 360) % 360 - 180) * d, th = Math.asin(EE.M * Math.sin(lat * d)), t2 = th * th, t6 = t2 * t2 * t2;
+  return [EE.R0 * l * Math.cos(th) / (EE.M * (EE.A1 + 3 * EE.A2 * t2 + t6 * (7 * EE.A3 + 9 * EE.A4 * t2))), EE.R0 * th * (EE.A1 + EE.A2 * t2 + t6 * (EE.A3 + EE.A4 * t2))];
 }
+function eeInv(x, y) {
+  x /= EE.R0; y /= EE.R0; let th = y;
+  for (let k = 0; k < 12; k++) { const t2 = th * th, t6 = t2 * t2 * t2, f = th * (EE.A1 + EE.A2 * t2 + t6 * (EE.A3 + EE.A4 * t2)) - y, df = EE.A1 + 3 * EE.A2 * t2 + t6 * (7 * EE.A3 + 9 * EE.A4 * t2); th -= f / df; if (Math.abs(f) < 1e-12) break; }
+  const t2 = th * th, t6 = t2 * t2 * t2, l = EE.M * x * (EE.A1 + 3 * EE.A2 * t2 + t6 * (7 * EE.A3 + 9 * EE.A4 * t2)) / Math.cos(th), d = 180 / Math.PI;
+  return [((l * d + EE.L0 + 540) % 360) - 180, Math.asin(Math.max(-1, Math.min(1, Math.sin(th) / EE.M))) * d, Math.abs(l) <= Math.PI + 1e-9];
+}
+function projectLL(lon, lat) { const [x, y] = eeFwd(lon, lat); return [x - G.X0, G.Y1 - y + R]; }
 function pickHex(x, y) {
   const r0 = Math.round((y - R) / (1.5 * R)); let best = -1, bd = 1e18;
   for (let r = r0 - 1; r <= r0 + 1; r++) { if (r < 0 || r >= ROWS) continue; const c0 = Math.round(x / HW - 0.5 * (r & 1));
@@ -288,12 +299,9 @@ function nationHexes(nat, t) {
   return res;
 }
 const llCache = {};
-function llOf(i) { // inverse: approximate via search on cached grid of lon/lat (computed lazily by Newton-free inversion)
+function llOf(i) { // lon/lat of a hex centre
   if (llCache[i]) return llCache[i];
-  const R0 = 6371.0072, d = Math.PI / 180, x = HX[i] + G.X0, y = G.Y1 - (HY[i] - R), rho = Math.hypot(x, y), cc = 2 * Math.asin(Math.min(1, rho / (2 * R0))), p0 = 50 * d;
-  const lat = Math.asin(Math.cos(cc) * Math.sin(p0) + (rho ? y * Math.sin(cc) * Math.cos(p0) / rho : 0)) / d;
-  const lon = -45 + Math.atan2(x * Math.sin(cc), rho * Math.cos(p0) * Math.cos(cc) - y * Math.sin(p0) * Math.sin(cc)) / d;
-  return (llCache[i] = [lon, lat]);
+  const [lon, lat] = eeInv(HX[i] + G.X0, G.Y1 - (HY[i] - R)); return (llCache[i] = [lon, lat]);
 }
 const natHexCache = {};
 function nationHexesC(nat, t) { const key = nat.id + ':' + snapIndex(t) + (t < 1776 && nat.id === 'USA' ? 'x' : '') + (t < 1878 && nat.id === 'CAN' ? 'x' : '') + (t >= 1861 && t < 1878 && nat.id === 'SAR' ? 'i' : '') + (t < 1783 && nat.id === 'PRU' ? (t < 1742 ? 'a' : t < 1772 ? 'b' : 'x') : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
@@ -305,7 +313,32 @@ function nationShares(nat, t) { // land share AND the cities inside, the same me
   for (const x of CITIES) if (hs.has(x.h) && CTY[x.h] >= 0) (cin[CTY[x.h]] = cin[CTY[x.h]] || []).push(x);
   return (natShareCache[key] = Object.entries(m).map(([c, n]) => [+c, n / CINFO[c].n, cin[c] || []]));
 }
-function nationReal(nat, t) { return aggShares(nationShares(nat, t), t); }
+// ---- home and overseas. A nation's people, income per person, life expectancy and literacy are those of its home
+// territory: the land joined to its capital, allowing a hop over one sea tile (so Japan's islands, Britain and Ireland,
+// Denmark's islands count as one). Colonies beyond the sea are kept apart in `col`, so that British India does not
+// turn Britain into a poor and illiterate country on paper. Land empires (Russia, the Qing, the Ottomans) are all home.
+const NAT_CAPITAL = { GBR: 'London', FRA: 'Paris', ESP: 'Madrid', PRT: 'Lisbon', NLD: 'Amsterdam', DNK: 'Copenhagen', SWE: 'Stockholm', RUS: 'Moscow', TUR: 'Istanbul', AUT: 'Vienna', PRU: 'Berlin', SAR: 'Turin',
+  USA: 'Washington', MEX: 'Mexico City', CAN: 'Ottawa', CHN: 'Beijing', JPN: 'Tokyo', MUG: 'Delhi', IRN: 'Tehran', KOR: 'Seoul', THA: 'Bangkok', ETH: 'Addis Ababa', EGY: 'Cairo', BRA: 'Rio de Janeiro', ARG: 'Buenos Aires', AUS: 'Sydney' };
+const HOME_ALSO = { DNK: ['NOR'] };   // the twin kingdom: Norway was home, not a colony
+const homeCache = new Map();
+function homeSplit(hx, nat, t, ver = '') {
+  const key = nat.id + ':' + snapIndex(t) + ':' + hx.length + ':' + ver; let r = homeCache.get(key); if (r) return r;
+  const S = hx instanceof Set ? hx : new Set(hx); let start = -1;
+  const cap = CITIES.find(c => c.n === NAT_CAPITAL[nat.id]); if (cap && S.has(cap.h)) start = cap.h;
+  if (start < 0) { let best = -1; for (const c of CITIES) if (S.has(c.h)) { const p = cityPop(c, t); if (p > best) { best = p; start = c.h; } } }
+  if (start < 0) { r = { home: [...S], over: [] }; homeCache.set(key, r); return r; }
+  const seen = new Set([start]), q = [start], also = new Set((HOME_ALSO[nat.id] || []).map(c => CTAB.indexOf(c)));
+  if (also.size) for (const i of S) if (also.has(CTY[i]) && !seen.has(i)) { seen.add(i); q.push(i); }
+  for (let k = 0; k < q.length; k++) for (const j of neighbors(q[k])) {
+    if (S.has(j)) { if (!seen.has(j)) { seen.add(j); q.push(j); } }
+    else if (TER[j] <= 2) for (const m of neighbors(j)) if (S.has(m) && !seen.has(m)) { seen.add(m); q.push(m); } }
+  r = { home: q, over: [...S].filter(i => !seen.has(i)) }; if (homeCache.size > 400) homeCache.clear(); homeCache.set(key, r); return r;
+}
+function realOfHexes(hx, nat, t, ver, whole) {
+  const sp = homeSplit(hx, nat, t, ver); if (!sp.over.length) return whole();
+  const h = aggShares(sharesOf(sp.home), t), o = aggShares(sharesOf(sp.over), t); h.col = { pop: o.pop, gdp: o.gdp }; return h;
+}
+function nationReal(nat, t) { return realOfHexes(nationHexesC(nat, t), nat, t, '', () => aggShares(nationShares(nat, t), t)); }
 function nationCities(nat, t) { const hs = new Set(nationHexesC(nat, t)); return CITIES.filter(c => hs.has(c.h) && cityPop(c, t) > 0).sort((a, b) => cityPop(b, t) - cityPop(a, t)); }
 
 // ===================== FORMAT =====================
@@ -668,7 +701,7 @@ function showAdvisors() {
   const wonders = WONDERS.filter(w => wonderOwner(w, t)).slice(-4).reverse();
   const ev = EVENTS.filter(e => e.y <= t && e.y > t - 15 && !e.proj).sort((a, b) => a.y - b.y).slice(-4).reverse();
   const A = (icon, name, body) => `<div class="adv"><div class="adv-i">${icon}</div><div><div class="adv-n">${name}</div>${body}</div></div>`;
-  let html = `<div class="kicker">Council of Advisors · ${t}${t > 2025 ? ' (projected)' : ''}</div><h2 class="title">State of the Atlantic World</h2>`;
+  let html = `<div class="kicker">Council of Advisors · ${t}${t > 2025 ? ' (projected)' : ''}</div><h2 class="title">State of the World</h2>`;
   if (state && state.nat) html += A('👑', 'Chancellor', `<p>${campaignAdvice().join('<br>')}</p>`);
   html += A('💰', 'Treasurer', `<p>Largest economy: <b>${esc(pdisplay(byG[0][0], t))}</b> at ${fmt$(byG[0][1].gdp)}, then ${byG.slice(1, 4).map(x => esc(pdisplay(x[0], t)) + ' ' + fmt$(x[1].gdp)).join(', ')}. Richest per person (over 1M people): <b>${esc(pdisplay(byPc[0][0], t))}</b> (${fmtPc(byPc[0][1].gdppc)}).</p>`);
   html += A('🏙️', 'Demographer', `<p>About <b>${fmtN(totalPop)}</b> people live on this map. Largest cities: ${cities.slice(0, 5).map(x => `<b>${esc(x[0].n)}</b> ${fmtN(x[1] * 1000)}`).join(', ')}.</p>`);
