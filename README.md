@@ -553,3 +553,12 @@ Explore mode's timeline bar has a **🌍 Fly to…** menu listing the 15 playabl
 - "Email it" opens their own email app (`mailto:`, no address, no server) with the subject and body filled in; they add the address of whoever sent them the game. "Copy" puts the same text on the clipboard.
 - Game details are added automatically: nation, year and turn (or what they're viewing), 2D/3D, phone/desktop and screen size, browser, build date (`BUILD` in campaign.js), and the last few JavaScript errors.
 - Test: `tools/feedback_check.py`.
+
+## Round: Savoy-Sardinia, Nice and Corsica; a floor for rural regions
+- Sardinia (the island) belongs to Savoy from 1720, the Treaty of The Hague; the source had it Austrian until 1783 and ownerless in 1783. The Kingdom of Sardinia now includes Sardinia.
+- Savoy and the County of Nice are Savoyard until 1792 and 1815–1860, French 1792–1814 and from 1860 (Treaty of Turin). The source had Nice French throughout. New snapshots at 1720 and 1860.
+- Geneva is no longer Savoy's before 1815; it goes to the Swiss owner of that year.
+- Corsica is French in the 1914 snapshot (the source briefly had it Italian).
+- Population shares: a region's city share now counts for at least 0.6× its land share (and at most 15×). Lands without big towns (Savoy, rural provinces) were getting less than half their share of people.
+- share_tune error 1.02 (was 1.32; 1.70 before the Germany round). Savoy: 1700 1.3M, 1776 3.5M (real 3.0), 1850 5.6M (real 4.9).
+- Checks: techpace SAR, FRA, AUT clean; flicker_scan shows only known real changes. Tool: `tools/savoy_owners.py`.

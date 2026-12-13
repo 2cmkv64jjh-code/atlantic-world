@@ -104,6 +104,14 @@ async function loadData() {
         edit(1800, (i, v, l) => CTY[i] === pol && v === PR && was.has(i) && wg(l) ? (WG.add(i), AU) : undefined); // Third Partition: Kraków, Radom and Lublin were Austria's "West Galicia"
         add(1807, (i, v, l) => CTY[i] === pol && v === PR && !sil(l) && l[1] < 53.4 ? (box(l, 22.4, 24.5, 52.6, 54.5) ? RU : DW) : undefined); // Treaty of Tilsit: Prussia's Polish gains become the Duchy of Warsaw; Białystok goes to Russia
         edit(1809, (i, v) => WG.has(i) && v === AU ? DW : undefined); // Treaty of Schönbrunn: West Galicia, Kraków included, joins the Duchy
+        { // Savoy-Sardinia: the island from 1720 (the source has it Austrian, then ownerless), Savoy and Nice until 1792 and again 1815–1860, and not Geneva
+          const SA = G.pnames.indexOf('SAR'), ita = C('ITA'), fra = C('FRA'), che = C('CHE');
+          if (SA >= 0) { const sard = l => box(l, 8.0, 10.0, 38.8, 41.4), savoy = l => box(l, 5.6, 7.2, 45.05, 46.45) || box(l, 6.6, 7.75, 43.45, 44.35);
+            add(1720, () => undefined); add(1860, () => undefined);
+            for (const y of Y.filter(y => y >= 1720)) edit(y, (i, v, l) => CTY[i] === ita && sard(l) && v !== SA && y < 1861 ? SA : undefined); // Treaty of The Hague: Sardinia for Sicily
+            for (const y of Y.filter(y => y >= 1700 && y < 1870)) { const own = (y < 1792 || (y >= 1815 && y < 1860)) ? SA : FRA(y) >= 0 ? FRA(y) : FRA(1800);
+              edit(y, (i, v, l) => CTY[i] === fra && savoy(l) && v >= 0 && v !== own ? own : undefined); } // Nice and Savoy: Savoyard, French 1792–1814, French for good from 1860
+            for (const y of Y.filter(y => y < 1815)) { const be = pidAt(y, 7.45, 46.95); if (be >= 0) edit(y, (i, v) => CTY[i] === che && v === SA ? be : undefined); } } } // Geneva was a free republic allied to the Swiss
         { let WE = G.pnames.indexOf('Kingdom of Westphalia'); if (WE < 0) { G.pnames.push('Kingdom of Westphalia'); WE = G.pnames.length - 1; } const deu = C('DEU');
           edit(1807, (i, v, l) => CTY[i] === deu && v === PR && l[0] < 11.7 ? WE : undefined); } } } // Tilsit: Prussia's lands west of the Elbe (Magdeburg, Halle, Ravensberg) go to Napoleon's Kingdom of Westphalia
     edit(1815, (i, v, l) => fla(CTY[i], l) || wfl(CTY[i], l) ? ESP : undefined);
@@ -140,6 +148,7 @@ async function loadData() {
       { const k = K(1930), k2 = K(1938), r = P('RUS'), sv = P('SOV'); if (k >= 0 && k2 >= 0 && r >= 0 && sv >= 0) for (let i = 0; i < N; i++) if (POL[k][i] === r && POL[k2][i] === sv) POL[k][i] = sv; } // in 1930 the Soviet Union, Ukraine and Belarus included, does not revert to 'Russia'
       mid(1800, 'GBR', 'FRA'); // Canada was British from 1763
       mid(1815, 'USA', 'ESP'); // New Orleans was American from 1803
+      mid(1914, 'FRA', 'ITA'); // Corsica: French since 1768, not Italian in 1914
       mid(1878, 'USA', 'RUS'); // Alaska was American from 1867
       mid(1878, 'Egypt', 'TUR'); // the Khedivate kept its own government under nominal Ottoman rule
       mid(1938, 'Iceland', 'DNK'); // the Kingdom of Iceland, sovereign since 1918
@@ -221,7 +230,7 @@ const ccityCache = {}; let ccityAll = null;
 function countryCityPop(c, t) { const k = c + ':' + t; if (k in ccityCache) return ccityCache[k];
   if (!ccityAll) { ccityAll = {}; for (const x of CITIES) { const kk = CTY[x.h]; if (kk >= 0) (ccityAll[kk] = ccityAll[kk] || []).push(x); } }
   let v = 0; for (const x of ccityAll[c] || []) v += cityPop(x, t); return (ccityCache[k] = v); }
-function shareAt(entry, t) { const [c, area, cs] = entry; if (!cs) return area; const all = countryCityPop(c, t); if (!(all > 0)) return area; let inn = 0; for (const x of cs) inn += cityPop(x, t); const w = window.W_CITY ?? 0.55; return (1 - w) * area + w * Math.min(inn / all, area * 15); } // at most fifteen times its share of the land: one port town must not carry a tenth of Russia
+function shareAt(entry, t) { const [c, area, cs] = entry; if (!cs) return area; const all = countryCityPop(c, t); if (!(all > 0)) return area; let inn = 0; for (const x of cs) inn += cityPop(x, t); const w = window.W_CITY ?? 0.55; return (1 - w) * area + w * Math.max(area * 0.6, Math.min(inn / all, area * 15)); } // between 0.6 and 15 times its share of the land: one port town must not carry a tenth of Russia, and a land without big towns still has its farmers
 function aggShares(shares, t) {
   let pop = 0, gdp = 0, le = 0, lit = 0;
   for (const e of shares) { const c = e[0], s = CINFO[c].s; if (!s) continue; const sh = shareAt(e, t); const p = sv(s.pop, t) * s.f * sh; pop += p; gdp += p * sv(s.gdp, t); le += p * sv(s.le, t); lit += p * sv(s.lit, t); }
