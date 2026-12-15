@@ -1,4 +1,4 @@
-# Ages of the World 1700–2060 — handoff (15 Dec 2026)
+# Ages of the World 1700–2060 — handoff (15 Dec 2026, updated after the street run)
 
 Start here in a fresh session. This file is the short version; `README.md` has the full history and the build notes.
 
@@ -10,8 +10,8 @@ A Civilization-style strategy game of the whole world, 1700–2060, built from r
 
 | Thing | Location |
 |---|---|
-| Repo (public) | `2cmkv64jjh-code/atlantic-world`, branch `main`, at commit `8624fdc` |
-| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797308353-3aad`, 489 of 512 files |
+| Repo (public) | `2cmkv64jjh-code/atlantic-world`, branch `main`, at the latest commit |
+| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797350406-0c83`, 489 of 512 files, about 243 of 256 MiB |
 | Tester page (no account needed) | https://2cmkv64jjh-code.github.io/atlantic-world/ — refresh with `sh tools/publish_pages.sh` from `main` |
 | Trailer (Motion artifact) | https://claude.ai/artifact/UyqNaQNhVk4uiTAx1fWci5 (slug `e296348a-cd84-4428-92ee-8e6614e16e62`); content is in its database (`modules/*`, `assets/*`) |
 | Long handoff log | Claude Doc `CwThKCEjgde1yhYRGx2UKK` (append-only log of every round) |
@@ -32,7 +32,7 @@ The owner uses a phone: keep replies short, lead with the result, and say plainl
 ## Current state
 
 - **Map:** Equal Earth projection, 569 × 286 hexes of 61 km. 37 playable nations, 691 cities, 430 events, 146 great people, 55 battle scenes, 82+ border snapshots including a 1942 Axis-occupation snapshot.
-- **Cities:** all 691 have real coast, rivers and outline. 472 have real streets, 471 real centre buildings. 218 smaller cities still use generated streets.
+- **Cities:** all 691 have real coast, rivers and outline. 690 have real streets, 689 real centre buildings. Only La Paz (Mexico) still uses generated streets (BBBike's `LaPaz` is Bolivia).
 - **City view styles:** regional palettes and places of worship (`site.reg`, `site.faith` in `cityview.js`): Mediterranean, northern, North American, Latin American, Islamic, Orthodox, East Asian, South Asian, African; palace and playhouse landmarks before about 1870 in Asia.
 - **Checks that passed on the current build:** `tools/playtest.py` to 1937 ERRS []; `tools/techpace.py` clean to 2060 for all 37 nations (Indonesia not rerun after the home-territory fix); all 37 nations start; all 55 battle scenes open.
 
@@ -42,14 +42,14 @@ The artifact holds at most 512 files, so per-city build files are packed. After 
 
 - `geo/<slug>.json` → packed into `geo/pack.json` (all 691).
 - `geo/core/<slug>.json` → 16 packs `geo/core/p0..p15.json`; bucket = sum of the slug's character codes mod 16.
-- `geo/streets/<slug>.json` → the first 387 cities are published one file each; cities named in `geo/streets/packed.json` go into `geo/streets/q0..q39.json` with `geo/streets/packidx.json`.
+- `geo/streets/<slug>.json` → the first 387 cities are published one file each; the 303 named in `geo/streets/packed.json` go into `geo/streets/q0..q39.json` with `geo/streets/packidx.json`. Each `q` file is `{"gz": base64 of gzipped JSON}` (`fetchGzJson` in `cityview.js`), because the artifact holds at most 256 MiB and serves no `.gz` files.
 - Indexes: `geo/index.json` (city name → slug), `geo/streets/index.json`, `geo/core/index.json` (lists of slugs).
 
 New street cities need no new artifact slots: add the slug to `geo/streets/packed.json`, repack, publish the 40 `q` files, `packidx.json`, the indexes, `geo/pack.json` and the 16 core packs.
 
 ## Next steps, in order of value
 
-1. **Streets for the last 218 cities.** `python3 tools/bbrun.py <slug,slug,…>` from a scratch folder (it requests BBBike custom extracts, builds streets and centre buildings; about one city a minute; the service stopped answering after about 85 requests in an hour, so run in batches). Slugs to do = values of `geo/index.json` not in `geo/streets/index.json`, skipping `la-paz` (Mexico; BBBike's `LaPaz` is Bolivia). Then add them to `packed.json`, repack, test a few with the city view, publish.
+1. **La Paz (Mexico) streets** (optional): needs a custom extract under another name than `LaPaz`.
 2. **Trailer:** the rendered stills have never been viewed. Counts in it: 37 nations, 691 cities, 55 battles, 430 events, 146 great people. Capture script: `tools/trailer_capture3.py`.
 3. **Indonesia pacing rerun** (`PORT=<port> python3 tools/techpace.py IDN`).
 4. **Art and accuracy ideas not started:** regional city models on the world map; named parks and squares for the new real-street cities (`tools/plans/`); government landmarks for the Islamic world before 1870; a gallery thumbnail for the artifact (none is generated automatically now).
@@ -62,6 +62,7 @@ Serve the repo folder (`python3 -m http.server 8766`), then drive it with Playwr
 ## Things that tripped earlier sessions
 
 - A commit hook sometimes refuses long shell heredocs as "credentials"; write such content with the file tools instead. It also refuses force-moving branches.
-- `publish_files` takes at most 256 files and 64 MiB a call; split large publishes.
+- `publish_files` takes at most 256 files and 64 MiB a call; split large publishes. The artifact as a whole is capped at 256 MiB and refuses `.gz` and other unlisted file types.
+- Newer shapely refuses `linemerge` on a single line; `build_streets.py` now handles it.
 - `tools/bbrun.py` must match finished extracts by name (fixed); do not go back to matching by computed file name.
 - Mesh instance limits in `view3d.js` were once sized for the smaller map; if something stops drawing after adding content, check the `InstancedMesh` capacities first.

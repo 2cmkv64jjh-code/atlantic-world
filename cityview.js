@@ -174,6 +174,15 @@ async function loadGeo(c) {
   catch (e) { GEO[c.n] = null; }
   return GEO[c.n];
 }
+// a packed JSON file, either plain or {gz: base64 of gzipped JSON} (tools/world/pack_geo.py)
+async function fetchGzJson(url) {
+  const o = await fetch(url).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); });
+  if (!o || typeof o.gz !== 'string') return o;
+  const bin = atob(o.gz), buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  const s = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(s).text());
+}
 // real street plans from OpenStreetMap, only for cities listed in geo/streets/index.json
 const STREETS = {}; let STIDX = null;
 let CORE = {}, COREIDX = null;
@@ -191,7 +200,7 @@ async function loadStreets(c) {
     if (slug && STIDX.includes(slug)) { if (!STPACKIDX) STPACKIDX = await fetch('geo/streets/packidx.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
       const k = STPACKIDX[slug];   // smaller cities share a file, geo/streets/q<k>.json (tools/world/pack_geo.py)
       if (k === undefined) STREETS[c.n] = await fetch('geo/streets/' + slug + '.json').then(r => r.json());
-      else { const pk = STPACK[k] || (STPACK[k] = await fetch('geo/streets/q' + k + '.json').then(r => r.json())); STREETS[c.n] = pk[slug] || null; } }
+      else { const pk = STPACK[k] || (STPACK[k] = await fetchGzJson('geo/streets/q' + k + '.json')); STREETS[c.n] = pk[slug] || null; } }
     else STREETS[c.n] = null; }
   catch (e) { STREETS[c.n] = null; }
   return STREETS[c.n];

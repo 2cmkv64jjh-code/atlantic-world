@@ -681,7 +681,8 @@ The map now covers the whole world, and the game has 37 playable nations.
 
 ## Every city on real streets (15 Dec 2026)
 
-- **The last 218 cities** now have real streets and centre buildings from BBBike extracts: 690 of 691 on real streets, 689 with real centre buildings. The one left is La Paz in Mexico (BBBike's `LaPaz` is Bolivia). All 303 cities added since the first 387 are packed in `geo/streets/q0.json` … `q39.json` (about 45 MB in all), so the artifact needed no new file slots.
+- **The last 218 cities** now have real streets and centre buildings from BBBike extracts: 690 of 691 on real streets, 689 with real centre buildings. The one left is La Paz in Mexico (BBBike's `LaPaz` is Bolivia). All 303 cities added since the first 387 are packed in `geo/streets/q0.json` … `q39.json`, so the artifact needed no new file slots.
+- **Packs are now compressed.** Uncompressed, the street packs would have taken the artifact past its 256 MiB limit (it serves no `.gz` files). Each `q<k>.json` is now `{"gz": base64 of gzipped JSON}` (45 MB → 21 MB); `fetchGzJson` in `cityview.js` unpacks it with `DecompressionStream`, which needs Safari 16.4 or later on iPhone. The artifact now holds about 243 of 256 MiB, so further large additions need the same treatment for the individual street files or the core packs.
 - The map service allowed about 85 requests before asking for a 15-minute pause; `tools/bbrun.py` waited it out and retried on its own.
 - **Fix:** `tools/build_streets.py` crashed when a city had only one main road of a class (Irkutsk); newer shapely refuses to line-merge a single line. It now skips the merge in that case.
 - Checked in the city view (1800/1850 and 2020, no errors): A Coruña, Aberdeen, Akron, Irkutsk, Kanazawa, Acapulco, Louisbourg, Spokane, Vinnytsia, Rochester, Kandy, Bologna. The other 206 new cities were not opened one by one.

@@ -1,7 +1,7 @@
 """Pack per-city build files into the few files the game loads (the artifact holds at most 512 files).
   geo/pack.json        every geo/<slug>.json (base geometry)
   geo/core/p<k>.json   centre buildings, 16 buckets; a city's bucket is the sum of its slug's character codes mod 16
-  geo/streets/q<k>.json + packidx.json   street plans of the cities named in geo/streets/packed.json (a list of slugs), 40 buckets;
+  geo/streets/q<k>.json (gzipped inside) + packidx.json   street plans of the cities named in geo/streets/packed.json (a list of slugs), 40 buckets;
                        cities not in that list keep their own geo/streets/<slug>.json
 usage: python3 tools/world/pack_geo.py   (from the game directory; run after any geo/ or geo/core/ file changes)"""
 import glob, json, os
@@ -23,6 +23,9 @@ if os.path.exists(pk):
     order = sorted(slugs, key=lambda s: -os.path.getsize(f'geo/streets/{s}.json')); size = [0] * NB
     for s in order:   # largest first into the emptiest bucket, so the files come out even
         k = size.index(min(size)); Q[k][s] = json.load(open(f'geo/streets/{s}.json')); size[k] += os.path.getsize(f'geo/streets/{s}.json'); idx[s] = k
-    for k, q in enumerate(Q): json.dump(q, open(f'geo/streets/q{k}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+    import base64, gzip   # each pack is {"gz": base64 of gzipped JSON}: the artifact holds at most 256 MiB and serves no .gz files; cityview.js unpacks it
+    for k, q in enumerate(Q):
+        raw = json.dumps(q, separators=(',', ':'), ensure_ascii=False).encode()
+        json.dump({'gz': base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode()}, open(f'geo/streets/q{k}.json', 'w'))
     json.dump(idx, open('geo/streets/packidx.json', 'w'), separators=(',', ':'))
     print('streets packed', len(idx), [round(x / 1e6, 1) for x in size])
