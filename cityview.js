@@ -165,7 +165,7 @@ const pickP = (arr, r) => arr[Math.floor(r() * arr.length) % arr.length];
 
 
 // ===================== REAL GEOGRAPHY =====================
-const GEO = {}; let GEOIDX = null; let GEOPACK = null; const COREPACK = {}; // base geometry of every city in one file (the per-city files remain for the build tools)
+const GEO = {}; let GEOIDX = null; let GEOPACK = null; const COREPACK = {}; let STPACKIDX = null; const STPACK = {}; // base geometry of every city in one file (the per-city files remain for the build tools)
 window.__cvGEO = GEO;
 async function loadGeo(c) {
   if (GEO[c.n] !== undefined) return GEO[c.n];
@@ -188,7 +188,11 @@ async function loadCore(c) { // real building footprints of the centre (OpenStre
 async function loadStreets(c) {
   if (STREETS[c.n] !== undefined) return STREETS[c.n];
   try { if (!STIDX) STIDX = await fetch('geo/streets/index.json').then(r => r.ok ? r.json() : []); const slug = GEOIDX && GEOIDX[c.n];
-    STREETS[c.n] = slug && STIDX.includes(slug) ? await fetch('geo/streets/' + slug + '.json').then(r => r.json()) : null; }
+    if (slug && STIDX.includes(slug)) { if (!STPACKIDX) STPACKIDX = await fetch('geo/streets/packidx.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+      const k = STPACKIDX[slug];   // smaller cities share a file, geo/streets/q<k>.json (tools/world/pack_geo.py)
+      if (k === undefined) STREETS[c.n] = await fetch('geo/streets/' + slug + '.json').then(r => r.json());
+      else { const pk = STPACK[k] || (STPACK[k] = await fetch('geo/streets/q' + k + '.json').then(r => r.json())); STREETS[c.n] = pk[slug] || null; } }
+    else STREETS[c.n] = null; }
   catch (e) { STREETS[c.n] = null; }
   return STREETS[c.n];
 }

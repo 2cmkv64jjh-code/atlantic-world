@@ -328,6 +328,7 @@ function homeSplit(hx, nat, t, ver = '') {
   if (start < 0) { let best = -1; for (const c of CITIES) if (S.has(c.h)) { const p = cityPop(c, t); if (p > best) { best = p; start = c.h; } } }
   if (start < 0) { r = { home: [...S], over: [] }; homeCache.set(key, r); return r; }
   const seen = new Set([start]), q = [start], also = new Set((HOME_ALSO[nat.id] || []).map(c => CTAB.indexOf(c)));
+  if (cap && start === cap.h && CTY[start] >= 0) also.add(CTY[start]);   // every island of the capital's own country is home (Indonesia, the Philippines, Hawaii), however far by sea
   if (also.size) for (const i of S) if (also.has(CTY[i]) && !seen.has(i)) { seen.add(i); q.push(i); }
   for (let k = 0; k < q.length; k++) for (const j of neighbors(q[k])) {
     if (S.has(j)) { if (!seen.has(j)) { seen.add(j); q.push(j); } }
