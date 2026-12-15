@@ -73,9 +73,9 @@ function init() {
   selLine = new LineSegments2(new LineSegmentsGeometry(), lm(3.5, 0xffffff)); selLine.renderOrder = 5; scene.add(selLine);
   // cities & wonders
   const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
-  cityMesh = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.15 }), 1600); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.count = 0; scene.add(cityMesh);
+  cityMesh = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.15 }), 8000); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.count = 0; scene.add(cityMesh);
   const plate = new THREE.CylinderGeometry(R * 0.8, R * 0.8, 1.2, 6); plate.translate(0, 0.6, 0);
-  plateMesh = new THREE.InstancedMesh(plate, new THREE.MeshStandardMaterial({ roughness: 0.9 }), 200); plateMesh.receiveShadow = true; plateMesh.count = 0; scene.add(plateMesh);
+  plateMesh = new THREE.InstancedMesh(plate, new THREE.MeshStandardMaterial({ roughness: 0.9 }), 900); plateMesh.receiveShadow = true; plateMesh.count = 0; scene.add(plateMesh);
   const ob = new THREE.ConeGeometry(4.5, 1, 4); ob.translate(0, 0.5, 0);
   wonderMesh = new THREE.InstancedMesh(ob, new THREE.MeshStandardMaterial({ color: '#ffcf4d', emissive: '#7a5200', emissiveIntensity: 0.6, metalness: 0.6, roughness: 0.3 }), 60); wonderMesh.castShadow = true; wonderMesh.count = 0; scene.add(wonderMesh);
 
@@ -171,11 +171,11 @@ function updateCities() {
   const stone = new THREE.Color('#d9c29a').lerp(new THREE.Color('#c9d6e6'), era), glass = new THREE.Color('#8fb3d9');
   let n = 0, np = 0;
   for (const c of CITIES) { const popK = cityPop(c, t); if (popK < 1) continue;
-    const h = c.h, top = TOP[h], lg = Math.log10(popK + 1);
+    if (np >= 900) break; const h = c.h, top = TOP[h], lg = Math.log10(popK + 1);
     const pp = polAt(si, h); tmpC.setStyle(pp >= 0 ? pcolor(pp) : '#888'); if (view.playerHexSet && view.playerHexSet.has(h)) tmpC.set('#ffd166');
     tmpM.compose(tmpP.set(c.x, top, c.y), tmpQ.identity(), tmpS.set(Math.min(1, .45 + lg * .14), 1, Math.min(1, .45 + lg * .14))); plateMesh.setMatrixAt(np, tmpM); plateMesh.setColorAt(np, tmpC); np++;
-    const towers = Math.max(1, Math.min(9, Math.round(lg * 2.4 - 2))), Hmax = 4 + lg * lg * (t > 1880 ? 3.4 : 1.6);
-    for (let k = 0; k < towers && n < 1600; k++) { const a = k * 2.399, rr = k === 0 ? 0 : R * (.16 + .09 * Math.sqrt(k));
+    const towers = Math.max(1, Math.min(14, Math.round(lg * 2.4 - 2) + (popK > 8000 ? Math.min(5, Math.round(popK / 6000)) : 0))), Hmax = 4 + lg * lg * (t > 1880 ? 3.4 : 1.6);
+    for (let k = 0; k < towers && n < 8000; k++) { const a = k * 2.399, rr = k === 0 ? 0 : R * (.16 + .09 * Math.sqrt(k));
       const hh = Hmax * (k === 0 ? 1 : .35 + .55 * ((Math.sin(c.k * 7 + k * 3.1) + 1) / 2)), w = R * (.13 + .03 * (k === 0));
       tmpM.compose(tmpP.set(c.x + Math.cos(a) * rr, top + 1.2, c.y + Math.sin(a) * rr), tmpQ.identity(), tmpS.set(w, hh, w)); cityMesh.setMatrixAt(n, tmpM);
       cityMesh.setColorAt(n, (t > 1930 && k < 3 ? tmpC.copy(glass) : tmpC.copy(stone)).offsetHSL(0, 0, ((k * 37) % 10 - 5) * .01)); n++; }
