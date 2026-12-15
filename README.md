@@ -663,3 +663,11 @@ The map now covers the whole world, and the game has 37 playable nations.
 - **Centre buildings are packed** into 16 files, `geo/core/p0.json` … `p15.json` (`python3 tools/world/pack_geo.py` rebuilds them and `geo/pack.json`). The per-city files remain as build inputs. This freed 213 of the artifact's 512 file slots.
 - **Landmarks.** Before about 1870, East Asian capitals show a palace hall on a stone terrace with a double-eaved roof (yellow tiles in China) and a tiled playhouse; South Asian ones a red sandstone fort-palace with a marble dome, in place of the domed capitol and opera house.
 - **Research pacing** clean to 2060 for eight more nations: Persia, Korea, Siam, Ethiopia, Egypt, Argentina, Australia, Indonesia (14 of 37 checked).
+
+## 387 cities on real streets (14 Dec 2026)
+
+- **128 more cities** from BBBike custom extracts: all the largest cities of China, India, Pakistan, Indonesia, Japan, Brazil, Nigeria, the Gulf and East and West Africa that were still on generated streets, among them Chongqing, Karachi, Kuala Lumpur, Nairobi, Addis Ababa, Hanoi, Yangon, Kabul, Dubai, Caracas, Quito and La Paz (Bolivia). 387 cities have real streets, 386 real centre buildings; about 300 smaller ones remain.
+- **Fix:** `tools/bbrun.py` matched finished extracts by a file name it worked out itself; the server rounds the box differently, so some never matched and timed out. It now also matches by extract name, and builds centre buildings from the same download.
+- **Fix:** the Bolivian street extract had been applied to La Paz in Mexico (an empty file). Removed; La Paz (Bolivia) now has its own.
+- **Sub-Saharan Africa palette** (`africa`): ochre and earth walls, thatch, tin and rust roofs.
+- **Research pacing** clean to 2060 for 29 of 37 nations.
