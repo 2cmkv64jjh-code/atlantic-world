@@ -140,7 +140,7 @@ function siteOf(c) {
   if (water) { const L = Math.hypot(water.x, water.z) || 1; water = { x: water.x / L, z: water.z / L }; }
   if (!water && ds.has('PORT') && !river) river = { ang: 0.6, rank: 3 };
   const faith = ISLAM.has(c.c) ? 'islam' : ORTHO.has(c.c) ? 'ortho' : EAST_ASIA.has(c.c) ? 'east' : SOUTH_ASIA.has(c.c) ? 'south' : 'church';
-  const reg = HUMID_ISLAM.has(c.c) ? 'south' : faith !== 'church' ? faith : NEW_WORLD.has(c.c) ? 'na' : c.c === 'PHL' ? 'latam' : lon < -50 ? (lat < 26 ? 'latam' : 'na') : (lat < 44.5 ? 'med' : 'north');
+  const reg = HUMID_ISLAM.has(c.c) ? 'south' : faith !== 'church' ? faith : NEW_WORLD.has(c.c) ? 'na' : c.c === 'PHL' ? 'latam' : lon > -20 && lon < 52 && lat < 16 ? 'africa' : lon < -50 ? (lat < 26 ? 'latam' : 'na') : (lat < 44.5 ? 'med' : 'north');
   return { lat, lon, water, river, mtn: emax > 900 ? { e: emax, x: ex, z: ez } : null, desert: desert > ring.size * 0.3 || reg === 'islam' && lat < 36, reg, faith, ds, elev: (G.elev[h] || 0) * 10 };
 }
 function eraOf(y) { return y < 1780 ? 0 : y < 1870 ? 1 : y < 1940 ? 2 : y <= 2025 ? 3 : 4; }
@@ -155,10 +155,11 @@ const PAL = {
     latam: [['#f0d9b0', '#e7b98d', '#d98e6b', '#f3e7cf', '#8fb7b3', '#e0a5a0'], ['#efd2a3', '#e3a07a', '#9cc2bd', '#f2e4c9'], ['#efd8b0', '#e0a882', '#a9cbc6', '#f0e6d2'], ['#e8e0d0', '#d2c6b2', '#bfc8c6'], ['#f0ede4', '#dfe6dc']],
     islam: [['#e6d3ae', '#dcc59c', '#efe2c4', '#cdb58c'], ['#e2cca2', '#d8bf92', '#efe2c4'], ['#e1cfac', '#d4c19c', '#ece0c6'], ['#e3dccd', '#d3c8b2', '#c4b8a1'], ['#f0ede4', '#e0e6dc']],
     east: [['#efe6d3', '#e3d6bb', '#8e6a4a', '#a37a55', '#e8dcc4'], ['#e3d6bb', '#9a735a', '#c9b89a', '#8e5a44', '#d9c7a5'], ['#c7bba4', '#b9ab94', '#d2c6b0', '#a89c88'], ['#b5b2ac', '#c9c6c0', '#9a9892', '#d8d4cc'], ['#e8ece6', '#d0d8d4', '#c0c9c4']],
+    africa: [['#c9a06a', '#b98a55', '#d9b98c', '#a87848', '#e2c79a'], ['#d2ac78', '#c0925e', '#e6d2ac', '#b5835a', '#efe2c4'], ['#e9dcc0', '#d9c29a', '#e7c9a0', '#cfdccb', '#f0e6d0'], ['#e6dfd2', '#d9cbb3', '#e9c9a0', '#cdd6d2', '#f2ead8'], ['#f0ede4', '#dfe6dc', '#e8d8c0']],
     south: [['#f0e0c0', '#e9d2a6', '#e7b98d', '#f3e7cf', '#d9a87a'], ['#efd8b4', '#e2b98a', '#f2e4c9', '#d7a173', '#c9d6c2'], ['#efe2c8', '#e4cfa9', '#d8b88e', '#cfdccb'], ['#e6dfd2', '#d9cbb3', '#c7b9a3', '#cdd6d2'], ['#f0ede4', '#dfe6dc']],
     ortho: [['#e8d9b8', '#d9c29a', '#c9ad84', '#efe6cf', '#b7c7a8'], ['#d9b98c', '#c9a37a', '#e2d0ae', '#b5c3b4'], ['#c9b596', '#d6c6a8', '#a99880', '#e0d4bb'], ['#a9a59d', '#c3beb4', '#8e8a83'], ['#e8ece6', '#d0d8d4']],
   },
-  roof: { north: ['#6b3a2e', '#4f4a4a', '#5b5f66', '#7a4535'], med: ['#b5583a', '#c2653f', '#a94d33', '#cf7a50'], na: ['#5b4a42', '#4a4f55', '#6a5242', '#3f4247'], latam: ['#b5583a', '#c46e47', '#a04a33'], islam: ['#d8c49e', '#cdb68e'], east: ['#4a4f55', '#5b5f66', '#3f4247', '#6a6f72'], south: ['#a9553a', '#b5623f', '#8e4a34', '#c2704a'], ortho: ['#3f6b5a', '#6b3a2e', '#556b4a', '#7a4535'] },
+  roof: { north: ['#6b3a2e', '#4f4a4a', '#5b5f66', '#7a4535'], med: ['#b5583a', '#c2653f', '#a94d33', '#cf7a50'], na: ['#5b4a42', '#4a4f55', '#6a5242', '#3f4247'], latam: ['#b5583a', '#c46e47', '#a04a33'], islam: ['#d8c49e', '#cdb68e'], east: ['#4a4f55', '#5b5f66', '#3f4247', '#6a6f72'], africa: ['#b89a5a', '#a8a39a', '#8f5a44', '#b9b4aa', '#a88a4c'], south: ['#a9553a', '#b5623f', '#8e4a34', '#c2704a'], ortho: ['#3f6b5a', '#6b3a2e', '#556b4a', '#7a4535'] },
 };
 const pickP = (arr, r) => arr[Math.floor(r() * arr.length) % arr.length];
 
