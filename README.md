@@ -671,3 +671,10 @@ The map now covers the whole world, and the game has 37 playable nations.
 - **Fix:** the Bolivian street extract had been applied to La Paz in Mexico (an empty file). Removed; La Paz (Bolivia) now has its own.
 - **Sub-Saharan Africa palette** (`africa`): ochre and earth walls, thatch, tin and rust roofs.
 - **Research pacing** clean to 2060 for 29 of 37 nations.
+
+## 472 cities on real streets; every skyline on the map (14 Dec 2026, later)
+
+- **85 more cities** on real streets (472 of 691; 471 with real centre buildings). Their street plans share 40 files, `geo/streets/q0.json` … `q39.json`, listed in `geo/streets/packidx.json`; `geo/streets/packed.json` names the cities packed this way and `tools/world/pack_geo.py` rebuilds the files. The first 387 keep one file each. The map service stopped answering after 85 of the 303 asked for; rerun `tools/bbrun.py` with the remaining slugs.
+- **Fix: city skylines on the world map.** The tower and base-plate meshes were sized for the Atlantic build (1,600 towers, 200 plates), so most cities added since drew nothing. Now 8,000 and 900; cities above 8 million get up to five extra towers.
+- **Fix: home territory.** A nation's home now includes every hex of the capital's own present-day country, so Indonesia's outer islands, Hawaii and Alaska count as home, not overseas (Indonesia 2020: 260 million at home, was 177).
+- **Research pacing** has now run clean to 2060 for all 37 nations. `playtest.py` to 1937 ERRS [] after the engine change.
