@@ -191,7 +191,8 @@ def main(pbf, geo_path, out_path):
     for cls in (1, 2, 3):
         ls = [l for l in major if classes[id(l)] == cls]
         if not ls: continue
-        m = linemerge(unary_union(ls))
+        u = unary_union(ls)
+        m = u if u.geom_type == 'LineString' else linemerge(u)   # a single line cannot be line-merged (newer shapely raises)
         parts = list(getattr(m, 'geoms', [m]))
         add_ways(parts, disc_c, 12, [cls] * len(parts))
     # minor streets show as the gaps between blocks; only main streets are kept as lines

@@ -678,3 +678,10 @@ The map now covers the whole world, and the game has 37 playable nations.
 - **Fix: city skylines on the world map.** The tower and base-plate meshes were sized for the Atlantic build (1,600 towers, 200 plates), so most cities added since drew nothing. Now 8,000 and 900; cities above 8 million get up to five extra towers.
 - **Fix: home territory.** A nation's home now includes every hex of the capital's own present-day country, so Indonesia's outer islands, Hawaii and Alaska count as home, not overseas (Indonesia 2020: 260 million at home, was 177).
 - **Research pacing** has now run clean to 2060 for all 37 nations. `playtest.py` to 1937 ERRS [] after the engine change.
+
+## Every city on real streets (15 Dec 2026)
+
+- **The last 218 cities** now have real streets and centre buildings from BBBike extracts: 690 of 691 on real streets, 689 with real centre buildings. The one left is La Paz in Mexico (BBBike's `LaPaz` is Bolivia). All 303 cities added since the first 387 are packed in `geo/streets/q0.json` … `q39.json` (about 45 MB in all), so the artifact needed no new file slots.
+- The map service allowed about 85 requests before asking for a 15-minute pause; `tools/bbrun.py` waited it out and retried on its own.
+- **Fix:** `tools/build_streets.py` crashed when a city had only one main road of a class (Irkutsk); newer shapely refuses to line-merge a single line. It now skips the merge in that case.
+- Checked in the city view (1800/1850 and 2020, no errors): A Coruña, Aberdeen, Akron, Irkutsk, Kanazawa, Acapulco, Louisbourg, Spokane, Vinnytsia, Rochester, Kandy, Bologna. The other 206 new cities were not opened one by one.
