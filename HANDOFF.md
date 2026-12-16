@@ -11,7 +11,7 @@ A Civilization-style strategy game of the whole world, 1700–2060, built from r
 | Thing | Location |
 |---|---|
 | Repo (public) | `2cmkv64jjh-code/atlantic-world`, branch `main`, at the latest commit |
-| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797394777-e7db`, 142 of 512 files, about 130 of 256 MiB |
+| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797396133-5a29`, 142 of 512 files, about 130 of 256 MiB |
 | Tester page (no account needed) | https://2cmkv64jjh-code.github.io/atlantic-world/ — refresh with `sh tools/publish_pages.sh` from `main` |
 | Trailer (Motion artifact) | https://claude.ai/artifact/UyqNaQNhVk4uiTAx1fWci5 (slug `e296348a-cd84-4428-92ee-8e6614e16e62`); content is in its database (`modules/*`, `assets/*`) |
 | Long handoff log | Claude Doc `CwThKCEjgde1yhYRGx2UKK` (append-only log of every round) |
@@ -32,9 +32,9 @@ The owner uses a phone: keep replies short, lead with the result, and say plainl
 ## Current state
 
 - **Map:** Equal Earth projection, 569 × 286 hexes of 61 km. 37 playable nations, 691 cities, 430 events, 146 great people, 55 battle scenes, 82+ border snapshots including a 1942 Axis-occupation snapshot.
-- **Cities:** all 691 have real coast, rivers and outline. 690 have real streets, 689 real centre buildings. Only La Paz (Mexico) still uses generated streets (BBBike's `LaPaz` is Bolivia).
+- **Cities:** all 691 have real coast, rivers and outline. all 691 have real streets and real centre buildings.
 - **City view styles:** regional palettes and places of worship (`site.reg`, `site.faith` in `cityview.js`): Mediterranean, northern, North American, Latin American, Islamic, Orthodox, East Asian, South Asian, African; palace and playhouse landmarks before about 1870 in Asia.
-- **Checks that passed on the current build:** `tools/playtest.py` to 1937 ERRS []; `tools/techpace.py` clean to 2060 for all 37 nations (Indonesia not rerun after the home-territory fix); all 37 nations start; all 55 battle scenes open.
+- **Checks that passed on the current build:** `tools/playtest.py` to 1937 ERRS []; `tools/techpace.py` clean to 2060 for all 37 nations (Indonesia rerun 16 Dec); all 37 nations start; all 55 battle scenes open.
 
 ## How the game loads city data (matters for publishing)
 
@@ -43,18 +43,16 @@ The artifact holds at most 512 files, so per-city build files are packed. After 
 Every pack is `{"gz": base64 of gzipped JSON}`, unpacked by `fetchGzJson` in `cityview.js` (the artifact holds at most 256 MiB and serves no `.gz` files). The per-city files stay in the repo as sources only.
 - `geo/<slug>.json` → packed into `geo/pack.json` (all 691).
 - `geo/core/<slug>.json` → 16 packs `geo/core/p0..p15.json`; bucket = sum of the slug's character codes mod 16.
-- `geo/streets/<slug>.json` → all 690 street cities go into 80 packs `geo/streets/q0..q79.json`, filled evenly by size, with `geo/streets/packidx.json`. No single street files are published.
+- `geo/streets/<slug>.json` → all 691 cities go into 80 packs `geo/streets/q0..q79.json` with `geo/streets/packidx.json`. Packing is stable: a city keeps its pack, a new city goes to the lightest one, so adding a city changes one pack. No single street files are published.
 - Indexes: `geo/index.json` (city name → slug), `geo/streets/index.json`, `geo/core/index.json` (lists of slugs).
 
-New street cities need no new artifact slots: add the slug to `geo/streets/index.json`, repack, then publish the 80 `q` files, `packidx.json`, the indexes, `geo/pack.json` and the 16 core packs (split into calls under 64 MiB and 256 paths).
+New street cities need no new artifact slots: add the slug to `geo/streets/index.json`, repack, then publish only the files `git diff --name-only` shows under `geo/` (usually one `q` pack, `packidx.json`, the indexes and one core pack).
 
 ## Next steps, in order of value
 
-1. **La Paz (Mexico) streets** (optional): needs a custom extract under another name than `LaPaz`.
-2. **Trailer:** the rendered stills have never been viewed. Counts in it: 37 nations, 691 cities, 55 battles, 430 events, 146 great people. Capture script: `tools/trailer_capture3.py`.
-3. **Indonesia pacing rerun** (`PORT=<port> python3 tools/techpace.py IDN`).
-4. **Art and accuracy ideas not started:** regional city models on the world map; named parks and squares for the new real-street cities (`tools/plans/`); government landmarks for the Islamic world before 1870; a gallery thumbnail for the artifact (none is generated automatically now).
-5. **Known approximations:** 1942 front lines are drawn from latitude and longitude limits; Sub-Saharan states before 1880 follow the source maps; a few small islands are lost at 61 km hexes (Indonesia shows 260 of 274 million).
+1. **Trailer:** its text and figures were checked against the game on 16 Dec ("Walk 690 real cities" fixed), but its frames have still never been viewed: the Motion player (`artifact-type/app.js`, 7 MB) cannot be fetched into a cloud session, so the owner should scrub it on its page. Capture script for new screenshots: `tools/trailer_capture3.py`.
+2. **Art and accuracy ideas not started:** regional city models on the world map; named parks and squares for the new real-street cities (`tools/plans/`); government landmarks for the Islamic world before 1870; a gallery thumbnail for the artifact (none is generated automatically now).
+3. **Known approximations:** 1942 front lines are drawn from latitude and longitude limits; Sub-Saharan states before 1880 follow the source maps; a few small islands are lost at 61 km hexes (Indonesia shows 260 of 274 million).
 
 ## Testing recipe
 
