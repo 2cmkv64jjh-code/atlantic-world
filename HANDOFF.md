@@ -11,7 +11,7 @@ A Civilization-style strategy game of the whole world, 1700–2060, built from r
 | Thing | Location |
 |---|---|
 | Repo (public) | `2cmkv64jjh-code/atlantic-world`, branch `main`, at the latest commit |
-| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797402824-5a48`, 144 of 512 files, about 130 of 256 MiB |
+| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797438567-2b1a`, 144 of 512 files, about 130 of 256 MiB |
 | Tester page (no account needed) | https://2cmkv64jjh-code.github.io/atlantic-world/ — refresh with `sh tools/publish_pages.sh` from `main` |
 | Trailer (Motion artifact) | https://claude.ai/artifact/UyqNaQNhVk4uiTAx1fWci5 (slug `e296348a-cd84-4428-92ee-8e6614e16e62`); content is in its database (`modules/*`, `assets/*`) |
 | Long handoff log | Claude Doc `CwThKCEjgde1yhYRGx2UKK` (append-only log of every round) |
