@@ -165,10 +165,11 @@ const pickP = (arr, r) => arr[Math.floor(r() * arr.length) % arr.length];
 
 
 // ===================== REAL GEOGRAPHY =====================
-const GEO = {}; let GEOIDX = null; let GEOPACK = null; const COREPACK = {}; let STPACKIDX = null; const STPACK = {}; // base geometry of every city in one file (the per-city files remain for the build tools)
+let PLANS_MORE = null; const GEO = {}; let GEOIDX = null; let GEOPACK = null; const COREPACK = {}; let STPACKIDX = null; const STPACK = {}; // base geometry of every city in one file (the per-city files remain for the build tools)
 window.__cvGEO = GEO;
 async function loadGeo(c) {
   if (GEO[c.n] !== undefined) return GEO[c.n];
+  if (!PLANS_MORE) { PLANS_MORE = await fetchGzJson('geo/plans.json').catch(() => ({})); for (const k in PLANS_MORE) if (!PLANS[k]) PLANS[k] = PLANS_MORE[k]; } // dated parks and squares for 276 more cities (tools/plans/wdpts.py)
   try { if (!GEOIDX) GEOIDX = await fetch('geo/index.json').then(r => r.json()); const slug = GEOIDX[c.n]; if (slug && !GEOPACK) GEOPACK = await fetchGzJson('geo/pack.json').catch(() => ({}));
     GEO[c.n] = slug ? (GEOPACK && GEOPACK[slug]) || await fetch('geo/' + slug + '.json').then(r => r.json()) : null; }
   catch (e) { GEO[c.n] = null; }
@@ -1200,7 +1201,7 @@ function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
   if (motor.length) built.notes.push('Motorways on their real routes');
   else if (out.roads.length) built.notes.push(era <= 1 ? 'Country roads on their real routes' : 'Main roads on their real routes');
   if (geo.coastal || geo.lakes.length || rivers.length) built.notes.push('Coastline, rivers and lakes from real map data');
-  if (plan && plan.names.length) built.notes.push('Real plan: ' + plan.names.slice(0, 6).join(', ') + (plan.names.length > 6 ? '…' : '') + (plan.src === 'wd' ? ' (shapes from OpenStreetMap, years from Wikidata and city histories)' : ''));
+  if (plan && plan.names.length) built.notes.push('Real plan: ' + plan.names.slice(0, 6).join(', ') + (plan.names.length > 6 ? '…' : '') + (plan.src === 'wd' ? ' (shapes from OpenStreetMap, years from Wikidata and city histories)' : plan.src === 'wdpt' ? ' (places and years from Wikidata; sizes approximate)' : ''));
   if (geo.urban.length) built.notes.push(`City outline: today's real built-up area, shrunk to its ${y} size`);
   return out;
 }
@@ -1308,10 +1309,10 @@ function build(c, y) {
   for (const w0 of WONDERS) { const own = wonderOwner(w0, y); if (!own || (w0.until && y >= w0.until)) continue; const mv = (w0.site || []).filter(m => y >= m[0]).pop(), w = mv ? { ...w0, lat: mv[1], lon: mv[2] } : w0; const [wx, wy] = wonderXY(w); const dkm = Math.hypot(wx - c.x, wy - c.y); if (dkm > R * 1.9) continue;
     let s = null, ry = 0, island = false;
     { const [dx, dz] = G0.ll ? G0.ll(w.lat, w.lon) : [Rc * 0.3, 0]; // real offset from the centre
-      if (Math.hypot(dx, dz) < Rc * 2.2) { s = [dx, dz]; if (isWater(dx, dz)) { if (w.id === 'liberty') island = true; else if (!['brooklyn', 'golden_gate', 'chunnel', 'ponte25', 'bosphorus', 'oresund', 'maria_pia', 'afsluitdijk', 'delta_works'].includes(w.id)) { let ok = null; for (let rr = 10; rr < 300 && !ok; rr += 10) for (let a2 = 0; a2 < 12 && !ok; a2++) { const qx = dx + Math.cos(a2 * 0.52) * rr, qz = dz + Math.sin(a2 * 0.52) * rr; if (!isWater(qx, qz)) ok = [qx, qz]; } s = ok || s; } } } }
+      if (Math.hypot(dx, dz) < Rc * 2.2) { s = [dx, dz]; if (isWater(dx, dz)) { if (w.id === 'liberty') island = true; else if (!['brooklyn', 'golden_gate', 'chunnel', 'ponte25', 'bosphorus', 'oresund', 'maria_pia', 'afsluitdijk', 'delta_works', 'harbourbridge'].includes(w.id)) { let ok = null; for (let rr = 10; rr < 300 && !ok; rr += 10) for (let a2 = 0; a2 < 12 && !ok; a2++) { const qx = dx + Math.cos(a2 * 0.52) * rr, qz = dz + Math.sin(a2 * 0.52) * rr; if (!isWater(qx, qz)) ok = [qx, qz]; } s = ok || s; } } } }
     if (['brooklyn', 'golden_gate', 'ponte25', 'bosphorus', 'oresund', 'maria_pia'].includes(w.id) && s) { const ri = built.riverInfo; ry = ri ? Math.atan2(-ri.ca, -ri.sa) : site.water ? Math.atan2(-site.water.z, site.water.x) : 0; }
     if (!s) s = landSpot(0.1, 0.55) || [Rc * 0.3, 0];
-    reserve(s[0], s[1], ['eiffel', 'empire_state', 'stpauls', 'schonbrunn', 'peterhof', 'crystal_palace', 'un_hq', 'cern', 'lhc', 'hoover', 'apollo', 'british_museum', 'brandenburg', 'capitol', 'winter_palace', 'royal_palace_madrid', 'dolmabahce', 'vienna_opera', 'bellas_artes', 'mexico_cathedral', 'cologne', 'cn_tower', 'guggenheim', 'amalienborg', 'galleria', 'mole', 'vittoriano'].includes(w.id) ? 60 : 24); const g = L.wonder(w, s[0], s[1]); g.rotation.y = ry;
+    reserve(s[0], s[1], ['eiffel', 'empire_state', 'stpauls', 'schonbrunn', 'peterhof', 'crystal_palace', 'un_hq', 'cern', 'lhc', 'hoover', 'apollo', 'british_museum', 'brandenburg', 'capitol', 'winter_palace', 'royal_palace_madrid', 'dolmabahce', 'vienna_opera', 'bellas_artes', 'mexico_cathedral', 'cologne', 'cn_tower', 'guggenheim', 'amalienborg', 'galleria', 'mole', 'vittoriano', 'todaiji', 'chehelsotoun', 'yuanmingyuan', 'grandpalace', 'muhammadali', 'teatrocolon', 'harbourbridge', 'operahouse', 'aswan', 'itaipu', 'threegorges'].includes(w.id) ? 60 : w.id === 'hwaseong' ? 100 : 24); const g = L.wonder(w, s[0], s[1]); if (!g) continue; g.rotation.y = ry;
     if (island) g.add(new THREE.Mesh(new THREE.CylinderGeometry(34, 38, 3, 24), new THREE.MeshStandardMaterial({ color: '#7a8a5a' })));
     root.add(g); built.landmarks.push({ k: 'WONDER', w, x: s[0], z: s[1], obj: g }); }
   // statues of the great people you welcomed, around the government square of your capital
@@ -1930,6 +1931,17 @@ function landmarkKit(era, site, c, y, r) {
       const rs = '#b5553f', mb = '#efe6d3', q = [box(64, 14, 38, rs), box(66, 2, 40, '#9a4634', 0, 14), box(16, 20, 5, '#c2664c', 0, 0, 19), box(7, 13, 5.4, '#3a2a22', 0, 0, 19.2), cyl(9, 9, 6, mb, 0, 16), sph(10, mb, 0, 25, 0, 1.15), cone(1, 5, '#d4a52a', 0, 35)];
       for (const [mx, mz] of [[-28, -15], [28, -15], [-28, 15], [28, 15]]) q.push(cyl(3, 3, 5, mb, mx, 16, mz, 8), sph(3.4, mb, mx, 22, mz, 1.1));
       return grp(x, z, mk(q), flag(0, 50, 0)); }
+    if (era <= 1 && site.faith === 'islam') { // palace behind crenellated walls: a tall tiled gateway (pishtaq), an arcaded audience hall and its dome
+      const sand = '#e3cfa6', dark = '#3a2c22', tile = ['IRN', 'UZB', 'AFG', 'IRQ'].includes(c.c) ? '#3f9fa6' : ['MAR', 'DZA', 'TUN', 'LBY'].includes(c.c) ? '#2f7d5a' : '#8a949a';
+      const q = [box(78, 7, 54, sand)];
+      for (let k = -9; k <= 9; k += 2) q.push(box(2.4, 2.2, 2.4, sand, k * 4.2, 7, -27), box(2.4, 2.2, 2.4, sand, k * 4.2, 7, 27)); // merlons
+      for (let k = -6; k <= 6; k += 2) q.push(box(2.4, 2.2, 2.4, sand, -39, 7, k * 4.2), box(2.4, 2.2, 2.4, sand, 39, 7, k * 4.2));
+      for (const [tx, tz] of [[-39, -27], [39, -27], [-39, 27], [39, 27]]) q.push(cyl(4, 4.4, 11, sand, tx, 0, tz, 10), cyl(4.8, 4.8, 1.2, '#cdb88e', tx, 11, tz, 10));
+      q.push(box(22, 22, 7, sand, 0, 0, 27.5), box(14, 15, 1, tile, 0, 4, 31.2), box(8, 11, 1.2, dark, 0, 0, 31.6), box(4, 3, 1.2, dark, 0, 11, 31.6)); // gateway, tiled frame, arch
+      q.push(box(46, 13, 24, '#efe2c4', 0, 7, -4), box(48, 1.2, 26, '#cdb88e', 0, 20, -4));
+      for (let k = -5; k <= 5; k++) q.push(box(2.6, 7, 0.8, dark, k * 4, 9, 8.3)); // arcade
+      q.push(cyl(9, 9, 6, '#efe2c4', 0, 21, -4, 16), sph(9.6, tile, 0, 27, -4, 1.25), cyl(0.5, 0.5, 4, '#d4b44a', 0, 38, -4, 6));
+      return grp(x, z, mk(q), flag(0, 48, -4)); }
     const p = [box(60, 16, 34, stone), box(62, 1.5, 36, '#bfb39c', 0, 16), cyl(12, 12, 14, stone, 0, 17), hemiG(12.5, era >= 2 ? '#d9dfe0' : '#8fa39a', 0, 31), cyl(2, 2, 6, stone, 0, 42.5), cone(2.4, 4, '#c9a24a', 0, 48)];
     for (let k = -3; k <= 3; k++) p.push(cyl(0.9, 1, 14, '#efe8d8', k * 4.2, 0, 19, 8)); p.push(box(30, 3, 6, stone, 0, 14, 19)); p.push(prism(30, 5, 6, stone).translate(0, 17, 19));
     return grp(x, z, mk(p), flag(0, 58, 0)); };
@@ -1959,6 +1971,9 @@ function landmarkKit(era, site, c, y, r) {
       const east = site.faith === 'east', wall = east ? '#8e3a2c' : '#e2c9a0', roof = east ? '#4a4f55' : '#a9553a', q = [box(46, 3, 34, '#d9d2c0'), box(34, 10, 22, wall, 0, 3, -3), prism(42, 7, 28, roof).translate(0, 13, -3), box(22, 1.2, 10, '#b89a6a', 0, 3, 12)];
       for (const sx of [-10, 10]) q.push(cyl(0.8, 0.8, 9, east ? '#7a2a22' : '#f0e6d0', sx, 4.2, 16, 8)); q.push(prism(26, 4, 12, roof).translate(0, 13.2, 12));
       return grp(x, z, mk(q)); }
+    if (era <= 1 && site.faith === 'islam') { // a garden pavilion (talar) for music and poetry: slender wooden columns under a flat roof, facing a long pool
+      const tile = ['IRN', 'UZB', 'AFG', 'IRQ'].includes(c.c) ? '#3f9fa6' : '#2f7d5a', q = [box(52, 0.4, 48, '#5f8a4c'), box(10, 0.6, 26, '#3f7f9a', 0, 0.2, 13), box(36, 3, 20, '#e3cfa6', 0, 0, -12), box(30, 11, 8, '#efe2c4', 0, 3, -18), box(12, 8, 0.8, tile, 0, 4, -13.8), box(38, 1.6, 22, '#8a6a48', 0, 13, -12)];
+      for (let k = -3; k <= 3; k++) q.push(cyl(0.6, 0.7, 10, '#a07a52', k * 5, 3, -3, 8)); return grp(x, z, mk(q)); }
     const p = [box(46, 18, 36, '#e8dcc0'), box(48, 2, 38, '#c9b79a', 0, 18), hemiG(11, era >= 2 ? '#7fa596' : '#9a8a6a', 0, 20), box(30, 6, 8, '#e8dcc0', 0, 0, 22)];
     for (let k = -4; k <= 4; k++) p.push(cyl(0.8, 0.9, 14, '#f4ecd8', k * 3.4, 4, 21, 8)); for (const s of [-1, 1]) p.push(sph(1.6, '#d4a52a', s * 18, 22, 14)); return grp(x, z, mk(p)); };
   // --- campus ---
@@ -2135,6 +2150,30 @@ function landmarkKit(era, site, c, y, r) {
       case 'cn_tower': p = [cyl(5, 10, 450, '#cfcfcf', 0, 0, 0, 12), cyl(18, 18, 22, '#9a9a9a', 0, 335, 0, 16), cyl(1, 2, 100, '#d8d8d8', 0, 450, 0, 6)]; break;
       case 'guggenheim': p = [sph(26, '#c8ccd0', 0, 10, 0, 1, 12), sph(18, '#b8bec4', 34, 8, 10, 1, 12), box(60, 18, 24, '#d9cfb8', -40, 0), box(14, 50, 14, '#c8ccd0', 60, 0, -10)]; break;
       case 'apollo': p = [box(40, 120, 40, '#f2f2f2'), cyl(4, 4, 90, '#f2f2f2', 40, 0, 0, 12), cone(4, 12, '#f2f2f2', 40, 90, 0, 12)]; break;
+      // landmarks of the wider world, each a simple model of the real thing rather than the generic obelisk
+      case 'todaiji': { p = [box(90, 4, 64, '#d6cfbd'), box(76, 22, 52, '#7a2a22', 0, 4), box(80, 1.5, 56, '#5a3a2a', 0, 26), prism(96, 16, 70, '#3e434a').translate(0, 27, 0), box(60, 10, 38, '#7a2a22', 0, 34), prism(74, 14, 50, '#3e434a').translate(0, 44, 0), box(4, 4, 4, '#d4a52a', -30, 58), box(4, 4, 4, '#d4a52a', 30, 58)]; break; }
+      case 'chehelsotoun': { p = [box(70, 0.4, 90, '#5f8a4c'), box(16, 0.6, 50, '#3f7f9a', 0, 0.2, 30), box(54, 4, 40, '#e3cfa6', 0, 0, -14), box(46, 16, 14, '#efe2c4', 0, 4, -27), box(16, 12, 1, '#3f9fa6', 0, 6, -19.8), box(56, 2.4, 34, '#8a6a48', 0, 20, -12)];
+        for (let i = 0; i < 5; i++) for (const zz of [0, -8]) p.push(cyl(0.9, 1.1, 16, '#a07a52', -20 + i * 10, 4, zz, 8)); break; } // twenty wooden columns, doubled by the pool into forty
+      case 'fasilghebbi': { const s = '#9a8a74'; p = [box(40, 22, 28, s), box(42, 2, 30, '#7d6f5e', 0, 22)]; for (const [cx, cz] of [[-20, -14], [20, -14], [-20, 14], [20, 14]]) p.push(cyl(6, 6.5, 30, s, cx, 0, cz, 14), hemiG(6.5, '#8a7a64', cx, 30, cz)); p.push(box(10, 36, 10, s, 8, 0, -4), box(11, 2, 11, '#7d6f5e', 8, 36, -4)); break; }
+      case 'jantarmantar': { const r2 = '#e8c9a0'; p = [box(80, 1, 60, '#d9c4a0'), at(paint(new THREE.BoxGeometry(6, 40, 40), r2), 0, 20, 0, -0.47, 0, 0), box(6, 3, 40, '#c9a880', 0, 0, 0)]; for (const sx of [-28, 28]) p.push(cyl(10, 10, 8, r2, sx, 0, 18, 24)); p.push(hemiG(9, '#c9a880', -28, -8, -18), hemiG(9, '#c9a880', 28, -8, -18)); break; } // the great sundial's sloping gnomon and bowl dials
+      case 'yuanmingyuan': { p = [box(120, 0.4, 90, '#5f8a4c'), box(70, 0.6, 30, '#3f7f9a', 0, 0.2, 20)]; for (const [hx, hz] of [[-40, -20], [0, -26], [40, -20]]) p.push(box(26, 3, 18, '#e8e2d2', hx, 0, hz), box(20, 9, 12, '#a8322a', hx, 3, hz), prism(26, 6, 16, '#c9a23a').translate(hx, 12, hz)); p.push(box(24, 14, 14, '#efe8dc', 10, 0, 34), box(26, 2, 16, '#d8d0c0', 10, 14, 34)); break; } // halls by the lakes, and the European pavilions
+      case 'grandpalace': { p = [box(80, 3, 60, '#f2efe6')]; for (const [hx, hz, hw] of [[-18, 0, 30], [18, 6, 26]]) { p.push(box(hw, 12, 16, '#f2efe6', hx, 3, hz)); for (let k = 0; k < 3; k++) p.push(prism(hw - k * 6, 6, 18 - k * 4, k % 2 ? '#2f7d5a' : '#c0392b').translate(hx, 15 + k * 5, hz)); }
+        p.push(cyl(5, 7, 14, '#e8c84a', 0, 3, -18, 12), cone(5, 28, '#e8c84a', 0, 17, -18, 12)); break; } // tiered red and green roofs, a golden spire
+      case 'hwaseong': { const s = '#a8a090'; p = []; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, b = (k + 1) / 10 * Math.PI * 2, r1 = 95, x0 = Math.cos(a) * r1, z0 = Math.sin(a) * r1, x1 = Math.cos(b) * r1, z1 = Math.sin(b) * r1, L = Math.hypot(x1 - x0, z1 - z0);
+          p.push(at(paint(new THREE.BoxGeometry(L, 9, 4), s), (x0 + x1) / 2, 4.5, (z0 + z1) / 2, 0, -Math.atan2(z1 - z0, x1 - x0), 0)); }
+        for (const a of [0, Math.PI]) { const gx = Math.cos(a) * 95, gz = Math.sin(a) * 95; p.push(box(22, 12, 14, s, gx, 0, gz), box(18, 7, 10, '#7a2a22', gx, 12, gz), prism(24, 6, 14, '#3e434a').translate(gx, 19, gz)); } break; } // the wall ring with its two great gates
+      case 'muhammadali': { const s = '#e9e2d2'; p = [box(56, 18, 56, s), cyl(14, 15, 8, s, 0, 18), hemiG(15, '#8a949a', 0, 26), cone(1, 5, '#d4b44a', 0, 41)]; for (const [hx, hz] of [[-20, -20], [20, -20], [-20, 20], [20, 20]]) p.push(hemiG(7, '#8a949a', hx, 18, hz)); for (const mx of [-30, 30]) p.push(cyl(2, 2.4, 70, s, mx, 0, 30, 10), cone(2.4, 12, '#8a949a', mx, 70, 30, 10)); break; } // Ottoman domes and two pencil minarets
+      case 'teatroamazonas': { p = [box(40, 18, 56, '#e9b7a7'), box(42, 2, 58, '#f2efe6', 0, 18), cyl(10, 10, 6, '#f2efe6', 0, 20, -8, 20), hemiG(11, '#2f6fb0', 0, 26, -8), box(30, 14, 8, '#f2efe6', 0, 0, 30)]; for (let k = -3; k <= 3; k++) p.push(cyl(0.9, 1, 14, '#f7f3ea', k * 4, 0, 33, 8)); break; } // rose walls, the dome of Brazilian-flag tiles
+      case 'teatrocolon': { p = [box(64, 30, 70, '#efe6d0'), box(66, 3, 72, '#b8a888', 0, 30), prism(60, 10, 40, '#6e7a7a').translate(0, 33, -6), box(40, 20, 8, '#efe6d0', 0, 0, 38)]; for (let k = -4; k <= 4; k++) p.push(cyl(1, 1.1, 20, '#f6f0e2', k * 4.4, 0, 41, 8)); break; }
+      case 'cristoredentor': { p = [cone(70, 120, '#4f7a46', 0, 0, 0, 14), box(10, 8, 10, '#d8d4cc', 0, 120), cyl(3, 4.5, 26, '#e6e2da', 0, 128, 0, 10), box(50, 4, 3.5, '#e6e2da', 0, 148), sph(3, '#e6e2da', 0, 158)]; break; } // the statue on Corcovado
+      case 'harbourbridge': { const g = '#8a8f94', arc = xx => 30 + 80 * (1 - Math.pow(xx / 100, 2)); p = [box(16, 40, 14, '#c9bfa8', -110, 0), box(16, 40, 14, '#c9bfa8', 110, 0), box(236, 3, 16, '#5a5f66', 0, 30)];
+        for (let k = 0; k < 24; k++) { const x0 = -100 + k * (200 / 24), x1 = x0 + 200 / 24, y0 = arc(x0), y1 = arc(x1), L = Math.hypot(x1 - x0, y1 - y0) + 0.6, a = Math.atan2(y1 - y0, x1 - x0);
+          for (const zz of [-6, 6]) p.push(at(paint(new THREE.BoxGeometry(L, 4, 3), g), (x0 + x1) / 2, (y0 + y1) / 2, zz, 0, 0, a));
+          if (k % 2 === 0 && k > 0) { const hh = Math.max(0.5, y0 - 33); for (const zz of [-6, 6]) p.push(box(0.9, hh, 0.9, g, x0, 33, zz)); } } break; } // the steel arch over the deck
+      case 'aswan': case 'itaipu': case 'threegorges': { const L = w.id === 'threegorges' ? 260 : w.id === 'itaipu' ? 220 : 200; p = [box(L, 44, 26, '#b9b4aa'), box(L, 3, 30, '#8f8a80', 0, 44)]; if (w.id !== 'aswan') for (let k = 0; k < 10; k++) p.push(box(8, 30, 4, '#8f8a80', -L / 2 + 14 + k * (L - 28) / 9, 0, 14)); break; } // a dam wall with its spillway piers
+      case 'operahouse': { p = [box(70, 8, 110, '#c9a88a')]; for (const [zz, s] of [[30, 1], [6, 0.85], [-16, 0.7]]) for (const xx of [-16, 16]) p.push(at(paint(new THREE.SphereGeometry(20 * s, 16, 8, 0, Math.PI, 0, Math.PI / 2), '#f4f1ea'), xx, 8, zz, -Math.PI / 2, 0, 0, 1, 1.6, 1)); break; } // the white sail shells
+      case 'skytree': { p = [cyl(12, 26, 120, '#e8eef2', 0, 0, 0, 3), cyl(9, 12, 200, '#e8eef2', 0, 120, 0, 12), cyl(13, 13, 14, '#cfd8de', 0, 260, 0, 16), cyl(10, 10, 10, '#cfd8de', 0, 300, 0, 16), cyl(2, 5, 120, '#e8eef2', 0, 320, 0, 8)]; break; }
+      case 'erie': case 'suez': case 'transcon': case 'kiel': case 'panama': case 'chunnel': case 'gota': case 'cpr': case 'seaway': case 'great_belt': return null; // routes, not buildings: drawn as canals and railways
       default: p = [box(14, 6, 14, '#c9bfa8'), at(paint(new THREE.CylinderGeometry(1.5, 4, 50, 4), '#e8d6a0'), 0, 31, 0, 0, Math.PI / 4)];
     }
     built.notes.push(`World wonder: ${w.n}`);
@@ -2459,4 +2498,5 @@ async function open(c, y) {
   tod = 0.36; autoTime = overlay.querySelector('#cv-auto').checked; sunUpdate(true); hud(); last = performance.now(); raf = requestAnimationFrame(frame);
 }
 function close() { if (!overlay) return; leaveStreet(true); setTimeout(() => window.dispatchEvent(new Event('cityview-close')), 0); const cw = overlay.querySelector('#cv-cmpw'); if (cw._stopLapse) cw._stopLapse(); cw.className = 'cv-cmpw'; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
+window.cityStyle = c => c._reg || (c._reg = (() => { try { return siteOf(c).reg; } catch (e) { return 'med'; } })()); // the city's regional building style, for the world map's city models too
 window.CityView = { buildHere, thenNow, _built: () => built, _top: (h = 1900) => { controls.target.set(0, 0, 0); camera.position.set(0, h, 1); controls.update(); },  open, close, focus, get active() { return active; } };
