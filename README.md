@@ -731,3 +731,8 @@ The map now covers the whole world, and the game has 37 playable nations.
 - Small inhabited islands that the source maps left blank now go to whoever holds most of that country (Indonesia's islands, Japan's outer islands, Hawaii and others).
 - Africa between the 1830 and 1878 source maps: Egyptian Sudan from 1821 (Darfur from 1874) until the Mahdi, Old Oyo gone after 1836, Liberia from 1847, the Transvaal from 1852 and the Orange Free State from 1854; the Sokoto Caliphate has one name throughout.
 - Checks: release check (37 nations, 55 battles, 24 cities, 0 errors). The live claude.ai page and the trailer were not checked in a real browser: the built-in browser needs a claude.ai sign-in that only the owner can do.
+
+## Returning players get new versions at once; era names in the last places (16 Dec 2026)
+
+- The GitHub Pages copy is now cache-proof: `tools/publish_pages.sh` runs `tools/stamp_build.py`, which adds `?v=<content hash>` to every script in `index.html` and a `<meta name="build">` hash over the data files. `vq()` in engine.js adds that stamp to data fetches (grid, series, geo packs). A browser fetches a file again exactly when it changed. The claude.ai artifact is served under a new address on each publish and is not stamped (`vq()` does nothing there).
+- Era city names now also show in the city view's Citizens row, the "Your cities" list, the "Visit your capital" button on new-age cards, and the message when a work is built.

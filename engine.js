@@ -13,8 +13,10 @@ const TER_YIELD = ['','','','Food 2 · Prod 1','Food 2','Food 1 · Prod 2','Food
 
 function unrle(a) { const o = new Int16Array(N); let k = 0; for (let i = 0; i < a.length; i += 2) { o.fill(a[i], k, k + a[i + 1]); k += a[i + 1]; } return o; }
 
+// data URL with the build stamp, if the page has one (GitHub Pages copy; tools/stamp_build.py)
+window.vq = u => { const m = document.querySelector('meta[name="build"]'); return m ? u + (u.includes('?') ? '&' : '?') + 'v=' + m.content : u; };
 async function loadData() {
-  const [g, s] = await Promise.all([fetch('grid.json').then(r => r.json()), fetch('series.json').then(r => r.json())]);
+  const [g, s] = await Promise.all([fetch(vq('grid.json')).then(r => r.json()), fetch(vq('series.json')).then(r => r.json())]);
   G = g; S = s; COLS = g.cols; ROWS = g.rows; N = COLS * ROWS; R = g.R; HW = Math.sqrt(3) * R;
   HEXAREA = 2.598 * R * R; TER = new Uint8Array(N); for (let i = 0; i < N; i++) TER[i] = g.terrain.charCodeAt(i) - 97;
   CTY = unrle(g.country); POL = g.polity.map(unrle); CTAB = g.ctab;
