@@ -32,7 +32,7 @@ The owner uses a phone: keep replies short, lead with the result, and say plainl
 ## Current state
 
 - **Map:** Equal Earth projection, 569 × 286 hexes of 61 km. 37 playable nations, 691 cities, 430 events, 146 great people, 55 battle scenes, 82+ border snapshots including a 1942 Axis-occupation snapshot.
-- **Cities:** all 691 have real coast, rivers and outline. all 691 have real streets and real centre buildings.
+- **Cities:** all 691 have real coast, rivers and outline, and all 691 have real streets and real centre buildings.
 - **City view styles:** regional palettes and places of worship (`site.reg`, `site.faith` in `cityview.js`): Mediterranean, northern, North American, Latin American, Islamic, Orthodox, East Asian, South Asian, African; palace and playhouse landmarks before about 1870 in Asia.
 - **Checks that passed on the current build:** `tools/playtest.py` to 1937 ERRS []; `tools/techpace.py` clean to 2060 for all 37 nations (Indonesia rerun 16 Dec); all 37 nations start; all 55 battle scenes open.
 
