@@ -11,7 +11,7 @@ A Civilization-style strategy game of the whole world, 1700–2060, built from r
 | Thing | Location |
 |---|---|
 | Repo (public) | `2cmkv64jjh-code/atlantic-world`, branch `main`, at the latest commit |
-| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797396133-5a29`, 142 of 512 files, about 130 of 256 MiB |
+| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797396717-627b`, 143 of 512 files, about 130 of 256 MiB |
 | Tester page (no account needed) | https://2cmkv64jjh-code.github.io/atlantic-world/ — refresh with `sh tools/publish_pages.sh` from `main` |
 | Trailer (Motion artifact) | https://claude.ai/artifact/UyqNaQNhVk4uiTAx1fWci5 (slug `e296348a-cd84-4428-92ee-8e6614e16e62`); content is in its database (`modules/*`, `assets/*`) |
 | Long handoff log | Claude Doc `CwThKCEjgde1yhYRGx2UKK` (append-only log of every round) |
@@ -51,7 +51,7 @@ New street cities need no new artifact slots: add the slug to `geo/streets/index
 ## Next steps, in order of value
 
 1. **Trailer:** its text and figures were checked against the game on 16 Dec ("Walk 690 real cities" fixed), but its frames have still never been viewed: the Motion player (`artifact-type/app.js`, 7 MB) cannot be fetched into a cloud session, so the owner should scrub it on its page. Capture script for new screenshots: `tools/trailer_capture3.py`.
-2. **Art and accuracy ideas not started:** regional city models on the world map; named parks and squares for the new real-street cities (`tools/plans/`); government landmarks for the Islamic world before 1870; a gallery thumbnail for the artifact (none is generated automatically now).
+2. **Art and accuracy ideas not started:** regional city models on the world map; named parks and squares for the new real-street cities (`tools/plans/`); government landmarks for the Islamic world before 1870; labels that hide each other at wide views (London covers Paris around 1900). The gallery picture is `thumb.jpg`; retake it after big visual changes (README, 16 Dec).
 3. **Known approximations:** 1942 front lines are drawn from latitude and longitude limits; Sub-Saharan states before 1880 follow the source maps; a few small islands are lost at 61 km hexes (Indonesia shows 260 of 274 million).
 
 ## Testing recipe

@@ -703,3 +703,9 @@ The map now covers the whole world, and the game has 37 playable nations.
 - **La Paz (Mexico)** now has real streets and centre buildings (custom BBBike extract by its own box via `tools/bbrun.py la-paz`; the old name clash was only in `tools/batch.py`). All 691 cities now have real streets and real centre buildings.
 - **`pack_geo.py` packs are now stable:** a city keeps the street pack listed for it in `geo/streets/packidx.json`, and only new cities go to the lightest pack. Adding La Paz changed one pack (`q40`) instead of reshuffling 75 (about 94 MB of re-upload).
 - Checked in the city view (2020, no errors): La Paz (Mexico) on its bay, La Paz (Bolivia) unchanged, Miami (same pack).
+
+## Gallery picture, era-right industry label (16 Dec 2026)
+
+- **Gallery picture:** `thumb.jpg` (1200×630, Europe in 1900 on the 3D map), linked from `index.html` with `<link rel="artifact-thumbnail">`. Retake with a 1200×630 screenshot after `enterExplore(1900)` and `V3.glide` to `projectLL(10, 47)` at distance 5200.
+- **Map label:** a city with a pharma district was called "Biotech city" in every year (Lyon in 1900). `cityTag` in `view3d.js` now says "Chemical city" before 1950, "Pharma city" to 1980, then "Biotech city".
+- Checked: label values for six such cities in 1900, 1960 and 2000; Lyon reads "Chemical city" on the 1900 map; no page errors. Seen but left: at the widest European view London's label covers Paris's (it shows when zoomed in).

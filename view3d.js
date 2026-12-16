@@ -193,7 +193,7 @@ const SPEC = [['TECH', 'Tech city'], ['FINANCE', 'Finance'], ['MOTOR', 'Motor ci
   ['MINING', 'Mining town'], ['MIL', 'Military town'], ['PORT', 'Port city'], ['CAMPUS', 'University city'], ['FAITH', 'Holy city'], ['CULTURE', 'City of the arts'], ['RAIL', 'Rail hub'], ['GOV', 'Capital']];
 function cityFirst(c) { if (c._f0 === undefined) { c._f0 = 0; for (let y = 1700; y <= 2060; y++) if (cityPop(c, y) >= 1) { c._f0 = y; break; } } return c._f0; }
 window.cityFirst = cityFirst;
-function cityTag(c, t) { const f0 = cityFirst(c); if (f0 > 1700 && t >= f0 && t - f0 < 15) return 'New city · ' + (c.f || f0); const has = new Set((c.d || []).filter(d => d[1] <= t).map(d => d[0])); for (const [k, n] of SPEC) if (has.has(k)) return k === 'FINANCE' ? (has.has('GOV') ? 'Finance capital' : 'Finance city') : n; return ''; }
+function cityTag(c, t) { const f0 = cityFirst(c); if (f0 > 1700 && t >= f0 && t - f0 < 15) return 'New city · ' + (c.f || f0); const has = new Set((c.d || []).filter(d => d[1] <= t).map(d => d[0])); for (const [k, n] of SPEC) if (has.has(k)) return k === 'FINANCE' ? (has.has('GOV') ? 'Finance capital' : 'Finance city') : k === 'PHARMA' ? (t < 1950 ? 'Chemical city' : t < 1980 ? 'Pharma city' : n) : n; return ''; }   // the word for that industry in that year
 function cityGrowth(c, t) { const a = cityPop(c, Math.max(1700, t - 10)), b = cityPop(c, t); return a > 0 && t - 10 >= 1700 ? (Math.pow(b / a, 1 / 10) - 1) * 100 : null; }
 window.cityTag = cityTag; window.cityGrowth = cityGrowth;
 const uiRects = { t: 0, w: 0, r: [] }; // interface boxes, measured at most every 300 ms
