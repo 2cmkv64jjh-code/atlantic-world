@@ -686,3 +686,9 @@ The map now covers the whole world, and the game has 37 playable nations.
 - The map service allowed about 85 requests before asking for a 15-minute pause; `tools/bbrun.py` waited it out and retried on its own.
 - **Fix:** `tools/build_streets.py` crashed when a city had only one main road of a class (Irkutsk); newer shapely refuses to line-merge a single line. It now skips the merge in that case.
 - Checked in the city view (1800/1850 and 2020, no errors): A Coruña, Aberdeen, Akron, Irkutsk, Kanazawa, Acapulco, Louisbourg, Spokane, Vinnytsia, Rochester, Kandy, Bologna. The other 206 new cities were not opened one by one.
+
+## All city data compressed (16 Dec 2026)
+
+- **Every city file the game loads is now a compressed pack** (`{"gz": base64 of gzipped JSON}`, unpacked by `fetchGzJson` in `cityview.js`): `geo/pack.json`, the 16 centre-building packs `geo/core/p*.json` and street plans for all 690 cities in 80 packs `geo/streets/q0..q79.json`. The 387 single street files are no longer published; `geo/streets/packed.json` is gone (every city in `geo/streets/index.json` is packed).
+- **Artifact:** 489 → 142 files, about 243 → 130 MiB of the 256 MiB limit. A street pack is 2.7–4.1 MB unpacked, about 1.3 MB to download.
+- Checked in the city view (1850 and 2020, no errors): Guangzhou (largest street file), London, New York, Tokyo, Irkutsk, Kandy. The published files were compared with the local ones by checksum. Not opened in the live artifact itself.
