@@ -11,13 +11,13 @@ import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
 const EXAG = 9;           // vertical exaggeration of elevation
 const BASE = -14;         // sea floor / bottom of prisms
 const FOV = 38;
-let renderer, scene, camera, controls, glCanvas, labelBox;
+let roofMeshes = null; let renderer, scene, camera, controls, glCanvas, labelBox;
 let hexMesh, instHex = [], hexInst = new Int32Array(0), TOP;
 let mtnMesh, snowMesh, treeMesh, pineMesh, cityMesh, plateMesh, wonderMesh, waterMat, sun;
 let zoomTo = null, labelPrev = new Set(), depthKey = '';
 let borderLine, hlLine, selLine, hemi, nightPts = null, nightKey = '', nightMat = null;
 let keys = {}, active = false, raf = 0, t0 = performance.now();
-const tmpM = new THREE.Matrix4(), tmpC = new THREE.Color(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3();
+const tmpM = new THREE.Matrix4(), tmpC = new THREE.Color(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3(), tmpY = new THREE.Vector3(0, 1, 0);
 
 function topOf(i) {
   const t = TER[i];
@@ -76,6 +76,10 @@ function init() {
   cityMesh = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.15 }), 8000); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.count = 0; scene.add(cityMesh);
   const plate = new THREE.CylinderGeometry(R * 0.8, R * 0.8, 1.2, 6); plate.translate(0, 0.6, 0);
   plateMesh = new THREE.InstancedMesh(plate, new THREE.MeshStandardMaterial({ roughness: 0.9 }), 900); plateMesh.receiveShadow = true; plateMesh.count = 0; scene.add(plateMesh);
+  // roofs for the world map's city models, by region (gable, dome, tiered pyramid, thatched cone)
+  const gab = new THREE.BufferGeometry(); gab.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, .5, .5, 0, .5, .5, 1, 0, -.5, 0, .5, .5, 1, 0, -.5, 1, 0, .5, 0, -.5, -.5, 0, -.5, -.5, 1, 0, .5, 0, -.5, -.5, 1, 0, .5, 1, 0, -.5, 0, -.5, -.5, 0, .5, -.5, 1, 0, .5, 0, .5, .5, 0, -.5, .5, 1, 0], 3)); gab.computeVertexNormals();
+  const dome = new THREE.SphereGeometry(.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), pyr = new THREE.ConeGeometry(.75, 1, 4); pyr.rotateY(Math.PI / 4); pyr.translate(0, .5, 0); const thatch = new THREE.ConeGeometry(.6, 1, 8); thatch.translate(0, .5, 0);
+  roofMeshes = [gab, dome, pyr, thatch].map(g => { const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 0.75 }), 8000); m.castShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; });
   const ob = new THREE.ConeGeometry(4.5, 1, 4); ob.translate(0, 0.5, 0);
   wonderMesh = new THREE.InstancedMesh(ob, new THREE.MeshStandardMaterial({ color: '#ffcf4d', emissive: '#7a5200', emissiveIntensity: 0.6, metalness: 0.6, roughness: 0.3 }), 60); wonderMesh.castShadow = true; wonderMesh.count = 0; scene.add(wonderMesh);
 
@@ -165,10 +169,14 @@ function updateHL() {
   if (view.sel !== kSel) { kSel = view.sel; selLine.geometry.dispose(); selLine.geometry = outline(kSel != null ? [kSel] : [], 2.2); selLine.visible = kSel != null; }
 }
 function updateCities() {
-  const t = view.year, key = Math.round(t) + ':' + (view.playerHexes ? view.playerHexes.length : 0) + ':' + (state ? Object.keys(state.wonders).length : 0) + ':' + snapIndex(t) + ':' + view.ovVer;
+  const t = view.year, key = (window.cityStyle ? 'r' : '') + Math.round(t) + ':' + (view.playerHexes ? view.playerHexes.length : 0) + ':' + (state ? Object.keys(state.wonders).length : 0) + ':' + snapIndex(t) + ':' + view.ovVer;
   if (key === kCities) return; kCities = key;
   const si = snapIndex(t), era = Math.max(0, Math.min(1, (t - 1800) / 200));
   const stone = new THREE.Color('#d9c29a').lerp(new THREE.Color('#c9d6e6'), era), glass = new THREE.Color('#8fb3d9');
+  // regional look before steel and glass: wall colour, roof kind (0 gable, 1 dome, 2 tiered pyramid, 3 thatch, -1 flat) and roof colour; the main building gets the region's landmark roof
+  const STY = { north: ['#cbb89c', 0, '#6b5a50', 0], med: ['#ead9b5', 0, '#b5583a', 0], na: ['#d6c3a2', 0, '#6f5a4a', 0], latam: ['#ecdcbc', 0, '#b5583a', 1], ortho: ['#e2d6c0', 0, '#5f7a6a', 1],
+    islam: ['#e6d3ad', -1, '#7fb3b8', 1], south: ['#e4cba2', -1, '#f2ece0', 1], east: ['#d8cfc0', 2, '#4a4f55', 2], africa: ['#b98a5a', 3, '#8a7a50', 3] };
+  const old = Math.max(0, Math.min(1, (1960 - t) / 80)), rc = [0, 0, 0, 0], tmpW = new THREE.Color(), tmpR = new THREE.Color();
   let n = 0, np = 0;
   for (const c of CITIES) { const popK = cityPop(c, t); if (popK < 1) continue;
     if (np >= 900) break; const h = c.h, top = TOP[h], lg = Math.log10(popK + 1);
@@ -177,9 +185,16 @@ function updateCities() {
     const towers = Math.max(1, Math.min(14, Math.round(lg * 2.4 - 2) + (popK > 8000 ? Math.min(5, Math.round(popK / 6000)) : 0))), Hmax = 4 + lg * lg * (t > 1880 ? 3.4 : 1.6);
     for (let k = 0; k < towers && n < 8000; k++) { const a = k * 2.399, rr = k === 0 ? 0 : R * (.16 + .09 * Math.sqrt(k));
       const hh = Hmax * (k === 0 ? 1 : .35 + .55 * ((Math.sin(c.k * 7 + k * 3.1) + 1) / 2)), w = R * (.13 + .03 * (k === 0));
-      tmpM.compose(tmpP.set(c.x + Math.cos(a) * rr, top + 1.2, c.y + Math.sin(a) * rr), tmpQ.identity(), tmpS.set(w, hh, w)); cityMesh.setMatrixAt(n, tmpM);
-      cityMesh.setColorAt(n, (t > 1930 && k < 3 ? tmpC.copy(glass) : tmpC.copy(stone)).offsetHSL(0, 0, ((k * 37) % 10 - 5) * .01)); n++; }
+      const px = c.x + Math.cos(a) * rr, pz = c.y + Math.sin(a) * rr, st = window.cityStyle ? STY[window.cityStyle(c)] || STY.med : null, modern = t > 1930 && k < 3;
+      tmpM.compose(tmpP.set(px, top + 1.2, pz), tmpQ.identity(), tmpS.set(w, hh, w)); cityMesh.setMatrixAt(n, tmpM);
+      if (modern) tmpC.copy(glass); else if (st) tmpC.copy(stone).lerp(tmpW.setStyle(st[0]), old); else tmpC.copy(stone);
+      cityMesh.setColorAt(n, tmpC.offsetHSL(0, 0, ((k * 37) % 10 - 5) * .01)); n++;
+      const kind = st && !modern && old > 0.25 ? (k === 0 ? st[3] : st[1]) : -1;
+      if (kind >= 0 && rc[kind] < 8000) { const m = roofMeshes[kind], rh = kind === 1 ? w * 1.0 : kind === 0 ? w * .45 : w * .7;
+        tmpM.compose(tmpP.set(px, top + 1.2 + hh, pz), tmpQ.setFromAxisAngle(tmpY, (c.k + k) % 2 ? Math.PI / 2 : 0), tmpS.set(kind === 1 ? w * .9 : w * 1.08, rh, kind === 1 ? w * .9 : w * 1.08)); m.setMatrixAt(rc[kind], tmpM);
+        m.setColorAt(rc[kind]++, tmpR.setStyle(st[2])); } }
   }
+  roofMeshes.forEach((m, i) => { m.count = rc[i]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
   cityMesh.count = n; plateMesh.count = np; [cityMesh, plateMesh].forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
   let w = 0; for (const wd of WONDERS) { if (!wonderOwner(wd, t)) continue; const [x, y] = wonderXY(wd), h = pickHex(x, y);
     tmpM.compose(tmpP.set(x, TOP[h] + 1, y), tmpQ.identity(), tmpS.set(1, 26, 1)); wonderMesh.setMatrixAt(w++, tmpM); }
