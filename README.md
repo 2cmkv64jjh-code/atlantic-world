@@ -709,3 +709,9 @@ The map now covers the whole world, and the game has 37 playable nations.
 - **Gallery picture:** `thumb.jpg` (1200×630, Europe in 1900 on the 3D map), linked from `index.html` with `<link rel="artifact-thumbnail">`. Retake with a 1200×630 screenshot after `enterExplore(1900)` and `V3.glide` to `projectLL(10, 47)` at distance 5200.
 - **Map label:** a city with a pharma district was called "Biotech city" in every year (Lyon in 1900). `cityTag` in `view3d.js` now says "Chemical city" before 1950, "Pharma city" to 1980, then "Biotech city".
 - Checked: label values for six such cities in 1900, 1960 and 2000; Lyon reads "Chemical city" on the 1900 map; no page errors. Seen but left: at the widest European view London's label covers Paris's (it shows when zoomed in).
+
+## Big cities keep their map label (16 Dec 2026)
+
+- A city of 500 thousand or more whose label spot is taken now tries just below, just above, then left and right of its spot before it is left out (`updateLabels` in `view3d.js`). Paris now shows beside London at the wide Europe view in 1900 and 2020. Smaller cities still give way.
+- `thumb.jpg` retaken with Paris labelled.
+- Checked: Europe 1900 and 2020, India 1950, the United States 1960, no page errors.
