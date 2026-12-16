@@ -210,11 +210,16 @@ function updateLabels() {
     tmpP.set(c.x, TOP[c.h] + hh + 8, c.y).project(camera);
     if (tmpP.z > 1 || tmpP.x < -1.1 || tmpP.x > 1.1 || tmpP.y < -1.1 || tmpP.y > 1.1) continue;
     const tag0 = dist < 6500 ? cityTag(c, t) : '', tag = k < 30 || tag0.startsWith('New city') ? tag0 : '', gr = dist < 6500 ? cityGrowth(c, t) : null;
-    const sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, bw = (c.n.length * 7.6 + 58 + (gr != null ? 38 : 0)), bx = sx - bw / 2, by = sy - 18;
-    if (by < hudB && bx + bw > 0) continue;
-    if (ui.some(r => bx < r[2] && bx + bw > r[0] && by - 12 < r[3] && by + 17 > r[1])) continue;
-    const bt = tag ? 11 : 0; // a tag sits above the banner
-    if (placed.some(b => bx < b[0] + b[2] && bx + bw > b[0] && by - bt < b[1] + 17 && by + 17 > b[1] - b[3])) continue; placed.push([bx, by, bw, bt]); shown.add(c);
+    const sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, bw = (c.n.length * 7.6 + 58 + (gr != null ? 38 : 0)), bt = tag ? 11 : 0; // a tag sits above the banner
+    // over the city; a big city whose spot is taken tries just below, then just above, so London's banner can't hide Paris
+    let bx = NaN, by = NaN;
+    for (const [dx, dy] of p >= 500 ? [[0, 0], [0, 26 + bt], [0, -30 - bt], [-bw / 2 - 6, 0], [bw / 2 + 6, 0]] : [[0, 0]]) {
+      const x0 = sx - bw / 2 + dx, y0 = sy - 18 + dy;
+      if (y0 < hudB && x0 + bw > 0) continue;
+      if (ui.some(r => x0 < r[2] && x0 + bw > r[0] && y0 - 12 < r[3] && y0 + 17 > r[1])) continue;
+      if (placed.some(q => x0 < q[0] + q[2] && x0 + bw > q[0] && y0 - bt < q[1] + 17 && y0 + 17 > q[1] - q[3])) continue;
+      bx = x0; by = y0; break; }
+    if (isNaN(bx)) continue; placed.push([bx, by, bw, bt]); shown.add(c);
     let el = pool[k]; if (!el) { el = document.createElement('div'); el.className = 'l3'; el.innerHTML = '<i></i><b></b><span></span><em></em><u></u>'; labelBox.appendChild(el); pool[k] = el; }
     const pp = polAt(si, c.h); el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`;
     const col = pp >= 0 ? pcolor(pp) : '#888'; el.style.setProperty('--oc', col);
