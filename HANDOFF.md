@@ -22,7 +22,7 @@ A fresh session has no local files: clone the repo first (`add_repo` with push a
 ## Standing way of working
 
 On "continue": pick the next useful improvement, build it, test it, then
-1. commit and push `main` (trailer lines: `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>` and the session link),
+1. commit and push `main` (trailer lines: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` and the session link),
 2. `sh tools/publish_pages.sh`,
 3. publish changed files to the artifact with `publish_files` (mode `patch`, `base_version` = the latest version),
 4. add a dated section to `README.md` and to the long handoff doc.
@@ -32,7 +32,7 @@ The owner uses a phone: keep replies short, lead with the result, and say plainl
 ## Current state
 
 - **Map:** Equal Earth projection, 569 × 286 hexes of 61 km. 37 playable nations, 691 cities, 430 events, 146 great people, 55 battle scenes, 82+ border snapshots including a 1942 Axis-occupation snapshot.
-- **Cities:** all 691 have real coast, rivers and outline, and all 691 have real streets and real centre buildings.
+- **Cities:** all 691 (names change with the era, e.g. Bombay, Leningrad, Edo) have real coast, rivers and outline, and all 691 have real streets and real centre buildings.
 - **City view styles:** regional palettes and places of worship (`site.reg`, `site.faith` in `cityview.js`): Mediterranean, northern, North American, Latin American, Islamic, Orthodox, East Asian, South Asian, African; regional palace and playhouse landmarks before about 1870 in East Asia, South Asia and the Islamic world. Every wonder has its own model.
 - **Real plans:** 145 cities with hand or OSM-traced plans in `PLANS`, plus 276 with dated parks and squares from Wikidata in `geo/plans.json` (sizes approximate). The other 270 have no dated entries on Wikidata.
 - **World map:** city models take regional colours and roofs before the steel age (`STY` in `updateCities`).
@@ -55,7 +55,8 @@ New street cities need no new artifact slots: add the slug to `geo/streets/index
 Every planned item is done. What is left is optional:
 
 1. **Trailer frames** have never been viewed (its text and figures were checked): the owner should scrub it on its page; a cloud session can't load the Motion player.
-2. **Known approximations:** 1942 front lines are drawn from latitude and longitude limits; Sub-Saharan states before 1880 follow the source maps; a few small islands are lost at 61 km hexes (Indonesia shows 260 of 274 million); Wikidata park and square sizes are approximate.
+2. **Known approximations:** the 1942 front is a traced line of mid-November positions at 61 km hexes; Africa between the 1830 and 1878 source maps has only the main dated changes (Egyptian Sudan, Oyo, Liberia, Boer republics); Wikidata park and square sizes are approximate. Cities have era names (`HISTNAMES` in engine.js); add more there.
+4. **Live claude.ai page not checked in a real browser:** the built-in browser needs a claude.ai sign-in only the owner can do.
 3. **If testers report something,** fix it, then rerun the release check (`tools/release_check.py`, `tools/playtest.py`, `tools/first_turns_phone.py`) and republish. The gallery picture is `thumb.jpg`; retake it after big visual changes.
 
 ## Testing recipe

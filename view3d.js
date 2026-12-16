@@ -225,7 +225,7 @@ function updateLabels() {
     tmpP.set(c.x, TOP[c.h] + hh + 8, c.y).project(camera);
     if (tmpP.z > 1 || tmpP.x < -1.1 || tmpP.x > 1.1 || tmpP.y < -1.1 || tmpP.y > 1.1) continue;
     const tag0 = dist < 6500 ? cityTag(c, t) : '', tag = k < 30 || tag0.startsWith('New city') ? tag0 : '', gr = dist < 6500 ? cityGrowth(c, t) : null;
-    const sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, bw = (c.n.length * 7.6 + 58 + (gr != null ? 38 : 0)), bt = tag ? 11 : 0; // a tag sits above the banner
+    const sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, nm = cityName(c, t), bw = (nm.length * 7.6 + 58 + (gr != null ? 38 : 0)), bt = tag ? 11 : 0; // a tag sits above the banner
     // over the city; a big city whose spot is taken tries just below, then just above, so London's banner can't hide Paris
     let bx = NaN, by = NaN;
     for (const [dx, dy] of p >= 500 ? [[0, 0], [0, 26 + bt], [0, -30 - bt], [-bw / 2 - 6, 0], [bw / 2 + 6, 0]] : [[0, 0]]) {
@@ -238,7 +238,7 @@ function updateLabels() {
     let el = pool[k]; if (!el) { el = document.createElement('div'); el.className = 'l3'; el.innerHTML = '<i></i><b></b><span></span><em></em><u></u>'; labelBox.appendChild(el); pool[k] = el; }
     const pp = polAt(si, c.h); el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`;
     const col = pp >= 0 ? pcolor(pp) : '#888'; el.style.setProperty('--oc', col);
-    el.children[0].textContent = fmtN(p * 1000); el.children[1].textContent = c.n.toUpperCase(); el.children[2].textContent = '';
+    el.children[0].textContent = fmtN(p * 1000); el.children[1].textContent = nm.toUpperCase(); el.children[2].textContent = '';
     el.children[3].textContent = gr == null ? '' : (gr >= 0 ? '+' : '') + gr.toFixed(1) + '%'; el.children[3].className = gr != null && gr < 0 ? 'dn' : '';
     el.children[4].textContent = tag; el.children[4].style.display = tag ? '' : 'none'; el.classList.toggle('newc', tag.startsWith('New city'));
     el.onclick = () => { view.sel = c.h; showCity(c); requestRender(); }; k++; }
