@@ -56,8 +56,8 @@ Every planned item is done. What is left is optional:
 
 1. **Trailer frames** have never been viewed (its text and figures were checked): the owner should scrub it on its page; a cloud session can't load the Motion player.
 2. **Known approximations:** the 1942 front is a traced line of mid-November positions at 61 km hexes; Africa between the 1830 and 1878 source maps has only the main dated changes (Egyptian Sudan, Oyo, Liberia, Boer republics); Wikidata park and square sizes are approximate. Cities have era names (`HISTNAMES` in engine.js); add more there.
-4. **Live claude.ai page not checked in a real browser:** the built-in browser needs a claude.ai sign-in only the owner can do.
-3. **If testers report something,** fix it, then rerun the release check (`tools/release_check.py`, `tools/playtest.py`, `tools/first_turns_phone.py`) and republish. The gallery picture is `thumb.jpg`; retake it after big visual changes.
+3. **Live claude.ai page not checked in a real browser:** the built-in browser needs a claude.ai sign-in only the owner can do.
+4. **If testers report something,** fix it, then rerun the release check (`tools/release_check.py`, `tools/playtest.py`, `tools/first_turns_phone.py`) and republish. The gallery picture is `thumb.jpg`; retake it after big visual changes.
 
 ## Testing recipe
 
