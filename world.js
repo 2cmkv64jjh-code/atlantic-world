@@ -356,6 +356,15 @@ function worldBorders() {
   const before = (y, fn) => { for (let j = 0; j < Y.length && Y[j] < y; j++) { const a = POL[j]; for (let i = 0; i < N; i++) { const v = fn(i, a[i], j); if (v !== undefined) a[i] = v; } } };
   const inC = (...codes) => { const s = new Set(codes.map(C).filter(k => k >= 0)); return i => s.has(CTY[i]); };
   const ESP = P('ESP'), PRT = P('PRT'), GBR = P('GBR'), CHN = P('CHN'), JPN = P('JPN'), BRA = P('BRA'), ETH = P('ETH');
+  // small islands the source maps leave unowned (Indonesia's outer islands, the Aleutians, Japan's and New Zealand's smaller islands): each patch of up to
+  // 12 unowned land hexes goes to whoever holds most of its present-day country that year, if one state holds at least 60% of it
+  { const seen = new Uint8Array(N);
+    Y.forEach((y, j) => { const arr = POL[j]; seen.fill(0); const own = {}, tot = {};
+      for (let i = 0; i < N; i++) { const c = CTY[i]; if (c < 0 || TER[i] < 3) continue; tot[c] = (tot[c] || 0) + 1; if (arr[i] >= 0) { const o = own[c] || (own[c] = {}); o[arr[i]] = (o[arr[i]] || 0) + 1; } }
+      const best = {}; for (const c in own) { let bp = -1, bn = 0; for (const q in own[c]) if (own[c][q] > bn) { bn = own[c][q]; bp = +q; } if (bn >= 0.6 * tot[c]) best[c] = bp; }
+      for (let i = 0; i < N; i++) { if (seen[i] || arr[i] >= 0 || TER[i] < 3 || CTY[i] < 0) continue;
+        const comp = [i]; seen[i] = 1; for (let k = 0; k < comp.length && comp.length <= 12; k++) for (const n of neighbors(comp[k])) if (!seen[n] && arr[n] < 0 && TER[n] >= 3 && CTY[n] === CTY[i]) { seen[n] = 1; comp.push(n); }
+        if (comp.length <= 12 && best[CTY[i]] !== undefined) for (const h of comp) arr[h] = best[CTY[i]]; } }); }
   // colonies the source names on their own: put them under the power that held them
   const recode = (name, code, y0 = 0, y1 = 9999) => { const a = G.pnames.indexOf(name); if (a < 0) return; const b = P(code); Y.forEach((y, j) => { if (y >= y0 && y < y1) { const arr = POL[j]; for (let i = 0; i < N; i++) if (arr[i] === a) arr[i] = b; } }); };
   recode('Cape Colony', 'GBR'); recode('Natal', 'GBR'); recode('Griqualand West', 'GBR'); recode('Dutch settlements', 'NLD'); recode('Angola', 'PRT', 0, 1975); recode('Portuguese East Africa', 'PRT');
@@ -405,25 +414,44 @@ function worldBorders() {
       Y.forEach((y, j) => { if (y < y0 || y >= y1) return; const arr = POL[j]; for (let i = 0; i < N; i++) if (own(i) && TER[i] >= 3 && !POWERS.has(arr[i])) arr[i] = pw; }); }
     // Indochina was French, not Japanese, on the 1938 map
     { const ic = inC('VNM', 'LAO', 'KHM'), FRA = P('FRA'); Y.forEach((y, j) => { if (y >= 1896 && y < 1945) { const arr = POL[j]; for (let i = 0; i < N; i++) if (ic(i) && arr[i] === JPN) arr[i] = FRA; } }); } }
+  // Africa 1821-1885: the source has no map between 1830 and 1878, so these changes are added by date
+  { const LA = new Array(N), la = i => LA[i] || (LA[i] = llOf(i));
+    const span = (y0, y1, fn) => { add(y0); Y.forEach((y, j) => { if (y < y0 || y >= y1) return; const arr = POL[j]; for (let i = 0; i < N; i++) { if (TER[i] < 3) continue; const v = fn(i, arr[i], la(i)); if (v !== undefined) arr[i] = v; } }); };
+    const EGY = P('EGY'), sdn = inC('SDN', 'SSD'), zaf = inC('ZAF'), lbr = inC('LBR'), sok = G.pnames.indexOf('Fulani Empire'), oyo = G.pnames.indexOf('Oyo');
+    span(1821, 1885, (i, p, [lon, lat]) => sdn(i) && lat > 11 && lon > 27.5 && lon < 38.5 ? EGY : undefined); // Muhammad Ali takes Sennar and Kordofan
+    span(1874, 1885, (i, p, [lon, lat]) => sdn(i) && lat > 9.5 && lon <= 27.5 ? EGY : undefined); // and Darfur in 1874, until the Mahdi's revolt
+    span(1836, 1885, (i, p) => p === oyo && oyo >= 0 ? -1 : undefined); // Old Oyo falls in 1836
+    if (sok >= 0) { const SOK = P('Sokoto Caliphate'); Y.forEach((y, j) => { const arr = POL[j]; for (let i = 0; i < N; i++) if (arr[i] === sok) arr[i] = SOK; }); } // one name and colour for Sokoto
+    span(1847, 1880, (i, p) => lbr(i) && p < 0 ? P('Liberia') : undefined); // the republic of 1847
+    span(1852, 1878, (i, p, [lon, lat]) => zaf(i) && p < 0 && lat > -27.1 && lat < -22.3 && lon > 25.5 && lon < 31.9 ? P('Transvaal') : undefined); // the South African Republic, 1852
+    span(1854, 1878, (i, p, [lon, lat]) => zaf(i) && p < 0 && lat > -30.6 && lat <= -27.1 && lon > 24.6 && lon < 29.4 ? P('Orange Free State') : undefined); } // and the Orange Free State, 1854
   // India and Pakistan: the source's 1945 map already shows them independent; that came in August 1947
   { const k45 = Y.indexOf(1945), IND = P('IND'), PAK = P('PAK');
     if (k45 >= 0) { const orig = POL[k45].slice(), raj = i => orig[i] === IND || orig[i] === PAK;
       for (let i = 0; i < N; i++) if (raj(i)) POL[k45][i] = GBR;
       for (let j = k45 + 1; j < Y.length && !SRC.has(Y[j]); j++) for (let i = 0; i < N; i++) if (raj(i) && Y[j] < 1947) POL[j][i] = GBR;
       from(1947, (i, p) => raj(i) ? orig[i] : undefined); } }
-  // 1942, the high tide of the Axis: occupied land is drawn under the occupier until the 1945 map. Approximate front lines
-  // of late 1942; Vichy France, Thailand and Indochina (French-run until March 1945) keep their own colours.
+  // 1942, the high tide of the Axis: occupied land is drawn under the occupier until the 1945 map. The eastern front is traced
+  // through real positions of mid-November 1942; Vichy France, Thailand and Indochina (French-run until March 1945) keep their own colours.
   { const DEU = P('DEU'), ITA = P('ITA'), ROU = P('Romania'), BGR = P('Bulgaria'), HRV = P('Croatia'), SVK = P('Slovakia'), SOV = P('SOV');
     const LL = new Array(N); const ll = i => LL[i] || (LL[i] = llOf(i));
     const occ = inC('POL', 'CZE', 'DNK', 'NOR', 'NLD', 'BEL', 'LUX', 'EST', 'LVA', 'LTU', 'BLR', 'SRB', 'SVN'), fra = inC('FRA'), ukr = inC('UKR'), mda = inC('MDA'), rus = inC('RUS'), grc = inC('GRC'), svk = inC('SVK'),
       ndh = inC('HRV', 'BIH'), itaB = inC('ALB', 'MNE', 'XKX', 'KOS'), mkd = inC('MKD'), jpA = inC('PHL', 'MYS', 'BRN', 'SGP', 'HKG', 'IDN', 'MMR', 'TLS', 'SLB'), png = inC('PNG'), chn = inC('CHN'), ind = inC('IND');
-    const gz = [113.26, 23.13];
+    const gz = [113.26, 23.13], FIN = P('Finland');
+    // [latitude, longitude] of the line, north to south: south of Leningrad, Kirishi, Novgorod, the Demyansk pocket, Kholm, Velikiye Luki, Rzhev, Gzhatsk, Vyazma,
+    // Kirov, Zhizdra, Mtsensk, Novosil, Kastornoye, Voronezh, down the Don by Pavlovsk, Boguchar, Serafimovich and Kletskaya to Stalingrad, Elista, Mozdok, the Caucasus crest
+    const FRONT = [[59.8, 0], [59.79, 31.3], [59.45, 32.1], [58.5, 31.6], [57.85, 33.1], [57.6, 33.0], [57.2, 31.8], [56.4, 31.0], [56.3, 34.6], [55.55, 35.1], [55.0, 34.8], [54.2, 34.4],
+      [53.7, 35.3], [53.25, 36.7], [52.95, 37.1], [52.4, 37.4], [51.85, 38.3], [51.65, 39.25], [51.0, 39.5], [50.45, 40.2], [49.9, 41.2], [49.6, 42.8], [49.3, 43.1], [48.7, 44.55],
+      [47.8, 44.7], [46.3, 45.3], [45.0, 44.9], [44.2, 44.9], [43.7, 44.7], [43.45, 42.5], [43.4, 0]];
+    const frontLon = lat => { if (lat >= FRONT[0][0] || lat <= FRONT[FRONT.length - 1][0]) return 0; for (let k = 1; k < FRONT.length; k++) if (lat >= FRONT[k][0]) { const [a0, b0] = FRONT[k - 1], [a1, b1] = FRONT[k]; if (!b0 || !b1) return b0 || b1; return b1 + (b0 - b1) * (lat - a1) / (a0 - a1); } return 0; };
     from(1942, (i, p) => { if (TER[i] < 3 || p < 0) return; const [lon, lat] = ll(i);
       if (occ(i)) return DEU; if (svk(i)) return p === ROU ? undefined : (G.pnames[p] === 'Hungary' ? undefined : SVK); if (ndh(i)) return HRV; if (itaB(i)) return ITA; if (mkd(i)) return BGR; if (mda(i)) return ROU;
       if (fra(i) && lon > -6 && lon < 9 && lat > 42 && lat < 52 && (lat > 46.8 || lon < -0.3)) return DEU;
       if (grc(i)) return lat < 35.8 || (lat > 40.2 && lon > 22 && lon < 24) ? DEU : (lat > 40.6 && lon >= 24 ? BGR : ITA);
       if (ukr(i)) return lon < 30.6 && lat < 48.4 && lat > 45.3 ? ROU : DEU;
-      if (rus(i) && p === SOV && lon > 26 && lon < 46) { const lim = lat >= 59.3 ? 0 : lat >= 56 ? 32 : lat >= 53 ? 35.5 : lat >= 50 ? 38.5 : lat >= 47 ? 43.5 : lat >= 43.4 ? 44.5 : 0; if (lon < lim) return DEU; }
+      if (rus(i) && p === SOV && lon > 26 && lon < 46) { // the front of mid-November 1942, traced through real positions, German to its west
+        if (lat > 60.8 && lat < 64.6 && lon < (lat < 62.5 ? 35.8 : 34.5 - (lat - 62.5))) return FIN; // Finnish-occupied East Karelia, to the Svir and Maaselkä
+        const lim = frontLon(lat); if (lon < lim && !(lon >= 37.9 && lon < 41.5 && lat < 44.55 - 0.25 * (lon - 37.9))) return DEU; } // the Black Sea coast from Tuapse to Sochi stayed Soviet
       if (jpA(i)) return JPN; if (png(i) && lat > -7.3) return JPN; if (ind(i) && lon > 92 && lat < 14) return JPN;
       if (chn(i) && p === CHN) { if ((lon >= 113 && lat >= 29.5 && lat <= 42.5) || (lon >= 110.5 && lat >= 34.6 && lat <= 42.5) || (lon >= 119.5 && lat >= 28) || (lat < 20.3 && lon > 108.4 && lon < 111.3) || (Math.abs(lon - gz[0]) < 1.6 && Math.abs(lat - gz[1]) < 1.3)) return JPN; }
     }); }

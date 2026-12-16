@@ -230,6 +230,9 @@ const isLand = i => TER[i] >= 3;
 // ---------- time series ----------
 function sv(arr, t) { const f = Math.max(0, Math.min(arr.length - 1, (t - YRS0) / YSTEP)), i = Math.floor(f), u = f - i; return i + 1 < arr.length ? arr[i] * (1 - u) + arr[i + 1] * u : arr[i]; }
 function cval(code, key, t) { const s = S.countries[code]; return s ? sv(s[key], t) : null; }
+// names cities really had: [until year, name], oldest first; after the last entry the game's modern name
+const HISTNAMES = {"St. Petersburg":[[1914,"St. Petersburg"],[1924,"Petrograd"],[1991,"Leningrad"]],"Volgograd":[[1925,"Tsaritsyn"],[1961,"Stalingrad"]],"Nizhny Novgorod":[[1932,"Nizhny Novgorod"],[1990,"Gorky"]],"Samara":[[1935,"Samara"],[1991,"Kuybyshev"]],"Istanbul":[[1930,"Constantinople"]],"Izmir":[[1930,"Smyrna"]],"Thessaloniki":[[1912,"Salonica"]],"Mumbai":[[1995,"Bombay"]],"Chennai":[[1996,"Madras"]],"Kolkata":[[2001,"Calcutta"]],"Bengaluru":[[2014,"Bangalore"]],"Pune":[[1978,"Poona"]],"Kanpur":[[1948,"Cawnpore"]],"Varanasi":[[1956,"Benares"]],"Kochi":[[1996,"Cochin"]],"Ho Chi Minh City":[[1976,"Saigon"]],"Jakarta":[[1942,"Batavia"]],"Yangon":[[1989,"Rangoon"]],"Tokyo":[[1868,"Edo"]],"Seoul":[[1910,"Hanseong"],[1945,"Keijō"]],"Hanoi":[[1831,"Thăng Long"]],"Ulaanbaatar":[[1924,"Urga"]],"Almaty":[[1921,"Verny"],[1993,"Alma-Ata"]],"Bishkek":[[1926,"Pishpek"],[1991,"Frunze"]],"Dushanbe":[[1929,"Dushanbe"],[1961,"Stalinabad"]],"Tbilisi":[[1936,"Tiflis"]],"Donetsk":[[1924,"Yuzovka"],[1961,"Stalino"]],"Dnipro":[[1926,"Yekaterinoslav"],[2016,"Dnipropetrovsk"]],"Lviv":[[1918,"Lemberg"],[1945,"Lwów"]],"Gdansk":[[1945,"Danzig"]],"Wrocław":[[1945,"Breslau"]],"Szczecin":[[1945,"Stettin"]],"Bratislava":[[1919,"Pressburg"]],"Oslo":[[1925,"Christiania"]],"Tallinn":[[1918,"Reval"]],"Vilnius":[[1920,"Vilna"],[1939,"Wilno"]],"Königsberg":[[1946,"Königsberg"],[9999,"Kaliningrad"]],"Kinshasa":[[1966,"Léopoldville"]],"Lubumbashi":[[1966,"Élisabethville"]],"Maputo":[[1976,"Lourenço Marques"]],"Harare":[[1982,"Salisbury"]],"Toronto":[[1834,"York"]],"Ottawa":[[1855,"Bytown"]],"Makassar":[[1971,"Makassar"],[1999,"Ujung Pandang"]],"Kharkiv":[[1991,"Kharkov"]],"Kyiv":[[1991,"Kiev"]],"Odesa":[[1991,"Odessa"]],"Beijing":[[1928,"Peking"],[1949,"Peiping"]],"Guangzhou":[[1949,"Canton"]],"Taipei":[[1895,"Taipei"],[1945,"Taihoku"]],"Mbuji-Mayi":[[1966,"Bakwanga"]],"Dhaka":[[1982,"Dacca"]],"Mykolaiv":[[1991,"Nikolayev"]]};
+function cityName(c, y) { const h = HISTNAMES[c.n]; if (h && y != null) for (const [u, nm] of h) if (y < u) return nm; return c.n; }
 function cityPop(c, t) {
   const Y = [1700, 1750, 1800, 1850, 1900, 1950, 2000, 2025, 2060];
   if (t <= 1700) return c.p[0];
@@ -657,7 +660,7 @@ function showCity(c, panel) {
   const ds = c.d.filter(d => d[1] <= t); const future = c.d.filter(d => d[1] > t);
   const country = S.countries[c.c];
   const p50 = cityPop(c, t - 50) * 1000;
-  openPanel(`<div class="kicker">City View · ${t}${t > 2025 ? ' (projected)' : ''}</div><h2 class="title">${esc(c.n)}</h2>
+  openPanel(`<div class="kicker">City View · ${t}${t > 2025 ? ' (projected)' : ''}</div><h2 class="title">${esc(cityName(c, t))}</h2>
   <div class="sub">${pp >= 0 ? 'Held by <b style="color:' + pcolor(pp) + '">' + esc(pdisplay(pp, t)) + '</b> · ' : ''}today ${esc(country ? country.n : c.c)}</div>
   ${statBlock([[p ? fmtN(p) : '—', 'People'], ['#' + (rank || '—'), 'On the map'], [p50 > 0 ? ((p / p50 - 1) * 100).toFixed(0) + '%' : 'new', 'Growth, 50 yrs']])}
   <div class="sec">Population 1700–2060</div>${spark(YRS.map(y => cityPop(c, y) * 1000), YRS, t)}

@@ -2432,7 +2432,7 @@ function leaveStreet(quiet) { if (!street && !overlay.classList.contains('street
 function walkHud(S) { let w = overlay.querySelector('#cv-walk'); if (!w) { w = document.createElement('div'); w.id = 'cv-walk'; w.className = 'cv-walk plate'; overlay.appendChild(w);
     w.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k, T = street; if (k === 'x') return leaveStreet(); if (k === 'n') return streetView(); if (!T) return;
       if (k === 'w') T.walking = !T.walking; else if (k === 'l') T.yaw -= 0.5; else if (k === 'r') T.yaw += 0.5; else if (k === 'u') { T.dir *= -1; T.yaw = 0; } walkHud(T); }); }
-  w.innerHTML = `<span class="wt">🚶 <b>${esc(city.n)}, ${year}</b><i>at street level · drag to look around</i></span>
+  w.innerHTML = `<span class="wt">🚶 <b>${esc(cityName(city, year))}, ${year}</b><i>at street level · drag to look around</i></span>
     <button class="ib" data-k="l" title="Look left" aria-label="Look left">↶</button><button class="btn" data-k="w">${S.walking ? '❚❚ Stop' : '▶ Walk'}</button><button class="ib" data-k="r" title="Look right" aria-label="Look right">↷</button>
     <button class="ib" data-k="u" title="Turn round" aria-label="Turn round">⇅</button>${S.n > 1 ? '<button class="btn" data-k="n">Another street</button>' : ''}<button class="btn" data-k="x">🛩 Back up</button>`; }
 const keysCv = {};
@@ -2460,7 +2460,7 @@ function hud() {
   const country = S.countries[c.c];
   overlay.querySelector('#cv-year').textContent = y; overlay.querySelector('#cv-slider').value = y; setGrade(y);
   overlay.querySelector('#cv-card').innerHTML = `<div class="kicker">City View · ${y} · ${ERA_NAME[b.era]}${y > 2025 ? ' (projected)' : ''}</div>
-    <h2 class="title">${esc(c.n)}${window.cityTag && cityTag(c, y) ? ` <span class="cv-badge">${cityTag(c, y)}</span>` : ''}</h2><div class="sub">${pp >= 0 ? `<span class="dot" style="background:${pcolor(pp)}"></span> ${esc(pdisplay(pp, y))} · ` : ''}today ${esc(country ? country.n : c.c)}</div>
+    <h2 class="title">${esc(cityName(c, y))}${window.cityTag && cityTag(c, y) ? ` <span class="cv-badge">${cityTag(c, y)}</span>` : ''}</h2><div class="sub">${pp >= 0 ? `<span class="dot" style="background:${pcolor(pp)}"></span> ${esc(pdisplay(pp, y))} · ` : ''}today ${esc(country ? country.n : c.c)}</div>
     ${statBlock([[popK > 0 ? fmtN(popK * 1000) : '—', 'People'], [rank ? '#' + rank : '—', 'On the map'], [p50 > 0 && popK > 0 ? ((popK / p50 - 1) * 100).toFixed(0) + '%' : '—', '50-yr growth']])}
     ${(() => { const ps = pp >= 0 ? polityStats(pp, y) : null; if (!ps || !ps.pop || popK <= 0) return '';
       const share = Math.min(1, popK * 1000 / ps.pop), n = Math.max(1, Math.round(1 / share)), lit = Math.max(1, Math.min(20, Math.round(share * 20)));

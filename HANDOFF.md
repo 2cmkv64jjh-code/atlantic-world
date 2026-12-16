@@ -1,4 +1,4 @@
-# Ages of the World 1700–2060 — handoff (16 Dec 2026)
+# Ages of the World 1700–2060 — handoff (16 Dec 2026): finished
 
 Start here in a fresh session. This file is the short version; `README.md` has the full history and the build notes.
 
@@ -11,7 +11,7 @@ A Civilization-style strategy game of the whole world, 1700–2060, built from r
 | Thing | Location |
 |---|---|
 | Repo (public) | `2cmkv64jjh-code/atlantic-world`, branch `main`, at the latest commit |
-| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797397099-6a1a`, 143 of 512 files, about 130 of 256 MiB |
+| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797402824-5a48`, 144 of 512 files, about 130 of 256 MiB |
 | Tester page (no account needed) | https://2cmkv64jjh-code.github.io/atlantic-world/ — refresh with `sh tools/publish_pages.sh` from `main` |
 | Trailer (Motion artifact) | https://claude.ai/artifact/UyqNaQNhVk4uiTAx1fWci5 (slug `e296348a-cd84-4428-92ee-8e6614e16e62`); content is in its database (`modules/*`, `assets/*`) |
 | Long handoff log | Claude Doc `CwThKCEjgde1yhYRGx2UKK` (append-only log of every round) |
@@ -22,7 +22,7 @@ A fresh session has no local files: clone the repo first (`add_repo` with push a
 ## Standing way of working
 
 On "continue": pick the next useful improvement, build it, test it, then
-1. commit and push `main` (trailer lines: `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>` and the session link),
+1. commit and push `main` (trailer lines: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` and the session link),
 2. `sh tools/publish_pages.sh`,
 3. publish changed files to the artifact with `publish_files` (mode `patch`, `base_version` = the latest version),
 4. add a dated section to `README.md` and to the long handoff doc.
@@ -32,9 +32,11 @@ The owner uses a phone: keep replies short, lead with the result, and say plainl
 ## Current state
 
 - **Map:** Equal Earth projection, 569 × 286 hexes of 61 km. 37 playable nations, 691 cities, 430 events, 146 great people, 55 battle scenes, 82+ border snapshots including a 1942 Axis-occupation snapshot.
-- **Cities:** all 691 have real coast, rivers and outline, and all 691 have real streets and real centre buildings.
-- **City view styles:** regional palettes and places of worship (`site.reg`, `site.faith` in `cityview.js`): Mediterranean, northern, North American, Latin American, Islamic, Orthodox, East Asian, South Asian, African; palace and playhouse landmarks before about 1870 in Asia.
-- **Checks that passed on the current build:** `tools/playtest.py` to 1937 ERRS []; `tools/techpace.py` clean to 2060 for all 37 nations (Indonesia rerun 16 Dec); all 37 nations start; all 55 battle scenes open.
+- **Cities:** all 691 (names change with the era, e.g. Bombay, Leningrad, Edo) have real coast, rivers and outline, and all 691 have real streets and real centre buildings.
+- **City view styles:** regional palettes and places of worship (`site.reg`, `site.faith` in `cityview.js`): Mediterranean, northern, North American, Latin American, Islamic, Orthodox, East Asian, South Asian, African; regional palace and playhouse landmarks before about 1870 in East Asia, South Asia and the Islamic world. Every wonder has its own model.
+- **Real plans:** 145 cities with hand or OSM-traced plans in `PLANS`, plus 276 with dated parks and squares from Wikidata in `geo/plans.json` (sizes approximate). The other 270 have no dated entries on Wikidata.
+- **World map:** city models take regional colours and roofs before the steel age (`STY` in `updateCities`).
+- **Release check, 16 Dec (all passed, no page errors):** `tools/playtest.py` to 1937 ERRS []; `tools/techpace.py` clean to 2060 for all 37 nations; all 37 nations start and play a turn; all 55 battle scenes open; 24 random cities open across 1720–2050; `tools/anach.mjs` clean; phone first turns (`tools/first_turns_phone.py`) clean. Nations, battles and cities: `PORT=<port> python3 tools/release_check.py` (about 15 minutes).
 
 ## How the game loads city data (matters for publishing)
 
@@ -48,11 +50,14 @@ Every pack is `{"gz": base64 of gzipped JSON}`, unpacked by `fetchGzJson` in `ci
 
 New street cities need no new artifact slots: add the slug to `geo/streets/index.json`, repack, then publish only the files `git diff --name-only` shows under `geo/` (usually one `q` pack, `packidx.json`, the indexes and one core pack).
 
-## Next steps, in order of value
+## Status: finished
 
-1. **Trailer:** its text and figures were checked against the game on 16 Dec ("Walk 690 real cities" fixed), but its frames have still never been viewed: the Motion player (`artifact-type/app.js`, 7 MB) cannot be fetched into a cloud session, so the owner should scrub it on its page. Capture script for new screenshots: `tools/trailer_capture3.py`.
-2. **Art and accuracy ideas not started:** regional city models on the world map; named parks and squares for the new real-street cities (`tools/plans/`); government landmarks for the Islamic world before 1870. The gallery picture is `thumb.jpg`; retake it after big visual changes (README, 16 Dec).
-3. **Known approximations:** 1942 front lines are drawn from latitude and longitude limits; Sub-Saharan states before 1880 follow the source maps; a few small islands are lost at 61 km hexes (Indonesia shows 260 of 274 million).
+Every planned item is done. What is left is optional:
+
+1. **Trailer frames** have never been viewed (its text and figures were checked): the owner should scrub it on its page; a cloud session can't load the Motion player.
+2. **Known approximations:** the 1942 front is a traced line of mid-November positions at 61 km hexes; Africa between the 1830 and 1878 source maps has only the main dated changes (Egyptian Sudan, Oyo, Liberia, Boer republics); Wikidata park and square sizes are approximate. Cities have era names (`HISTNAMES` in engine.js); add more there.
+4. **Live claude.ai page not checked in a real browser:** the built-in browser needs a claude.ai sign-in only the owner can do.
+3. **If testers report something,** fix it, then rerun the release check (`tools/release_check.py`, `tools/playtest.py`, `tools/first_turns_phone.py`) and republish. The gallery picture is `thumb.jpg`; retake it after big visual changes.
 
 ## Testing recipe
 
