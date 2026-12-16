@@ -1,4 +1,4 @@
-# Ages of the World 1700–2060 — handoff (15 Dec 2026, updated after the street run)
+# Ages of the World 1700–2060 — handoff (16 Dec 2026)
 
 Start here in a fresh session. This file is the short version; `README.md` has the full history and the build notes.
 
@@ -11,7 +11,7 @@ A Civilization-style strategy game of the whole world, 1700–2060, built from r
 | Thing | Location |
 |---|---|
 | Repo (public) | `2cmkv64jjh-code/atlantic-world`, branch `main`, at the latest commit |
-| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797350406-0c83`, 489 of 512 files, about 243 of 256 MiB |
+| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797394777-e7db`, 142 of 512 files, about 130 of 256 MiB |
 | Tester page (no account needed) | https://2cmkv64jjh-code.github.io/atlantic-world/ — refresh with `sh tools/publish_pages.sh` from `main` |
 | Trailer (Motion artifact) | https://claude.ai/artifact/UyqNaQNhVk4uiTAx1fWci5 (slug `e296348a-cd84-4428-92ee-8e6614e16e62`); content is in its database (`modules/*`, `assets/*`) |
 | Long handoff log | Claude Doc `CwThKCEjgde1yhYRGx2UKK` (append-only log of every round) |
@@ -40,12 +40,13 @@ The owner uses a phone: keep replies short, lead with the result, and say plainl
 
 The artifact holds at most 512 files, so per-city build files are packed. After changing any city file run `python3 tools/world/pack_geo.py` from the repo root, then publish the packs.
 
+Every pack is `{"gz": base64 of gzipped JSON}`, unpacked by `fetchGzJson` in `cityview.js` (the artifact holds at most 256 MiB and serves no `.gz` files). The per-city files stay in the repo as sources only.
 - `geo/<slug>.json` → packed into `geo/pack.json` (all 691).
 - `geo/core/<slug>.json` → 16 packs `geo/core/p0..p15.json`; bucket = sum of the slug's character codes mod 16.
-- `geo/streets/<slug>.json` → the first 387 cities are published one file each; the 303 named in `geo/streets/packed.json` go into `geo/streets/q0..q39.json` with `geo/streets/packidx.json`. Each `q` file is `{"gz": base64 of gzipped JSON}` (`fetchGzJson` in `cityview.js`), because the artifact holds at most 256 MiB and serves no `.gz` files.
+- `geo/streets/<slug>.json` → all 690 street cities go into 80 packs `geo/streets/q0..q79.json`, filled evenly by size, with `geo/streets/packidx.json`. No single street files are published.
 - Indexes: `geo/index.json` (city name → slug), `geo/streets/index.json`, `geo/core/index.json` (lists of slugs).
 
-New street cities need no new artifact slots: add the slug to `geo/streets/packed.json`, repack, publish the 40 `q` files, `packidx.json`, the indexes, `geo/pack.json` and the 16 core packs.
+New street cities need no new artifact slots: add the slug to `geo/streets/index.json`, repack, then publish the 80 `q` files, `packidx.json`, the indexes, `geo/pack.json` and the 16 core packs (split into calls under 64 MiB and 256 paths).
 
 ## Next steps, in order of value
 

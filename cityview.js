@@ -169,7 +169,7 @@ const GEO = {}; let GEOIDX = null; let GEOPACK = null; const COREPACK = {}; let 
 window.__cvGEO = GEO;
 async function loadGeo(c) {
   if (GEO[c.n] !== undefined) return GEO[c.n];
-  try { if (!GEOIDX) GEOIDX = await fetch('geo/index.json').then(r => r.json()); const slug = GEOIDX[c.n]; if (slug && !GEOPACK) GEOPACK = await fetch('geo/pack.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  try { if (!GEOIDX) GEOIDX = await fetch('geo/index.json').then(r => r.json()); const slug = GEOIDX[c.n]; if (slug && !GEOPACK) GEOPACK = await fetchGzJson('geo/pack.json').catch(() => ({}));
     GEO[c.n] = slug ? (GEOPACK && GEOPACK[slug]) || await fetch('geo/' + slug + '.json').then(r => r.json()) : null; }
   catch (e) { GEO[c.n] = null; }
   return GEO[c.n];
@@ -190,7 +190,7 @@ async function loadCore(c) { // real building footprints of the centre (OpenStre
   if (CORE[c.n] !== undefined) return CORE[c.n];
   try { if (!COREIDX) COREIDX = await fetch('geo/core/index.json').then(r => r.ok ? r.json() : []); const slug = GEOIDX && GEOIDX[c.n];
     if (slug && COREIDX.includes(slug)) { const k = [...slug].reduce((t, ch) => t + ch.charCodeAt(0), 0) % 16;   // centre buildings come in 16 packs (tools/world/pack_geo.py)
-      const pk = COREPACK[k] || (COREPACK[k] = await fetch('geo/core/p' + k + '.json').then(r => r.json())); CORE[c.n] = pk[slug] || null; } else CORE[c.n] = null; }
+      const pk = COREPACK[k] || (COREPACK[k] = await fetchGzJson('geo/core/p' + k + '.json')); CORE[c.n] = pk[slug] || null; } else CORE[c.n] = null; }
   catch (e) { CORE[c.n] = null; }
   return CORE[c.n];
 }
@@ -198,8 +198,8 @@ async function loadStreets(c) {
   if (STREETS[c.n] !== undefined) return STREETS[c.n];
   try { if (!STIDX) STIDX = await fetch('geo/streets/index.json').then(r => r.ok ? r.json() : []); const slug = GEOIDX && GEOIDX[c.n];
     if (slug && STIDX.includes(slug)) { if (!STPACKIDX) STPACKIDX = await fetch('geo/streets/packidx.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
-      const k = STPACKIDX[slug];   // smaller cities share a file, geo/streets/q<k>.json (tools/world/pack_geo.py)
-      if (k === undefined) STREETS[c.n] = await fetch('geo/streets/' + slug + '.json').then(r => r.json());
+      const k = STPACKIDX[slug];   // cities share files, geo/streets/q<k>.json (tools/world/pack_geo.py)
+      if (k === undefined) STREETS[c.n] = null;   // every street city is packed (tools/world/pack_geo.py)
       else { const pk = STPACK[k] || (STPACK[k] = await fetchGzJson('geo/streets/q' + k + '.json')); STREETS[c.n] = pk[slug] || null; } }
     else STREETS[c.n] = null; }
   catch (e) { STREETS[c.n] = null; }
