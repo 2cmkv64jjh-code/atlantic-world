@@ -22,9 +22,12 @@ print('base', len(pack), 'core', sum(len(b) for b in B), [round(os.path.getsize(
 # streets: every city with a street plan goes into one of NB packs
 slugs = [s for s in json.load(open('geo/streets/index.json')) if os.path.exists(f'geo/streets/{s}.json')]; NB = 80
 Q = [dict() for _ in range(NB)]; idx = {}
-order = sorted(slugs, key=lambda s: -os.path.getsize(f'geo/streets/{s}.json')); size = [0] * NB
-for s in order:   # largest first into the emptiest bucket, so the files come out even
-    k = size.index(min(size)); Q[k][s] = json.load(open(f'geo/streets/{s}.json')); size[k] += os.path.getsize(f'geo/streets/{s}.json'); idx[s] = k
+# stable: a city keeps the pack it had (geo/streets/packidx.json), so adding one city changes one pack and the rest need no re-upload
+prev = json.load(open('geo/streets/packidx.json')) if os.path.exists('geo/streets/packidx.json') else {}
+order = sorted(slugs, key=lambda s: (s not in prev, -os.path.getsize(f'geo/streets/{s}.json'))); size = [0] * NB
+for s in order:   # kept cities first; new ones largest first into the emptiest bucket, so the files stay even
+    k = prev[s] if s in prev and prev[s] < NB else size.index(min(size))
+    Q[k][s] = json.load(open(f'geo/streets/{s}.json')); size[k] += os.path.getsize(f'geo/streets/{s}.json'); idx[s] = k
 for k, q in enumerate(Q): dump_gz(q, f'geo/streets/q{k}.json')
 json.dump(idx, open('geo/streets/packidx.json', 'w'), separators=(',', ':'))
 print('streets packed', len(idx), 'raw MB per pack', round(min(size) / 1e6, 1), '-', round(max(size) / 1e6, 1))
