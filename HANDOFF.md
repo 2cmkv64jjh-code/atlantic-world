@@ -36,7 +36,7 @@ The owner uses a phone: keep replies short, lead with the result, and say plainl
 - **City view styles:** regional palettes and places of worship (`site.reg`, `site.faith` in `cityview.js`): Mediterranean, northern, North American, Latin American, Islamic, Orthodox, East Asian, South Asian, African; regional palace and playhouse landmarks before about 1870 in East Asia, South Asia and the Islamic world. Every wonder has its own model.
 - **Real plans:** 145 cities with hand or OSM-traced plans in `PLANS`, plus 276 with dated parks and squares from Wikidata in `geo/plans.json` (sizes approximate). The other 270 have no dated entries on Wikidata.
 - **World map:** city models take regional colours and roofs before the steel age (`STY` in `updateCities`).
-- **Release check, 16 Dec (all passed, no page errors):** `tools/playtest.py` to 1937 ERRS []; `tools/techpace.py` clean to 2060 for all 37 nations; all 37 nations start and play a turn; all 55 battle scenes open; 24 random cities open across 1720–2050; `tools/anach.mjs` clean; phone first turns (`tools/first_turns_phone.py`) clean. Script: `/home/claude/scratch/release.py` is not kept; its steps are in README (16 Dec, "Finished").
+- **Release check, 16 Dec (all passed, no page errors):** `tools/playtest.py` to 1937 ERRS []; `tools/techpace.py` clean to 2060 for all 37 nations; all 37 nations start and play a turn; all 55 battle scenes open; 24 random cities open across 1720–2050; `tools/anach.mjs` clean; phone first turns (`tools/first_turns_phone.py`) clean. Nations, battles and cities: `PORT=<port> python3 tools/release_check.py` (about 15 minutes).
 
 ## How the game loads city data (matters for publishing)
 
@@ -56,7 +56,7 @@ Every planned item is done. What is left is optional:
 
 1. **Trailer frames** have never been viewed (its text and figures were checked): the owner should scrub it on its page; a cloud session can't load the Motion player.
 2. **Known approximations:** 1942 front lines are drawn from latitude and longitude limits; Sub-Saharan states before 1880 follow the source maps; a few small islands are lost at 61 km hexes (Indonesia shows 260 of 274 million); Wikidata park and square sizes are approximate.
-3. **If testers report something,** fix it, then rerun the release check (README, 16 Dec) and republish. The gallery picture is `thumb.jpg`; retake it after big visual changes.
+3. **If testers report something,** fix it, then rerun the release check (`tools/release_check.py`, `tools/playtest.py`, `tools/first_turns_phone.py`) and republish. The gallery picture is `thumb.jpg`; retake it after big visual changes.
 
 ## Testing recipe
 
