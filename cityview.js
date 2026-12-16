@@ -170,14 +170,14 @@ window.__cvGEO = GEO;
 async function loadGeo(c) {
   if (GEO[c.n] !== undefined) return GEO[c.n];
   if (!PLANS_MORE) { PLANS_MORE = await fetchGzJson('geo/plans.json').catch(() => ({})); for (const k in PLANS_MORE) if (!PLANS[k]) PLANS[k] = PLANS_MORE[k]; } // dated parks and squares for 276 more cities (tools/plans/wdpts.py)
-  try { if (!GEOIDX) GEOIDX = await fetch('geo/index.json').then(r => r.json()); const slug = GEOIDX[c.n]; if (slug && !GEOPACK) GEOPACK = await fetchGzJson('geo/pack.json').catch(() => ({}));
-    GEO[c.n] = slug ? (GEOPACK && GEOPACK[slug]) || await fetch('geo/' + slug + '.json').then(r => r.json()) : null; }
+  try { if (!GEOIDX) GEOIDX = await fetch(vq('geo/index.json')).then(r => r.json()); const slug = GEOIDX[c.n]; if (slug && !GEOPACK) GEOPACK = await fetchGzJson('geo/pack.json').catch(() => ({}));
+    GEO[c.n] = slug ? (GEOPACK && GEOPACK[slug]) || await fetch(vq('geo/' + slug + '.json')).then(r => r.json()) : null; }
   catch (e) { GEO[c.n] = null; }
   return GEO[c.n];
 }
 // a packed JSON file, either plain or {gz: base64 of gzipped JSON} (tools/world/pack_geo.py)
 async function fetchGzJson(url) {
-  const o = await fetch(url).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); });
+  const o = await fetch(vq(url)).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); });
   if (!o || typeof o.gz !== 'string') return o;
   const bin = atob(o.gz), buf = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
@@ -189,7 +189,7 @@ const STREETS = {}; let STIDX = null;
 let CORE = {}, COREIDX = null;
 async function loadCore(c) { // real building footprints of the centre (OpenStreetMap), used from 2000 on
   if (CORE[c.n] !== undefined) return CORE[c.n];
-  try { if (!COREIDX) COREIDX = await fetch('geo/core/index.json').then(r => r.ok ? r.json() : []); const slug = GEOIDX && GEOIDX[c.n];
+  try { if (!COREIDX) COREIDX = await fetch(vq('geo/core/index.json')).then(r => r.ok ? r.json() : []); const slug = GEOIDX && GEOIDX[c.n];
     if (slug && COREIDX.includes(slug)) { const k = [...slug].reduce((t, ch) => t + ch.charCodeAt(0), 0) % 16;   // centre buildings come in 16 packs (tools/world/pack_geo.py)
       const pk = COREPACK[k] || (COREPACK[k] = await fetchGzJson('geo/core/p' + k + '.json')); CORE[c.n] = pk[slug] || null; } else CORE[c.n] = null; }
   catch (e) { CORE[c.n] = null; }
@@ -197,8 +197,8 @@ async function loadCore(c) { // real building footprints of the centre (OpenStre
 }
 async function loadStreets(c) {
   if (STREETS[c.n] !== undefined) return STREETS[c.n];
-  try { if (!STIDX) STIDX = await fetch('geo/streets/index.json').then(r => r.ok ? r.json() : []); const slug = GEOIDX && GEOIDX[c.n];
-    if (slug && STIDX.includes(slug)) { if (!STPACKIDX) STPACKIDX = await fetch('geo/streets/packidx.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  try { if (!STIDX) STIDX = await fetch(vq('geo/streets/index.json')).then(r => r.ok ? r.json() : []); const slug = GEOIDX && GEOIDX[c.n];
+    if (slug && STIDX.includes(slug)) { if (!STPACKIDX) STPACKIDX = await fetch(vq('geo/streets/packidx.json')).then(r => r.ok ? r.json() : {}).catch(() => ({}));
       const k = STPACKIDX[slug];   // cities share files, geo/streets/q<k>.json (tools/world/pack_geo.py)
       if (k === undefined) STREETS[c.n] = null;   // every street city is packed (tools/world/pack_geo.py)
       else { const pk = STPACK[k] || (STPACK[k] = await fetchGzJson('geo/streets/q' + k + '.json')); STREETS[c.n] = pk[slug] || null; } }
@@ -2465,7 +2465,7 @@ function hud() {
     ${(() => { const ps = pp >= 0 ? polityStats(pp, y) : null; if (!ps || !ps.pop || popK <= 0) return '';
       const share = Math.min(1, popK * 1000 / ps.pop), n = Math.max(1, Math.round(1 / share)), lit = Math.max(1, Math.min(20, Math.round(share * 20)));
       const fig = on => `<svg viewBox="0 0 10 16" class="${on ? 'on' : ''}"><circle cx="5" cy="3.2" r="2.6"/><path d="M1 16 V9.5 Q1 6.8 5 6.8 Q9 6.8 9 9.5 V16 Z"/></svg>`;
-      return `<div class="sec">Citizens</div><div class="cv-pic"><div class="cv-pl"><span>${esc(c.n)}</span><b>${n <= 1 ? 'most' : '1 in ' + (n >= 100 ? fmtN(n) : n)} of ${esc(pdisplay(pp, y))}'s people</b></div><div class="cv-figs">${Array.from({ length: 20 }, (_, i) => fig(i < lit)).join('')}</div></div>`; })()}
+      return `<div class="sec">Citizens</div><div class="cv-pic"><div class="cv-pl"><span>${esc(cityName(c, y))}</span><b>${n <= 1 ? 'most' : '1 in ' + (n >= 100 ? fmtN(n) : n)} of ${esc(pdisplay(pp, y))}'s people</b></div><div class="cv-figs">${Array.from({ length: 20 }, (_, i) => fig(i < lit)).join('')}</div></div>`; })()}
     <div class="sec">Districts · click to visit</div><div class="districts">${c.d.map(d => { const D = DISTRICTS[d[0]] || [d[0], '#ccc'], on = d[1] <= y, lm = b.landmarks.find(l => l.k === d[0]); return `<span class="dchip${on ? '' : ' fut'}" style="--c:${D[1]}" ${on && lm ? `onclick="CityView.focus('${d[0]}')"` : ''}>${D[0]}<em>${on ? 'since ' : 'from '}${d[1]}</em></span>`; }).join('')}
     ${b.landmarks.filter(l => l.k === 'WONDER').map(l => `<span class="dchip" style="--c:#ffd166" onclick="CityView.focus('W:${l.w.id}')">★ ${esc(l.w.n)}</span>`).join('')}</div>
     <div class="sec">Population 1700–2060</div>${spark(yrs.map(yy => cityPop(c, yy) * 1000), yrs, y)}${worksHtml()}`;

@@ -348,8 +348,8 @@ function showEraIntro() {
   const e = eraIdx(state.year), [t, x] = ERA_INTRO[e], cap = capital(); state.eraSeen = e; saveGame();
   sfx('wonder'); if (window.Sound) Sound.year(state.year);
   $('#modal').className = 'modal open';
-  $('#modal').innerHTML = `<div class="card ev era"><div class="kicker">${state.year} · a new age</div><h2>${esc(t)}</h2><p>${esc(x)}</p>${cap ? `<p class="note">Your capital, ${esc(cap.n)}, now has ${fmtPop(cityPop(cap, state.year))} people. Go and see how it has changed — your own research and city works shape what you'll find.</p>` : ''}
-  <div class="choices">${cap ? `<button onclick="$('#modal').className='modal';window._resumeQueue=true;CityView.open(capital(),state.year)"><b>🏙 Visit ${esc(cap.n)}</b><em>walk the streets of ${state.year}</em></button>` : ''}<button onclick="nextEvent()"><b>Continue</b></button></div></div>`;
+  $('#modal').innerHTML = `<div class="card ev era"><div class="kicker">${state.year} · a new age</div><h2>${esc(t)}</h2><p>${esc(x)}</p>${cap ? `<p class="note">Your capital, ${esc(cityName(cap, state.year))}, now has ${fmtPop(cityPop(cap, state.year))} people. Go and see how it has changed — your own research and city works shape what you'll find.</p>` : ''}
+  <div class="choices">${cap ? `<button onclick="$('#modal').className='modal';window._resumeQueue=true;CityView.open(capital(),state.year)"><b>🏙 Visit ${esc(cityName(cap, state.year))}</b><em>walk the streets of ${state.year}</em></button>` : ''}<button onclick="nextEvent()"><b>Continue</b></button></div></div>`;
 }
 function nextEvent() {
   if (!state.queue.length && state.eraSeen != null && eraIdx(state.year) > state.eraSeen) return showEraIntro();
@@ -526,12 +526,12 @@ function workStatus(c, w) {
 function buildWork(name, id) { const c = CITIES.find(x => x.n === name), w = WORKS.find(x => x.id === id); if (!c || !w || !state) return false;
   const s = workStatus(c, w); if (!s.ok || state.prod < s.cost) return false;
   state.prod -= s.cost; (state.works[c.n] = state.works[c.n] || {})[w.id] = state.year; applyEff(w.eff);
-  toast(`🏗 ${w.n} built in ${c.n}`); logMsg(`Built ${w.n} in ${c.n}.`); saveGame(); refreshHUD(); return true; }
+  toast(`🏗 ${w.n} built in ${cityName(c, state.year)}`); logMsg(`Built ${w.n} in ${cityName(c, state.year)}.`); saveGame(); refreshHUD(); return true; }
 function showCities() {
   const cs = playerCities(state.year);
   let html = `<div class="kicker">Your cities · ${state.year}</div><h2 class="title">City Works</h2><div class="sub">⚒ ${state.prod.toFixed(1)} stored</div><p class="note">Open one of your cities to see it in 3D and build there. Works pay off in yields <i>and</i> change how the city looks.</p><div class="list">`;
   for (const c of cs.slice(0, 40)) { const n = state.works[c.n] ? Object.keys(state.works[c.n]).length : 0;
-    html += `<button onclick="closePanel&&closePanel();CityView.open(CITIES.find(x=>x.n===${JSON.stringify(c.n).replace(/"/g, '&quot;')}),state.year)">🏙 ${esc(c.n)}<span>${fmtPop(cityPop(c, state.year))}${n ? ' · ' + n + ' works' : ''}</span></button>`; }
+    html += `<button onclick="closePanel&&closePanel();CityView.open(CITIES.find(x=>x.n===${JSON.stringify(c.n).replace(/"/g, '&quot;')}),state.year)">🏙 ${esc(cityName(c, state.year))}<span>${fmtPop(cityPop(c, state.year))}${n ? ' · ' + n + ' works' : ''}</span></button>`; }
   openPanel(html + '</div>');
 }
 function showNation() {
