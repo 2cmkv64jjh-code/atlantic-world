@@ -11,8 +11,8 @@ A Civilization-style strategy game of the whole world, 1700–2060, built from r
 | Thing | Location |
 |---|---|
 | Repo (public) | `2cmkv64jjh-code/atlantic-world`, branch `main`, at the latest commit |
-| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797438567-2b1a`, 144 of 512 files, about 130 of 256 MiB |
-| Tester page (no account needed) | https://2cmkv64jjh-code.github.io/atlantic-world/ — refresh with `sh tools/publish_pages.sh` from `main` |
+| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797455050-8777`, 144 of 512 files, about 130 of 256 MiB |
+| Tester page (no account needed) | https://2cmkv64jjh-code.github.io/atlantic-world/ — refresh with `sh tools/publish_pages.sh` from `main` (it stamps script and data URLs with content hashes via `tools/stamp_build.py`, so returning players get changes at once) |
 | Trailer (Motion artifact) | https://claude.ai/artifact/UyqNaQNhVk4uiTAx1fWci5 (slug `e296348a-cd84-4428-92ee-8e6614e16e62`); content is in its database (`modules/*`, `assets/*`) |
 | Long handoff log | Claude Doc `CwThKCEjgde1yhYRGx2UKK` (append-only log of every round) |
 | Feedback email (public, in the game) | Forehandg@icloud.com |
@@ -56,7 +56,7 @@ Every planned item is done. What is left is optional:
 
 1. **Trailer frames** have never been viewed (its text and figures were checked): the owner should scrub it on its page; a cloud session can't load the Motion player.
 2. **Known approximations:** the 1942 front is a traced line of mid-November positions at 61 km hexes; Africa between the 1830 and 1878 source maps has only the main dated changes (Egyptian Sudan, Oyo, Liberia, Boer republics); Wikidata park and square sizes are approximate. Cities have era names (`HISTNAMES` in engine.js); add more there.
-3. **Live claude.ai page not checked in a real browser:** the built-in browser needs a claude.ai sign-in only the owner can do.
+3. **Live claude.ai page not checked in a real browser:** the built-in browser needs a claude.ai sign-in only the owner can do. The tester page was checked in the owner's real browser on 16 Dec (loads, atlas runs, era names show).
 4. **If testers report something,** fix it, then rerun the release check (`tools/release_check.py`, `tools/playtest.py`, `tools/first_turns_phone.py`) and republish. The gallery picture is `thumb.jpg`; retake it after big visual changes.
 
 ## Testing recipe

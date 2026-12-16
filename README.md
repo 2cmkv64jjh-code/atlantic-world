@@ -736,3 +736,4 @@ The map now covers the whole world, and the game has 37 playable nations.
 
 - The GitHub Pages copy is now cache-proof: `tools/publish_pages.sh` runs `tools/stamp_build.py`, which adds `?v=<content hash>` to every script in `index.html` and a `<meta name="build">` hash over the data files. `vq()` in engine.js adds that stamp to data fetches (grid, series, geo packs). A browser fetches a file again exactly when it changed. The claude.ai artifact is served under a new address on each publish and is not stamped (`vq()` does nothing there).
 - Era city names now also show in the city view's Citizens row, the "Your cities" list, the "Visit your capital" button on new-age cards, and the message when a work is built.
+- Checks: release check 0 errors; phone first turns clean; a Japan game in 1700 lists Edo. The tester page was opened in the owner's real browser after publishing: era names (Constantinople, Smyrna, Danzig, Kiev, Tiflis) show in 1700.
