@@ -34,7 +34,7 @@ The owner uses a phone: keep replies short, lead with the result, and say plainl
 - **Map:** Equal Earth projection, 569 × 286 hexes of 61 km. 37 playable nations, 691 cities, 430 events, 146 great people, 55 battle scenes, 82+ border snapshots including a 1942 Axis-occupation snapshot.
 - **Cities:** all 691 have real coast, rivers and outline. 690 have real streets, 689 real centre buildings. Only La Paz (Mexico) still uses generated streets (BBBike's `LaPaz` is Bolivia).
 - **City view styles:** regional palettes and places of worship (`site.reg`, `site.faith` in `cityview.js`): Mediterranean, northern, North American, Latin American, Islamic, Orthodox, East Asian, South Asian, African; palace and playhouse landmarks before about 1870 in Asia.
-- **Checks that passed on the current build:** `tools/playtest.py` to 1937 ERRS []; `tools/techpace.py` clean to 2060 for all 37 nations (Indonesia not rerun after the home-territory fix); all 37 nations start; all 55 battle scenes open.
+- **Checks that passed on the current build:** `tools/playtest.py` to 1937 ERRS []; `tools/techpace.py` clean to 2060 for all 37 nations (Indonesia rerun 16 Dec); all 37 nations start; all 55 battle scenes open.
 
 ## How the game loads city data (matters for publishing)
 
@@ -51,10 +51,9 @@ New street cities need no new artifact slots: add the slug to `geo/streets/index
 ## Next steps, in order of value
 
 1. **La Paz (Mexico) streets** (optional): needs a custom extract under another name than `LaPaz`.
-2. **Trailer:** the rendered stills have never been viewed. Counts in it: 37 nations, 691 cities, 55 battles, 430 events, 146 great people. Capture script: `tools/trailer_capture3.py`.
-3. **Indonesia pacing rerun** (`PORT=<port> python3 tools/techpace.py IDN`).
-4. **Art and accuracy ideas not started:** regional city models on the world map; named parks and squares for the new real-street cities (`tools/plans/`); government landmarks for the Islamic world before 1870; a gallery thumbnail for the artifact (none is generated automatically now).
-5. **Known approximations:** 1942 front lines are drawn from latitude and longitude limits; Sub-Saharan states before 1880 follow the source maps; a few small islands are lost at 61 km hexes (Indonesia shows 260 of 274 million).
+2. **Trailer:** its text and figures were checked against the game on 16 Dec ("Walk 690 real cities" fixed), but its frames have still never been viewed: the Motion player (`artifact-type/app.js`, 7 MB) cannot be fetched into a cloud session, so the owner should scrub it on its page. Capture script for new screenshots: `tools/trailer_capture3.py`.
+3. **Art and accuracy ideas not started:** regional city models on the world map; named parks and squares for the new real-street cities (`tools/plans/`); government landmarks for the Islamic world before 1870; a gallery thumbnail for the artifact (none is generated automatically now).
+4. **Known approximations:** 1942 front lines are drawn from latitude and longitude limits; Sub-Saharan states before 1880 follow the source maps; a few small islands are lost at 61 km hexes (Indonesia shows 260 of 274 million).
 
 ## Testing recipe
 
