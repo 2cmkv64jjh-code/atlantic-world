@@ -750,3 +750,9 @@ The map now covers the whole world, and the game has 37 playable nations.
 - Tel Aviv is Jaffa before 1909, and Islamabad is Rawalpindi before 1961 (the series before then is the twin city's).
 - Audit of founding years: every other city with people before its modern founding stands on an older town (old Stevenage, Shenzhen market town, Kinshasa village, Baotou, Honolulu), so those stay.
 - Checks: release check 0 errors; phone first turns clean; playtest to 1937 ERRS [].
+
+## Battle maps: names placed clear of each other; trailer stills retaken (21 Dec 2026)
+
+- Battle maps (`battleview.js`) now place labels instead of stamping them: every unit flag and label drawn in a frame is recorded, place names (towns, ridges, woods, rivers, seas) go after the flags and step off any flag that would hide them, and each unit's name tries below, above, right and left of its flag and takes the first spot that covers nothing. Before, Waterloo showed "Uxbridge" over "Grand battery" and HOUGOUMONT under a flag; Gettysburg hid Cemetery Ridge and Little Round Top; Normandy hid Pointe du Hoc and Sainte-Mère-Église.
+- The trailer was viewed for the first time, rendered in the real viewer with its own database and pictures: all seven scenes play, 36 seconds. Its map stills were from before the era names, so `tools/trailer_capture4.py` retook them (Constantinople, Edo, Peking, Canton, Madras, Calcutta, Bombay, Bangalore, Saigon now show), along with the two Waterloo stills with the new label placement; the new pictures replaced the old ones in the trailer.
+- Checks: release check 0 errors; every phase of all 55 battles steps without errors.
