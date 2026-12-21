@@ -757,3 +757,9 @@ The map now covers the whole world, and the game has 37 playable nations.
 - The trailer was viewed for the first time, rendered in the real viewer with its own database and pictures: all seven scenes play, 36 seconds. Its map stills were from before the era names, so `tools/trailer_capture4.py` retook them (Constantinople, Edo, Peking, Canton, Madras, Calcutta, Bombay, Bangalore, Saigon now show), along with the two Waterloo stills with the new label placement; the new pictures replaced the old ones in the trailer.
 - Checks: release check 0 errors; every phase of all 55 battles steps without errors.
 - The live claude.ai game (all 144 published files, fingerprints matching the repo) was opened in the real artifact viewer: the title screen and 3D map draw with no errors. The viewer revealed the page itself rather than on the game's own ready signal, so there may be a short wait before it appears.
+
+## Works without WebGL; battle place names stay on the map (21 Dec 2026)
+
+- Some browsers have WebGL switched off (blocked graphics drivers, older devices). The game used to throw at startup there and again on the 3D button or a city walk. Now view3d.js checks for WebGL first (`HAS_GL`): without it the game stays on its 2D map, the 3D button is greyed out with a tooltip, and opening a city says that walking the city needs WebGL instead of failing. Tested with WebGL off in Chrome: atlas, 3D button, city, Waterloo, a new France game and the history flight (2D) all run with no errors.
+- Battle place names are kept inside the map's edges (Sainte-Mère-Église ran off the left side on a phone). Checked on a 390-pixel phone screen for Waterloo, Gettysburg and Normandy.
+- Checks: release check 0 errors; phone first turns clean.

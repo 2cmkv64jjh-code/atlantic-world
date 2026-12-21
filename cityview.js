@@ -2486,8 +2486,9 @@ function focus(k) { const lm = k.startsWith('W:') ? built.landmarks.find(l => l.
 
 // ---------- open / close ----------
 async function open(c, y) {
+  if (window.HAS_GL === false) { window.toast ? toast(`🏙 ${cityName(c, y || view.year)}: walking the city needs WebGL, which this browser has switched off.`) : console.warn('Walking the city needs WebGL.'); return; }
   try { window.Sound && Sound.fx('whoosh'); } catch (e) {}
-  if (!R3) init();
+  if (!R3) { try { init(); } catch (e) { console.warn('city view unavailable:', e && e.message); window.toast && toast('Walking the city needs WebGL, which this browser has switched off.'); return; } }
   overlay.classList.add('open'); document.body.classList.add('cv-open'); overlay.querySelector('#cv-card').innerHTML = '<div class="kicker">Loading the city…</div>'; { const yy = Math.round(y || view.year); overlay.querySelector('#cv-year').textContent = yy; overlay.querySelector('#cv-slider').value = yy; }
   await loadGeo(c); await loadStreets(c); await loadCore(c);
   city = c; year = Math.round(y || view.year); active = true; overlay.classList.add('open'); document.body.classList.add('cv-open');

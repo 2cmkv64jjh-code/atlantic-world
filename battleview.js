@@ -41,7 +41,8 @@
   let BOX = null, DEFER = null; const over = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
   function placeLabel(t, x, y, opt) { g.font = `${opt.it ? 'italic ' : ''}${opt.b ? '700' : '600'} ${Math.max(8, sc * (opt.s || 1.7))}px ${opt.f || 'Cinzel, Georgia, serif'}`; const tw = g.measureText(t).width, th = Math.max(8, sc * (opt.s || 1.7)), al = opt.al || 'center', cx0 = al === 'center' ? x : al === 'right' || al === 'end' ? x - tw / 2 : x + tw / 2;
     const C = [[0, 0], [0, th * 1.3], [0, -th * 1.3], [tw * .35, th * 1.3], [-tw * .35, th * 1.3], [0, th * 2.4], [0, -th * 2.4]];
-    let best = C[0], bs = 1e18; for (const [dx, dy] of C) { const cx = cx0 + dx, cy = y + dy, r = [cx - tw / 2 - 2, cy - th * .6, cx + tw / 2 + 2, cy + th * .6]; let s = 0; for (const q of BOX) s += over(r, q); if (s < bs) { bs = s; best = [dx, dy]; } if (!s) break; }
+    const m = sc * 1.2 + 6, lo = tw / 2 + m, hi = W - tw / 2 - m, fit = v => hi > lo ? Math.min(hi, Math.max(lo, v)) : W / 2;
+    let best = C[0], bs = 1e18; for (let [dx, dy] of C) { dx = fit(cx0 + dx) - cx0; const cx = cx0 + dx, cy = y + dy, r = [cx - tw / 2 - 2, cy - th * .6, cx + tw / 2 + 2, cy + th * .6]; let s = 0; for (const q of BOX) s += over(r, q); if (s < bs) { bs = s; best = [dx, dy]; } if (!s) break; }
     label(t, x + best[0], y + best[1], opt); }
   function unitLabel(t, px, py, w, h, opt) { if (!t) return; g.font = `600 ${Math.max(8, sc * opt.s)}px ${opt.f}`; const tw = g.measureText(t).width, th = Math.max(8, sc * opt.s), d = sc * 1.35;
     const C = [[px, py + h * .5 + d], [px, py - h * .5 - d], [px + w * .5 + tw / 2 + sc * .8, py], [px - w * .5 - tw / 2 - sc * .8, py], [px, py + h * .5 + d + th * 1.1], [px, py - h * .5 - d - th * 1.1]];
