@@ -34,8 +34,19 @@
     for (let i = 0; i < 2600; i++) { q.fillStyle = `rgba(${rnd() < .5 ? '120,90,40' : '255,250,230'},${(rnd() * .05).toFixed(3)})`; q.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 3); }
     for (let i = 0; i < 26; i++) { q.strokeStyle = `rgba(110,80,40,${(0.02 + rnd() * .03).toFixed(3)})`; q.lineWidth = 1 + rnd() * 2; q.beginPath(); const y0 = rnd() * h; q.moveTo(0, y0); q.bezierCurveTo(w * .3, y0 + rnd() * 30 - 15, w * .6, y0 + rnd() * 30 - 15, w, y0 + rnd() * 20 - 10); q.stroke(); }
     const v = q.createRadialGradient(w / 2, h / 2, h * .35, w / 2, h / 2, h * .95); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(90,60,20,.38)'); q.fillStyle = v; q.fillRect(0, 0, w, h); return c; }
-  function label(t, x, y, opt = {}) { if (!t) return; g.font = `${opt.it ? 'italic ' : ''}${opt.b ? '700' : '600'} ${Math.max(8, sc * (opt.s || 1.7))}px ${opt.f || 'Cinzel, Georgia, serif'}`; g.textAlign = opt.al || 'center'; g.textBaseline = 'middle';
-    g.lineWidth = Math.max(2.5, sc * .5); g.strokeStyle = opt.halo || 'rgba(236,224,196,.92)'; g.lineJoin = 'round'; g.strokeText(t, x, y); g.fillStyle = opt.c || '#4a3418'; g.fillText(t, x, y); }
+  function label(t, x, y, opt = {}) { if (!t) return; if (DEFER) { DEFER.push([t, x, y, opt]); return; } g.font = `${opt.it ? 'italic ' : ''}${opt.b ? '700' : '600'} ${Math.max(8, sc * (opt.s || 1.7))}px ${opt.f || 'Cinzel, Georgia, serif'}`; g.textAlign = opt.al || 'center'; g.textBaseline = 'middle';
+    g.lineWidth = Math.max(2.5, sc * .5); g.strokeStyle = opt.halo || 'rgba(236,224,196,.92)'; g.lineJoin = 'round'; g.strokeText(t, x, y); g.fillStyle = opt.c || '#4a3418'; g.fillText(t, x, y);
+    if (BOX) { const w = g.measureText(t).width, hh = Math.max(8, sc * (opt.s || 1.7)), al = opt.al || 'center', x0 = al === 'center' ? x - w / 2 : al === 'right' || al === 'end' ? x - w : x; BOX.push([x0 - 2, y - hh * .6, x0 + w + 2, y + hh * .6]); } }
+  // labels and unit flags drawn this frame, so a unit's name can be moved off anything it would cover
+  let BOX = null, DEFER = null; const over = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  function placeLabel(t, x, y, opt) { g.font = `${opt.it ? 'italic ' : ''}${opt.b ? '700' : '600'} ${Math.max(8, sc * (opt.s || 1.7))}px ${opt.f || 'Cinzel, Georgia, serif'}`; const tw = g.measureText(t).width, th = Math.max(8, sc * (opt.s || 1.7)), al = opt.al || 'center', cx0 = al === 'center' ? x : al === 'right' || al === 'end' ? x - tw / 2 : x + tw / 2;
+    const C = [[0, 0], [0, th * 1.3], [0, -th * 1.3], [tw * .35, th * 1.3], [-tw * .35, th * 1.3], [0, th * 2.4], [0, -th * 2.4]];
+    let best = C[0], bs = 1e18; for (const [dx, dy] of C) { const cx = cx0 + dx, cy = y + dy, r = [cx - tw / 2 - 2, cy - th * .6, cx + tw / 2 + 2, cy + th * .6]; let s = 0; for (const q of BOX) s += over(r, q); if (s < bs) { bs = s; best = [dx, dy]; } if (!s) break; }
+    label(t, x + best[0], y + best[1], opt); }
+  function unitLabel(t, px, py, w, h, opt) { if (!t) return; g.font = `600 ${Math.max(8, sc * opt.s)}px ${opt.f}`; const tw = g.measureText(t).width, th = Math.max(8, sc * opt.s), d = sc * 1.35;
+    const C = [[px, py + h * .5 + d], [px, py - h * .5 - d], [px + w * .5 + tw / 2 + sc * .8, py], [px - w * .5 - tw / 2 - sc * .8, py], [px, py + h * .5 + d + th * 1.1], [px, py - h * .5 - d - th * 1.1]];
+    let best = C[0], bs = 1e18; for (const [cx, cy] of C) { const r = [cx - tw / 2 - 2, cy - th * .6, cx + tw / 2 + 2, cy + th * .6]; let s = 0; for (const q of BOX) s += over(r, q); if (r[0] < 4 || r[2] > W - 4 || r[1] < 4 || r[3] > H - 4) s += 1e6; if (s < bs) { bs = s; best = [cx, cy]; } if (!s) break; }
+    label(t, best[0], best[1], opt); }
   function terrain(T) { for (const t of T) { const k = t[0];
       if (k === 'sea') { const [, x, y, w, h, n] = t; g.fillStyle = 'rgba(96,142,170,.5)'; g.fillRect(X(x), Y(y), w * sc, h * sc); g.strokeStyle = 'rgba(60,100,130,.35)'; g.lineWidth = 1;
         for (let yy = y + 2; yy < y + h; yy += 3.2) { g.beginPath(); for (let xx = x; xx <= x + w; xx += 2) { const py = Y(yy + Math.sin(xx * .9 + yy + tick * .6) * .35); xx === x ? g.moveTo(X(xx), py) : g.lineTo(X(xx), py); } g.stroke(); }
@@ -67,11 +78,11 @@
       else if (ty === 'p') { g.moveTo(-w * .3, h * .12); g.quadraticCurveTo(-w * .15, -h * .3, 0, h * .12); g.quadraticCurveTo(w * .15, -h * .3, w * .3, h * .12); g.stroke(); } }
     if (gone) { g.strokeStyle = '#3a2a16'; g.lineWidth = Math.max(1.5, sc * .3); g.beginPath(); g.moveTo(-w * .6, h * .7); g.lineTo(w * .6, -h * .7); g.stroke(); // struck from the map
       g.fillStyle = '#fbf8ef'; g.strokeStyle = '#3a2a16'; g.lineWidth = 1; g.beginPath(); g.moveTo(w * .3, -h * .6); g.lineTo(w * .3, -h * 1.5); g.lineTo(w * .78, -h * 1.25); g.lineTo(w * .3, -h * 1.02); g.fill(); g.stroke(); } // white flag
-    g.restore(); g.globalAlpha = gone ? .6 : 1; label(U[2], px, py + h * .5 + sc * 1.35, { s: 1.35, c: gone ? '#6d675c' : '#2c1e0c', f: 'Inter, system-ui, sans-serif' }); g.globalAlpha = 1; }
+    g.restore(); BOX.push([px - w * .6, py - h * .6, px + w * .6, py + h * .6]); return [U[2], px, py, w, h, gone]; }
   function arrow(x0, y0, x1, y1, col, f, a) { const d = Math.hypot(x1 - x0, y1 - y0); if (d < 1.5) return; const mx = (x0 + x1) / 2 + (y1 - y0) * .14, my = (y0 + y1) / 2 - (x1 - x0) * .14, q = t => [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * mx + t * t * x1, (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * my + t * t * y1];
     g.strokeStyle = col; g.fillStyle = col; g.globalAlpha = a; g.lineWidth = Math.max(2, sc * .55); g.lineCap = 'round'; g.beginPath(); for (let i = 0; i <= 16; i++) { const [x, y] = q(i / 16 * f); i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); } g.stroke();
     const [ex, ey] = q(f), [bx, by] = q(Math.max(0, f - .08)), an = Math.atan2(ey - by, ex - bx), r = sc * 1.5; g.beginPath(); g.moveTo(X(ex) + Math.cos(an) * r, Y(ey) + Math.sin(an) * r); g.lineTo(X(ex) + Math.cos(an + 2.5) * r, Y(ey) + Math.sin(an + 2.5) * r); g.lineTo(X(ex) + Math.cos(an - 2.5) * r, Y(ey) + Math.sin(an - 2.5) * r); g.fill(); g.globalAlpha = 1; }
-  function draw() { if (!g) return; g.setTransform(DPRb, 0, 0, DPRb, 0, 0); g.drawImage(paper, 0, 0, W, H); terrain(info.t || []);
+  function draw() { if (!g) return; g.setTransform(DPRb, 0, 0, DPRb, 0, 0); g.drawImage(paper, 0, 0, W, H); BOX = []; DEFER = []; terrain(info.t || []); const places = DEFER; DEFER = null;
     const e = ease(Math.min(1, u)), cur = [];
     for (const U of info.u) { const a = posOf(U, Math.max(0, ph - 1)), b = posOf(U, ph); cur.push([U, a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, u >= 1 ? b[2] : (a[2] === 'x' ? 'x' : null), a, b]); }
     if (ph > 0) for (const [U, , , , a, b] of cur) { if (a[2] === 'x') continue; arrow(a[0], a[1], b[0], b[1], b[2] ? 'rgba(70,60,50,1)' : info.s[U[0]][1], e, b[2] ? .35 : .55); }
@@ -79,7 +90,9 @@
     if (ph > 0 && u > .35) for (let i = 0; i < cur.length; i++) for (let j = i + 1; j < cur.length; j++) { const A = cur[i], C = cur[j]; if (A[0][0] === C[0][0] || A[3] === 'x' || C[3] === 'x') continue; const d = Math.hypot(A[1] - C[1], A[2] - C[2]); if (d > 11) continue;
         const mx = (A[1] + C[1]) / 2, my = (A[2] + C[2]) / 2, k = (i * 7 + j * 13) % 10; for (let n = 0; n < 4; n++) { const t = (tick * .5 + n / 4 + k * .1) % 1; g.fillStyle = `rgba(90,84,76,${(.34 * (1 - t)).toFixed(3)})`; g.beginPath(); g.arc(X(mx + Math.sin(n * 2.1 + k) * 2.2 + t * 1.5), Y(my + Math.cos(n * 1.7 + k) * 1.4 - t * 3), sc * (.8 + t * 1.8), 0, 6.2832); g.fill(); }
         if (Math.sin(tick * 11 + k * 3) > .55) { g.fillStyle = 'rgba(255,170,60,.95)'; g.beginPath(); const r = sc * .9; for (let n = 0; n < 10; n++) { const a = n / 10 * 6.2832, rr = n % 2 ? r * .45 : r; n ? g.lineTo(X(mx) + Math.cos(a) * rr, Y(my) + Math.sin(a) * rr) : g.moveTo(X(mx) + Math.cos(a) * rr, Y(my) + Math.sin(a) * rr); } g.fill(); } }
-    for (const [U, x, y, fl] of cur) unit(U, x, y, fl, u < 1);
+    const names = []; for (const [U, x, y, fl] of cur) names.push(unit(U, x, y, fl, u < 1));
+    for (const [t, x, y, opt] of places) placeLabel(t, x, y, opt);
+    for (const [t, px, py, w, h, gone] of names) { g.globalAlpha = gone ? .6 : 1; unitLabel(t, px, py, w, h, { s: 1.35, c: gone ? '#6d675c' : '#2c1e0c', f: 'Inter, system-ui, sans-serif' }); } g.globalAlpha = 1; BOX = null;
     // compass and border
     g.strokeStyle = '#4a3418'; g.fillStyle = '#4a3418'; g.lineWidth = 1.4; const cx = W - sc * 5, cy = sc * 6; g.beginPath(); g.moveTo(cx, cy + sc * 2.4); g.lineTo(cx, cy - sc * 2.4); g.moveTo(cx - sc * .9, cy - sc * 1.2); g.lineTo(cx, cy - sc * 2.6); g.lineTo(cx + sc * .9, cy - sc * 1.2); g.stroke(); label('N', cx, cy - sc * 3.8, { s: 1.7 });
     g.strokeStyle = 'rgba(74,52,24,.8)'; g.lineWidth = 2; g.strokeRect(5, 5, W - 10, H - 10); g.lineWidth = .8; g.strokeRect(9, 9, W - 18, H - 18);
