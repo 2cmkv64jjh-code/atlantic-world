@@ -112,11 +112,11 @@ function signTrade(pid) { const c = Math.round(civicCost(state.year) * 0.6); if 
 function signAlliance(pid) { const c = civicCost(state.year); if (state.cul < c || rel(pid) < 60 || (state.allies || []).length >= 2) return;
   state.cul -= c; (state.allies = state.allies || []).push(pid); shiftRel(pid, 10); logMsg(`Alliance with ${pdisplay(pid, state.year)}.`); afterAction('🛡 Alliance', `${esc(pdisplay(pid, state.year))} is now your ally: +3 stability, and a quarter of its strength joins your wars.`); }
 function endPact(kind, pid) { state[kind] = (state[kind] || []).filter(a => a !== pid); shiftRel(pid, -8); saveGame(); refreshHUD(); showDiplomacy(); }
-function afterAction(title, msg) { saveGame(); refreshHUD(); $('#modal').className = 'modal open'; $('#modal').innerHTML = `<div class="card"><h2>${title}</h2><p>${msg}</p><div class="row"><button class="btn gold" onclick="$('#modal').className='modal';showDiplomacy()">Continue</button></div></div>`; }
+function afterAction(title, msg) { saveGame(); refreshHUD(); $('#modal').className = 'modal open'; $('#modal').innerHTML = `<div class="card pic">${sceneFor(/War|Victory|Defeat|Invasion|front/i.test(title + msg) ? 'war' : 'hall', /War|Victory|Defeat|Invasion|front/i.test(title + msg) ? 'storm' : 'gold', state.year, title, POLITY_COLORS[state.nat.codes[0]])}<h2>${title}</h2><p>${msg}</p><div class="row"><button class="btn gold" onclick="$('#modal').className='modal';showDiplomacy()">Continue</button></div></div>`; }
 function confirmWar(pid) {
   const wp = warPlan(pid), name = pdisplay(pid, state.year);
   $('#modal').className = 'modal open';
-  $('#modal').innerHTML = `<div class="card"><div class="kicker">${state.year}</div><h2>Declare war on ${esc(name)}?</h2>
+  $('#modal').innerHTML = `<div class="card pic">${sceneFor('war', 'dusk', state.year, name, POLITY_COLORS[state.nat.codes[0]])}<div class="kicker">${state.year}</div><h2>Declare war on ${esc(name)}?</h2>
   <p>Your strength <b>${wp.mp.toFixed(0)}</b> vs theirs <b>${wp.ep.toFixed(0)}</b>. Chance of victory: <b>${Math.round(wp.p * 100)}%</b>.</p>
   <p>Win: ${wp.annex ? '<b>annex them entirely</b>' : `take about <b>${wp.n}</b> border tiles`}. Lose: your army is destroyed and you may cede land. Either way: −2% to −4% economy, stability falls, neighbours turn wary and sanctions follow.</p>
   <p class="note">This is your timeline, not history: the real borders no longer apply to the tiles that change hands.</p>
@@ -257,7 +257,7 @@ function specialDef(e) {
 function showSpecial() {
   const e = state.squeue[0], d = specialDef(e);
   $('#modal').className = 'modal open';
-  $('#modal').innerHTML = `<div class="card ev"><div class="kicker">${state.year} · ${d.kick}</div><h2>${d.title}</h2><p>${d.text}</p>
+  $('#modal').innerHTML = `<div class="card ev pic">${sceneTag(d.title + ' ' + d.kick, d.text, state.year, POLITY_COLORS[state.nat.codes[0]])}<div class="kicker">${state.year} · ${d.kick}</div><h2>${d.title}</h2><p>${d.text}</p>
   <div class="choices">${d.ch.map((c, j) => `<button onclick="resolveSpecial(${j})"><b>${c.t}</b>${c.hist ? '<span class="hist">★ What really happened</span>' : ''}<em>${c.em}</em></button>`).join('')}</div>
   ${e.hx ? `<button class="btn ghost" onclick="previewRegion(${JSON.stringify(e.hx)})">👁 Show the land on the map</button>` : ''}</div>`;
 }
