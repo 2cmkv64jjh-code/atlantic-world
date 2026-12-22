@@ -58,7 +58,7 @@ function range(s, o = {}) { const { d = 2000, w = 900, h = 400, u0 = -1.5, u1 = 
 // gulls and other birds against the sky
 const birds = (s, n, u, d, h, c = '#e9ecec', k = 1) => { const r = s.r, l = []; for (let i = 0; i < n; i++) { const [x, z] = at(s, r(...u), r(...d)), y = r(...h), a = r(TAU), f = r(-.2, .5); for (const q of [-1, 1]) l.push(limb([x, y, z], [x + cos(a) * q * .55 * k, y + f * .5 * k, z + sin(a) * q * .55 * k], .05 * k, .02 * k, c, 4), limb([x + cos(a) * q * .55 * k, y + f * .5 * k, z + sin(a) * q * .55 * k], [x + cos(a) * q * 1.05 * k, y + f * .25 * k, z + sin(a) * q * 1.05 * k], .03 * k, .008 * k, '#7f8486', 4)); } s.add(l); };
 // a bank of mist low over land or water
-const mist = (s, n, u, d, h, sz, a = .3, c = '#eef1f0') => { const r = s.r; for (let k = 0; k < n; k++) { const [x, z] = at(s, r(...u), r(...d)); s.puff(x, r(...h), z, sz * r(.7, 1.4), c, a * r(.5, 1), 0, r(1.6, 2.8), 0); } };
+const mist = (s, n, u, d, h, sz, a = .3, c = '#eef1f0') => { const r = s.r; for (let k = 0; k < n; k++) { const [x, z] = at(s, r(...u), r(...d)); s.puff(x, r(...h), z, sz * r(.7, 1.4), c, a * .42 * r(.5, 1), 0, r(1.6, 2.8), 0); } };
 // boats: name of a thing, [u, d], heading, size, colour
 const boat = (s, n, u, d, a, k = 1, y = 0) => { const [x, z] = at(s, u, d); s.thing(n, x, z, ahead(s) + a, k, 0, y); return [x, z]; };
 const steam = (s, u, d, a, k = 1, c = '#4a4644') => { const [x, z] = boat(s, 'steamer', u, d, a, k); s.plume(x, 14 * k, z, 1.0 * k, 17 * k, c, .5); };
@@ -241,3 +241,5 @@ const eaves2 = (w, h, d, c, x, y, z) => kit.eaves(w, h, d, c, x, y, z, 0, { up: 
 SCN.wonder = s => { const f = W[s.q.v]; if (!f) throw new Error('no scene for ' + s.q.v); f(s); };
 export const names = Object.keys(W);
 export { W, won, fit, at, open };
+// what the pictures of inventions and laws (tech_scenes.js) build with as well
+export const H = { ASP, seen, uOf, face, ahead, blocks, frame, stroll, ride, lampRow, treesAt, woods, lawnY, path, strip2, jet, foam, range, birds, mist, boat, steam, ship3, paddler, skiff, sheep, cow, deer, puffs, trackOn, rail3, room3, polish, astro, dwell, grove, relief, cfg, tune };

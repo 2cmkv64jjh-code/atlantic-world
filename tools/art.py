@@ -2,11 +2,11 @@
 """Renders the pictures the title screen, the choice of nation and the guided flight show at once, with the game's own stage.js.
 
     python3 -m http.server 8765 &          # in the repo root
-    python3 tools/art.py title|nations|tour|wonders [name ...]
+    python3 tools/art.py title|nations|tour|wonders|techs [name ...]
 
 They are kept in art/ as WebP: the same pictures the game would draw itself, made here in good time and at a high quality.
 """
-import asyncio, base64, json, os, sys
+import asyncio, base64, json, os, re, sys
 from playwright.async_api import async_playwright
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -75,7 +75,54 @@ async def wonders(only, chrome='/usr/bin/google-chrome', w=1080, h=600):
     line = ' '.join('%s:%g:%g' % (k, *focus[k]) for k in keys)
     open(js, 'w').write(t[:a] + "const WART = '" + line + "';" + t[z:])
 
+async def techs(only, chrome='/usr/bin/google-chrome', w=640, h=384):
+    """one picture for every technology, policy and work, and all of them small on two sheets"""
+    from PIL import Image
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=chrome, args=GL)
+        pg = await b.new_page()
+        pg.on('pageerror', lambda e: print('error', str(e)[:300]))
+        pg.set_default_timeout(280000)
+        await pg.goto('http://localhost:8765/tools/art.html')
+        await pg.wait_for_function("document.title==='ready'")
+        keys = await pg.evaluate('TECH_KEYS')
+        for i, k in enumerate(keys):
+            if only and not any(o == k or o == k.split('.')[0] for o in only):
+                continue
+            if i % 12 == 11:  # a fresh page now and then, or the memory fills up
+                await pg.reload()
+                await pg.wait_for_function("document.title==='ready'")
+            u = await pg.evaluate('([k,w,h])=>shotTech(k,w,h,1.5,.82)', [k, w, h])
+            raw = base64.b64decode(u.split(',', 1)[1])
+            open(os.path.join(OUT, 't_' + k.replace('.', '_') + '.webp'), 'wb').write(raw)
+            print(k, len(raw) // 1024, 'KB', flush=True)
+        await b.close()
+    # the small ones, 300 by 180, nine across: inventions on one sheet, policies and works on the other
+    text = open(os.path.join(ROOT, 'content.js')).read()
+    ids = re.findall(r"id: '(\w+)'", text[text.index('const TECHS'):text.index('const CIVICS')])
+    first = [k for k in ids if k in keys]
+    rest = [k for k in keys if k not in first]
+    tw, th, n = 300, 180, 9
+    for name, l in (('techs', first), ('works', rest)):
+        sheet = Image.new('RGB', (tw * n, th * ((len(l) + n - 1) // n)))
+        for i, k in enumerate(l):
+            m = Image.open(os.path.join(OUT, 't_' + k.replace('.', '_') + '.webp')).convert('RGB')
+            sheet.paste(m.resize((tw, th), Image.LANCZOS), (i % n * tw, i // n * th))
+        sheet.save(os.path.join(OUT, name + '.webp'), quality=80, method=6)
+        print(name + '.webp', len(l), os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'KB')
+    # what the game needs to know of them, kept in techart.js
+    js = os.path.join(ROOT, 'techart.js')
+    t = open(js).read()
+    for var, l in (('TECH_SHEET', first), ('WORK_SHEET', rest)):
+        a = t.index('const %s = \'' % var)
+        z = t.index("';", a) + 2
+        t = t[:a] + "const %s = '%s';" % (var, ' '.join(l)) + t[z:]
+    open(js, 'w').write(t)
+
 if __name__ == '__main__':
+    if sys.argv[1] == 'techs':
+        asyncio.run(techs(sys.argv[2:]))
+        sys.exit()
     if sys.argv[1] == 'wonders':
         asyncio.run(wonders(sys.argv[2:]))
         sys.exit()
