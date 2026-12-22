@@ -465,20 +465,20 @@ function showResearch() {
   for (const [, en] of eras) { const ts = byEra[en]; if (!ts) continue; html += `<div class="sec">${en}</div><div class="techs">`;
     for (const t of ts) { const done = state.techs[t.id], av = techAvail(t), c = techCost(t), turns = Math.ceil(Math.max(0, c - (state.research === t.id ? state.sci : 0)) / Math.max(0.01, y.sci));
       const cls = done ? (done.pioneer ? 'done pio' : 'done') : av ? (state.research === t.id ? 'av cur' : 'av') : 'lock';
-      html += `<button class="tech ${cls} t-${t.t}" ${av ? `onclick="state.research='${t.id}';coachMark('r');showResearch();refreshHUD()"` : ''}><b>${esc(t.n)}</b><span>${t.proj ? 'projected ' : ''}${t.y}${done ? (done.pre ? ' · known' : ` · yours ${done.y}`) : av ? ` · ${turns} turn${turns === 1 ? '' : 's'}` : ' · needs ' + t.req.filter(r => !state.techs[r]).map(r => TECHS.find(x => x.id === r).n).join(', ')}</span><em>${esc(t.d)}</em></button>`; }
+      html += `<button class="tech ${cls} t-${t.t}" ${av ? `onclick="state.research='${t.id}';coachMark('r');showResearch();refreshHUD()"` : ''}><i class="ic">${iconFor(t.id)}</i><b>${esc(t.n)}</b><span>${t.proj ? 'projected ' : ''}${t.y}${done ? (done.pre ? ' · known' : ` · yours ${done.y}`) : av ? ` · ${turns} turn${turns === 1 ? '' : 's'}` : ' · needs ' + t.req.filter(r => !state.techs[r]).map(r => TECHS.find(x => x.id === r).n).join(', ')}</span><em>${esc(t.d)}</em></button>`; }
     html += '</div>'; }
   openPanel(html, 'wide');
 }
 function showCivics() {
   const t = state.year, cost = civicCost(t), sl = slots(t);
   let html = `<div class="kicker">Civics · ${t}</div><h2 class="title">Government & Policy</h2><div class="sub">♪ ${state.cul.toFixed(0)} culture · ${state.civics.length}/${sl} policy slots · adopting costs ${cost} culture</div>`;
-  html += `<div class="sec">Active</div><div class="civics">${state.civics.map(id => { const c = CIVICS.find(x => x.id === id); return `<div class="civic on"><b>${esc(c.n)}</b><em>${civEffText(c.eff)}</em><span>${esc(c.d)}</span><button onclick="dropCivic('${id}')">Repeal</button></div>`; }).join('') || '<i>No policies yet.</i>'}</div>`;
-  const cultHTML = `<div class="sec">Cultural works</div><p class="note">Spend culture as often as you like; each repeat costs more.</p><div class="civics">${CULT.map(w => { const c = cultCost(w), k = (state.cult || {})[w.id] || 0; return `<div class="civic"><b>${esc(w.n)}</b><em>${cultText(w)}</em><span>${esc(w.d)}${k ? ` Done ${k}×.` : ''}</span><button ${state.cul >= c ? '' : 'disabled'} onclick="doCult('${w.id}')">${c} ♪</button></div>`; }).join('')}</div>`;
+  html += `<div class="sec">Active</div><div class="civics">${state.civics.map(id => { const c = CIVICS.find(x => x.id === id); return `<div class="civic on wi"><i class="ic">${iconFor(id)}</i><b>${esc(c.n)}</b><em>${civEffText(c.eff)}</em><span>${esc(c.d)}</span><button onclick="dropCivic('${id}')">Repeal</button></div>`; }).join('') || '<i>No policies yet.</i>'}</div>`;
+  const cultHTML = `<div class="sec">Cultural works</div><p class="note">Spend culture as often as you like; each repeat costs more.</p><div class="civics">${CULT.map(w => { const c = cultCost(w), k = (state.cult || {})[w.id] || 0; return `<div class="civic wi"><i class="ic">${iconFor(w.id)}</i><b>${esc(w.n)}</b><em>${cultText(w)}</em><span>${esc(w.d)}${k ? ` Done ${k}×.` : ''}</span><button ${state.cul >= c ? '' : 'disabled'} onclick="doCult('${w.id}')">${c} ♪</button></div>`; }).join('')}</div>`;
   if (state.civics.length >= sl) html += cultHTML;
   html += `<div class="sec">Available policies</div><div class="civics">`;
   for (const c of CIVICS) { if (state.civics.includes(c.id)) continue; const unl = t >= c.y, grpTaken = c.grp && state.civics.some(id => CIVICS.find(x => x.id === id).grp === c.grp);
     const can = unl && !grpTaken && state.civics.length < sl && state.cul >= cost;
-    html += `<div class="civic ${unl ? '' : 'lock'}"><b>${esc(c.n)}${c.proj ? ' <small>(projected)</small>' : ''}</b><em>${civEffText(c.eff)}</em><span>${esc(c.d)}${unl ? '' : ` Unlocks ${c.y}.`}${grpTaken ? ' Conflicts with your current ' + c.grp + ' policy.' : ''}</span>${unl ? `<button ${can ? '' : 'disabled'} onclick="adoptCivic('${c.id}')">Adopt</button>` : ''}</div>`; }
+    html += `<div class="civic wi ${unl ? '' : 'lock'}"><i class="ic">${iconFor(c.id)}</i><b>${esc(c.n)}${c.proj ? ' <small>(projected)</small>' : ''}</b><em>${civEffText(c.eff)}</em><span>${esc(c.d)}${unl ? '' : ` Unlocks ${c.y}.`}${grpTaken ? ' Conflicts with your current ' + c.grp + ' policy.' : ''}</span>${unl ? `<button ${can ? '' : 'disabled'} onclick="adoptCivic('${c.id}')">Adopt</button>` : ''}</div>`; }
   html += '</div>'; if (state.civics.length < sl) html += cultHTML;
   openPanel(html, 'wide');
 }
@@ -506,11 +506,11 @@ function showBuild() { coachMark('b');
   let html = `<div class="kicker">Production · ${state.year}</div><h2 class="title">Wonders & Projects</h2><div class="sub">⚒ ${fmtP(state.prod)} stored · +${fmtP(y.prod)} per turn</div>
 `;
   html += `<div class="sec">National Projects</div><div class="civics">`;
-  for (const p of PROJECTS) { const c = projectCost(p); html += `<div class="civic"><b>${esc(p.n)}</b><em>${esc(p.d)}</em><span>Completed ${state.projects[p.id] || 0}×${p.id === 'army' ? ` · army strength ${Math.round(state.army || 0)}` : ''}</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildProject('${p.id}')">Build · ${fmtP(c)} ⚒</button></div>`; }
+  for (const p of PROJECTS) { const c = projectCost(p); html += `<div class="civic wi"><i class="ic">${iconFor(p.id)}</i><b>${esc(p.n)}</b><em>${esc(p.d)}</em><span>Completed ${state.projects[p.id] || 0}×${p.id === 'army' ? ` · army strength ${Math.round(state.army || 0)}` : ''}</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildProject('${p.id}')">Build · ${fmtP(c)} ⚒</button></div>`; }
   html += `</div><div class="sec">World Wonders</div><p class="note">Rivals finish wonders on their real completion dates. Build one first and it's yours, standing in your capital. Wonders from your own nation's history wait for you.</p><div class="civics">`;
   const list = WONDERS.filter(w => !state.wonders[w.id]).sort((a, b) => a.y - b.y);
   for (const w of list) { const av = wonderAvail(w), c = wonderCost(w), mine = w.by.some(x => state.nat.codes.includes(x));
-    html += `<div class="civic ${av ? '' : 'lock'}"><b>★ ${esc(w.n)}</b><em>${bonusText(w.b)}</em><span>${esc(w.d)} ${mine ? 'Part of your history.' : `Rivals finish it in ${w.y}${w.proj ? ' (projected)' : ''}.`}${w.tech && !state.techs[w.tech] ? ` Needs ${TECHS.find(t => t.id === w.tech).n}.` : ''}</span>
+    html += `<div class="civic wo ${av ? '' : 'lock'}"><canvas class="wpic" data-w="${w.id}" data-y="${w.y}" width="264" height="176" aria-hidden="true"></canvas><b>★ ${esc(w.n)}</b><em>${bonusText(w.b)}</em><span>${esc(w.d)} ${mine ? 'Part of your history.' : `Rivals finish it in ${w.y}${w.proj ? ' (projected)' : ''}.`}${w.tech && !state.techs[w.tech] ? ` Needs ${TECHS.find(t => t.id === w.tech).n}.` : ''}</span>
     ${av ? `<button ${state.prod >= c ? '' : 'disabled'} onclick="buildWonder('${w.id}')">Build · ${fmtP(c)} ⚒</button>` : ''}</div>`; }
   { const L = lineOptions(); html += `</div><div class="sec">Railways, motorways & air routes</div><p class="note">Lay your own lines between your cities, or open air routes from them to big cities anywhere. Each adds production like the real network, and trains, traffic and airliners run on it.${networkBonus(state.year) >= 0.12 - 1e-9 ? ' <b>Your network already adds the most it can (+12%)</b>, so new lines now only add to the map.' : ''}</p><div class="civics">`;
     html += L.length ? L.map(o => { const c = lineCost(o.kind, o.A, o.B); return `<div class="civic"><b>${NET_ICON[o.kind]} ${LINE_KIND[o.kind].n}: ${esc(o.A.n)}–${esc(o.B.n)}</b><em>+${(NET_PROD[o.kind] * 100).toFixed(2)}% production</em><span>${Math.round(o.d)} tiles${o.abroad ? ' · international' : ''} · links ${fmtN(cityPop(o.A, state.year) * 1000)} and ${fmtN(cityPop(o.B, state.year) * 1000)} people</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildLine('${o.kind}','${o.A.n.replace(/'/g, "\\'")}','${o.B.n.replace(/'/g, "\\'")}')">Build · ${fmtP(c)} ⚒</button></div>`; }).join('')
@@ -518,7 +518,7 @@ function showBuild() { coachMark('b');
     html += (state.customNet || []).length ? `<p class="note">Built so far: ${state.customNet.map(c => NET_ICON[c.kind] + ' ' + esc(c.a) + '–' + esc(c.b) + ' (' + c.y + ')').join(' · ')}</p>` : ''; }
   html += `</div><div class="sec">City Works</div><p class="note">Build parks, universities, stations, stadiums and skylines in individual cities — open a city to build there.</p><div class="list"><button onclick="showCities()">🏙 Choose a city<span>${worksBuilt()} works built</span></button>`;
   const owned = WONDERS.filter(w => state.wonders[w.id]);
-  html += `</div><div class="sec">Completed wonders</div><div class="list">${owned.map(w => `<button onclick="showWonder(WONDERS[${WONDERS.indexOf(w)}])">★ ${esc(w.n)}<span>${state.wonders[w.id].who === 'player' ? 'yours' : 'rival'} · ${state.wonders[w.id].y}</span></button>`).join('') || '<i>None yet</i>'}</div>`;
+  html += `</div><div class="sec">Completed wonders</div><div class="list">${owned.map(w => `<button class="wob" onclick="showWonder(WONDERS[${WONDERS.indexOf(w)}])"><canvas class="wpic" data-w="${w.id}" data-y="${state.year}" width="168" height="104" aria-hidden="true"></canvas>★ ${esc(w.n)}<span>${state.wonders[w.id].who === 'player' ? 'yours' : 'rival'} · ${state.wonders[w.id].y}</span></button>`).join('') || '<i>None yet</i>'}</div>`;
   openPanel(html, 'wide');
 }
 // ---------- lay your own railways and motorways between your cities ----------
@@ -542,10 +542,12 @@ function buildLine(kind, a, b) { const A = CITIES.find(c => c.n === a), B = CITI
   state.prod -= c; (state.customNet = state.customNet || []).push({ a, b, kind, y: state.year }); netCache = null; sfx('wonder');
   mark(state.year, 'pol', `${LINE_KIND[kind].n} ${a}–${b}`); logMsg(`${NET_ICON[kind]} You built the ${LINE_KIND[kind].n.toLowerCase()} ${esc(a)}–${esc(b)}.`); toast(`${NET_ICON[kind]} ${LINE_KIND[kind].n} ${esc(a)}–${esc(b)} opens`);
   saveGame(); refreshHUD(); if (typeof draw === 'function') draw(); showBuild(); }
+// the finished wonder is shown in all its glory for a few seconds; it never blocks a tap
+function wonderSplash(w) { document.querySelectorAll('.wsplash').forEach(n => n.remove()); const d = document.createElement('div'); d.className = 'wsplash'; d.setAttribute('role', 'status'); d.innerHTML = `<canvas class="wpic" data-w="${w.id}" data-y="${state.year}" width="960" height="480"></canvas><div class="ws-t"><span>${state.year} · World Wonder completed</span><b>${esc(w.n)}</b></div>`; document.body.appendChild(d); setTimeout(() => d.classList.add('go'), 4600); setTimeout(() => d.remove(), 5400); }
 function buildWonder(id) { const w = WONDERS.find(x => x.id === id), c = wonderCost(w); if (state.prod < c) return; state.prod -= c; const cap = capital();
   state.wonders[id] = { who: 'player', y: state.year, wx: cap ? cap.x + R * 0.9 : w.x, wy: cap ? cap.y - R * 0.6 : w.yy };
   sfx('wonder'); mark(state.year, 'won', w.n + (state.year < w.y ? ` (${w.y - state.year} years early)` : ''));
-  toast(`★ You completed ${w.n}!`); logMsg(`Completed ${theN(w.n)}${state.year < w.y ? `, ${w.y - state.year} years ahead of history` : ''}.`); saveGame(); showBuild(); refreshHUD(); draw(); }
+  wonderSplash(w); toast(`★ You completed ${w.n}!`); logMsg(`Completed ${theN(w.n)}${state.year < w.y ? `, ${w.y - state.year} years ahead of history` : ''}.`); saveGame(); showBuild(); refreshHUD(); draw(); }
 function buildProject(id) { const p = PROJECTS.find(x => x.id === id), c = projectCost(p); if (state.prod < c) return; state.prod -= c; state.projects[id] = (state.projects[id] || 0) + 1;
   if (p.eff.ready) { state.ready = 1; state.army = (state.army || 0) + 0.3 * basePow(yields().st.gdp); } else applyEff(p.eff); toast(`⚒ ${p.n} complete`); logMsg(`Completed ${p.n}.`); saveGame(); showBuild(); refreshHUD(); }
 // ---------- city works (built from a city's 3D view) ----------

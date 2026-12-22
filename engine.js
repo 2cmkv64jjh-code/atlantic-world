@@ -348,7 +348,7 @@ function nationReal(nat, t) { return realOfHexes(nationHexesC(nat, t), nat, t, '
 function nationCities(nat, t) { const hs = new Set(nationHexesC(nat, t)); return CITIES.filter(c => hs.has(c.h) && cityPop(c, t) > 0).sort((a, b) => cityPop(b, t) - cityPop(a, t)); }
 
 // ===================== FORMAT =====================
-const fmtN = v => v >= 1e9 ? (v / 1e9).toFixed(v >= 1e10 ? 1 : 2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(v >= 1e8 ? 0 : v >= 1e7 ? 1 : 2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + 'K' : Math.round(v) + '';
+const fmtN = v => v >= 999.5e6 ? (v / 1e9).toFixed(v >= 1e10 ? 1 : 2) + 'B' : v >= 999500 ? (v / 1e6).toFixed(v >= 1e8 ? 0 : v >= 1e7 ? 1 : 2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + 'K' : Math.round(v) + '';
 const fmt$ = v => '$' + (v >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? (v / 1e9).toFixed(v >= 1e11 ? 0 : 1) + 'B' : (v / 1e6).toFixed(0) + 'M');
 const fmtPc = v => '$' + Math.round(v).toLocaleString('en-US');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -545,13 +545,15 @@ function drawNow() {
       g.fillStyle = 'rgba(14,20,32,.78)'; g.strokeStyle = 'rgba(212,175,55,.8)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, z, 0, 7); g.fill(); g.stroke();
       drawIcon(g, IC[kind], x, y, z * 1.25, '#f6dc9a'); }
     g.textBaseline = 'alphabetic'; }
-  // wonders
-  const t = view.year, wl = [];
-  for (const w of WONDERS) { const own = wonderOwner(w, t); if (!own) continue; const L = wonderXY(w), x = L[0] * s - ox, y = L[1] * s - oy; if (x < -30 || y < -30 || x > VW + 30 || y > VH + 30) continue;
-    const z = Math.max(5, Math.min(11, s * 40)); g.fillStyle = own === 'player' ? '#ffd166' : '#e9dfc4'; g.strokeStyle = '#3a2a10'; g.lineWidth = 1.2;
-    g.beginPath(); for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 5, a2 = a + Math.PI / 5; g.lineTo(x + Math.cos(a) * z, y + Math.sin(a) * z); g.lineTo(x + Math.cos(a2) * z * .45, y + Math.sin(a2) * z * .45); } g.closePath(); g.fill(); g.stroke();
-    if (s > 0.22) { const ly = y + z + 11; if (!wl.some(p => Math.abs(p[0] - x) < 90 && Math.abs(p[1] - ly) < 12)) { wl.push([x, ly]); g.font = '600 10px Inter,system-ui'; g.fillStyle = '#ffe9a8'; g.textAlign = 'center'; g.fillText(w.n, x, ly); } } }
+  // wonders: a little portrait of each (drawn together with the towns, nearest last) beside its town once there is room, a gold medallion before that
+  const t = view.year, wl = [], perHex = {}, rs = R * s; flatWonders.length = 0;
+  for (const w of (drawNow.wo ||= [...WONDERS].sort((a, b) => b.y - a.y))) { const own = wonderOwner(w, t); if (!own || (w.until && t >= w.until) || s < .085) continue; const L = wonderXY(w); let x = L[0] * s - ox, y = L[1] * s - oy; if (x < -60 || y < -60 || x > VW + 60 || y > VH + 60) continue;
+    const sp = rs >= 7 && window.wonderSprite ? wonderSprite(w.id, t) : null, n = perHex[w.h] = (perHex[w.h] || 0) + 1, big = Math.max(26, Math.min(104, rs * 1.9)), town = CHEX[pickHex(...L)]; if (town && rs >= 7) { const a = [2.75, .38, 1.57, -2.6, -.5][(n - 1) % 5]; x += Math.cos(a) * rs * 1.02; y += Math.sin(a) * rs * .7 + rs * .16; }
+    if (sp && sp !== 1) flatWonders.push([y, () => { g.fillStyle = 'rgba(20,16,8,.28)'; g.beginPath(); g.ellipse(x + big * .04, y + big * .20, big * .36, big * .11, 0, 0, 7); g.fill(); if (own === 'player') { g.strokeStyle = 'rgba(255,214,110,.95)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, y + big * .19, big * .42, big * .15, 0, 0, 7); g.stroke(); } g.drawImage(sp, x - big / 2, y - big * .74, big, big); }]);
+    else { const z = Math.max(5, Math.min(9, s * 42)); g.beginPath(); g.arc(x, y, z + 1.4, 0, 7); g.fillStyle = '#1a1206'; g.fill(); const gr = g.createRadialGradient(x - z * .3, y - z * .4, z * .1, x, y, z); gr.addColorStop(0, '#fff3c4'); gr.addColorStop(.5, own === 'player' ? '#ffd166' : '#e3bd62'); gr.addColorStop(1, '#a8761c'); g.beginPath(); g.arc(x, y, z, 0, 7); g.fillStyle = gr; g.fill(); if (z > 5.5) drawIcon(g, 'wonder', x, y, z * 1.35, '#2a1a06'); }
+    if (s > 0.26) wl.push([w.n, x, y + (sp && sp !== 1 ? big * .26 : 12)]); }
   drawCities(g, s, ox, oy, t);
+  if (wl.length) { g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '600 10px Cinzel,Georgia,serif'; for (const [n, x, y] of wl) { const w = g.measureText(n).width + 10; if (cityBoxes.some(b => x - w / 2 < b[0] + b[2] && x + w / 2 > b[0] && y - 2 < b[1] + 16 && y + 14 > b[1])) continue; cityBoxes.push([x - w / 2, y, w]); g.lineWidth = 3; g.strokeStyle = 'rgba(24,16,4,.85)'; g.lineJoin = 'round'; g.strokeText(n, x, y + 10); g.fillStyle = '#ffe9a8'; g.fillText(n, x, y + 10); } }
   if (battleLabels.length) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 10px Cinzel, Georgia, serif'; battleLabels.sort((a, b) => b[4] - a[4]);
     for (const [txt, px, py, r] of battleLabels) { const w = g.measureText(txt).width + 12; let done = false;
       for (const dy of [r + 3, -r - 17, r + 19]) { const bx = px - w / 2, by = py + dy; if (cityBoxes.some(b => bx < b[0] + b[2] && bx + w > b[0] && by < b[1] + 16 && by + 14 > b[1])) continue;
@@ -562,9 +564,9 @@ function drawNow() {
 }
 function uiBoxes() { // the on-screen interface, so map names are never drawn underneath it (shared with the 3D labels' rule)
   const out = []; for (const el of document.querySelectorAll('#layers button, #top > *, .side, #ride, .lens, #bottom > :not(#lenses), .zoom, #toasts > *, #start > * > *')) { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue; const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push([r.left - 4, r.top - 4, r.right + 4, r.bottom + 4]); } return out; }
-const battleLabels = []; let cityBoxes = [];
+const battleLabels = [], flatWonders = []; let cityBoxes = [];
 function drawCities(g, s, ox, oy, t) {
-  const list = []; for (const c of CITIES) { const p = cityPop(c, t); if (p >= 1) list.push([c, p]); }
+  for (const w of flatWonders) w[1](); const list = []; for (const c of CITIES) { const p = cityPop(c, t); if (p >= 1) list.push([c, p]); }
   list.sort((a, b) => b[1] - a[1]);
   const placed = []; cityBoxes = placed; const showN = s < 0.06 ? 14 : s < 0.1 ? 30 : s < 0.2 ? 70 : 200;
   const vis = [], si = snapIndex(t), cr = g.canvas.getBoundingClientRect(), ui = uiBoxes().map(b => [b[0] - cr.left, b[1] - cr.top, b[2] - cr.left, b[3] - cr.top]);
@@ -639,7 +641,10 @@ function flyTo(x, y, s) { if (view.is3D && window.V3) return V3.flyTo(x, y); con
   (function step(now) { const u = Math.min(1, (now - t0) / dur), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; cam.x = sx + (x - sx) * e; cam.y = sy + (y - sy) * e; cam.s = ss + ((s || ss) - ss) * e; clampCam(); drawNow(); if (u < 1) requestAnimationFrame(step); })(t0); }
 
 // ===================== PANELS =====================
-function openPanel(html, cls) { const p = $('#panel'); p.innerHTML = `<button class="x" onclick="closePanel()" aria-label="Close">×</button>` + html; p.className = 'panel open ' + (cls || ''); p.scrollTop = 0; }
+// a painted strip heads the main panels, in the look of the year
+const PANEL_ART = { Research: ['study', 'gold'], Civics: ['hall', 'gold'], Production: ['industry', 'dusk'], Diplomacy: ['crowd', 'dusk'], 'Your cities': ['skyline', 'dawn'], 'Council of Advisors': ['throne', 'gold'], 'The World': ['port', 'dawn'], 'City View': ['skyline', 'clear'], Explorer: ['port', 'clear'], Menu: ['port', 'dawn'] };
+function panelArt(html) { const m = /<div class="kicker">([^<·]*)/.exec(html.slice(0, 400)), k = m && m[1].trim(), a = PANEL_ART[k] || (k && PANEL_ART[k.replace(/ \d+$/, '')]); if (!a || typeof sceneFor !== 'function') return ''; const y = Math.round(view.year); return `<div class="pban">${sceneFor(y > 1955 && a[0] === 'throne' ? 'hall' : a[0], y > 2030 && a[0] === 'skyline' ? 'neon' : a[1], y, k + Math.floor(y / 25))}</div>`; }
+function openPanel(html, cls) { const p = $('#panel'), art = panelArt(html); if (art) cls = (cls || '') + ' hasban'; html = art + html; p.innerHTML = `<button class="x" onclick="closePanel()" aria-label="Close">×</button>` + html; p.className = 'panel open ' + (cls || ''); p.scrollTop = 0; }
 function closePanel() { $('#panel').className = 'panel'; view.sel = null; view.highlight = view.playerHexes || null; draw(); }
 function spark(values, years, markYear, opts = {}) {
   const w = opts.w || 300, h = opts.h || 70, pad = 4; const vmax = Math.max(...values.flat().filter(v => v != null)) || 1, vmin = opts.log ? Math.max(1e-9, Math.min(...values.flat().filter(v => v > 0))) : 0;
@@ -691,7 +696,7 @@ function showHex(i) {
 }
 function showWonder(w) {
   const own = wonderOwner(w, view.year);
-  openPanel(`<div class="kicker">World Wonder · ${w.proj ? 'projected ' : ''}${w.y}</div><h2 class="title">★ ${esc(w.n)}</h2><div class="sub">${esc(w.d)}</div>
+  openPanel(`<canvas class="wpic" data-w="${w.id}" data-y="${Math.round(view.year)}" width="720" height="400" role="img" aria-label="${esc(w.n)}"></canvas><div class="kicker">World Wonder · ${w.proj ? 'projected ' : ''}${w.y}</div><h2 class="title">★ ${esc(w.n)}</h2><div class="sub">${esc(w.d)}</div>
   <div class="sec">Effect</div><p>${bonusText(w.b)}</p><p class="note">${own === 'player' ? 'Built by you.' : 'Built in real history by ' + w.by.map(c => eraName(c, w.y)).join(' & ') + '.'}</p>`);
 }
 function bonusText(b) { const o = []; if (b.cul) o.push(`+${b.cul} culture/turn`); if (b.sci) o.push(`+${Math.round(b.sci * 100)}% science`); if (b.g) o.push(`+${b.g}% economy/turn`); if (b.stab) o.push(`+${b.stab} stability`); if (b.prod) o.push(`+${Math.round(b.prod * 100)}% production`); if (b.pop) o.push(`+${b.pop}% population/turn`); if (b.le) o.push(`+${b.le} life exp./turn`); if (b.lit) o.push(`+${b.lit} literacy/turn`); return o.join(' · ') || '—'; }

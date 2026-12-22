@@ -2480,10 +2480,11 @@ function worksHtml() {
   try { if (typeof mode === 'undefined' || mode !== 'campaign' || !state || typeof WORKS === 'undefined') return '';
     if (!playerCities(state.year).includes(city)) return `<div class="sec">City works</div><div class="note">Not one of your cities in ${state.year}.</div>`;
     if (Math.abs(year - state.year) > 4) return `<div class="sec">City works</div><div class="note">Return to ${state.year} to build here.</div>`;
+    const ic = w => typeof iconFor === 'function' ? `<i class="ic">${iconFor(w.id)}</i>` : '';
     return `<div class="sec">City works · ⚒ ${fmtP(state.prod)} stored</div><div class="works">` + WORKS.map(w => { const st = workStatus(city, w);
-      if (st.built) return `<div class="wk done"><b>✓ ${esc(w.n)}</b><em>built ${st.built}</em></div>`;
-      if (st.lock) return `<div class="wk lock"><b>${esc(w.n)}</b><em>${esc(st.lock)}</em></div>`;
-      return `<div class="wk"><b>${esc(w.n)}</b><em>${esc(w.d)}</em><button ${state.prod >= st.cost ? '' : 'disabled'} onclick="CityView.buildHere('${w.id}')">Build · ${fmtP(st.cost)} ⚒</button></div>`; }).join('') + '</div>';
+      if (st.built) return `<div class="wk done">${ic(w)}<b>✓ ${esc(w.n)}</b><em>built ${st.built}</em></div>`;
+      if (st.lock) return `<div class="wk lock">${ic(w)}<b>${esc(w.n)}</b><em>${esc(st.lock)}</em></div>`;
+      return `<div class="wk">${ic(w)}<b>${esc(w.n)}</b><em>${esc(w.d)}</em><button ${state.prod >= st.cost ? '' : 'disabled'} onclick="CityView.buildHere('${w.id}')">Build · ${fmtP(st.cost)} ⚒</button></div>`; }).join('') + '</div>';
   } catch (e) { return ''; } }
 function buildHere(id) { if (!city || typeof buildWork !== 'function') return; if (buildWork(city.n, id)) { setYear(year); const w = WORKS.find(x => x.id === id); const lm = { park: null }[id]; overlay.querySelector('#cv-notes').dataset.focus = 'Built: ' + w.n; hudNotes(); } }
 function hudNotes() { const el = overlay.querySelector('#cv-notes'), f = el.dataset.focus; el.innerHTML = (f ? `<div class="cv-focus">📍 ${esc(f)}</div>` : '') + `<div class="kicker">What you're seeing</div>` + [...new Set(built.notes)].map(n => `<div>· ${esc(n)}</div>`).join('') + `<div class="note">Generated from this city's real population, districts and geography for ${year}. ${built.realStreets ? 'Streets and blocks follow today\'s real plan (map data © OpenStreetMap contributors); the buildings on them are illustrative.' : 'Buildings and street layout are illustrative, not a survey.'}</div>`; }
