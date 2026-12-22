@@ -179,7 +179,8 @@ const LAND_POL = /* glsl */`
   vec3 land = landColor(), landRaw = land; float yy = vWp.y, dW = 9., dH = 9.; bool lit = false; ivec2 hc = ivec2(vHx + .5); vec4 ed = texelFetch(uEdge, hc, 0); bool lakeH = vLake > .15, dryS = lakeH ? vLake > .549 : yy > ${SEA.toFixed(1)}; ivec2 hw = ed.a > .35 || dryS ? wander(vWp.xz, hc, mix(.26, 1., smoothstep(.10, .62, uFar)), dW, dH, lit) : hc; vec4 pc = texelFetch(uPol, hw, 0); vec3 pcl = pow(pc.rgb, vec3(2.2)); pcl = max(vec3(0.), mix(vec3(dot(pcl, vec3(.3, .59, .11))), pcl, 1.12));
   float lvl = ${SEA.toFixed(1)}, onLand = ed.a > .35 || dryS && pc.a > .01 ? 1. : 0.;
   // beach and sea bed
-  float up = yy - lvl; if (!lakeH) { float bn = texture2D(uNoise, vWp.xz / uR * .8).r; float beach = 1. - smoothstep(.5, 2.1 + bn, up); vec3 sand = vec3(.70, .60, .40) * (.8 + .35 * bn); land = mix(land, sand, beach * .85); land = mix(land, vec3(.09, .27, .31), smoothstep(.0, -3., up)); land = mix(land, vec3(.01, .06, .11), smoothstep(-3., -10., up)); }
+  float up = yy - lvl; vec3 fc = cross(dFdy(vWp), dFdx(vWp)); float sd = up / max(length(fc.xz) / max(abs(fc.y), 1e-6), .035) / (1. + 2.2 * uFar); // how far inland, in the plane, by the slope of the ground here
+  if (!lakeH) { float bn = texture2D(uNoise, vWp.xz / uR * .8).r; float beach = 1. - smoothstep(1.2, 5.5 + 3.5 * bn, sd); vec3 sand = vec3(.70, .60, .40) * (.8 + .35 * bn); land = mix(land, sand, beach * .85); land = mix(land, vec3(.09, .27, .31), smoothstep(.0, -3., up)); land = mix(land, vec3(.01, .06, .11), smoothstep(-3., -10., up)); }
   float lum = dot(land, vec3(.3, .59, .11)); float px = max(fwidth(vLoc.x), fwidth(vLoc.y));
   float d1 = 9., d2 = 9., dg = 9.; int cm = int(ed.g * 255. + .5);
   for (int k = 0; k < 6; k++) { float a = float(k) * 1.0471976; float d = .8660254 - dot(vLoc, vec2(cos(a), sin(a))); dg = min(dg, d); } d1 = dW; if (!lakeH) d2 = max(0., yy - lvl) * .16;
@@ -201,7 +202,7 @@ const LAND_POL = /* glsl */`
   // the player's country: a golden line along its frontiers and shores, and a glow within
   if (lit && onLand > .5) { float dh = min(dH, d2 * 1.5), w2 = max(.055, px * 1.9), lu = .45 + 1.6 * dot(land, vec3(.3, .59, .11)), gl2 = 1. - smoothstep(0., .62, dh); land = mix(land, vec3(1., .66, .16) * lu, .42 * gl2 * gl2); land = mix(land, vec3(1., .74, .24), .96 * (1. - smoothstep(w2 * .7, w2, dh))); }
   // surf where the ground meets the sea
-  if (!lakeH) { float t1 = texture2D(uNoise, vWp.xz / uR * 1.1 + vec2(uTime * .02, 0.)).r, s1 = .28 + .22 * sin(uTime * .9 + t1 * 9.); float fo = smoothstep(-.75, -.1, up) * (1. - smoothstep(s1, s1 + .45, up)); land = mix(land, vec3(.86, .93, .95), fo * .75 * (.45 + .8 * t1)); }
+  if (!lakeH) { float t1 = texture2D(uNoise, vWp.xz / uR * 1.1 + vec2(uTime * .02, 0.)).r, s1 = .5 + .7 * sin(uTime * .9 + t1 * 9.); float fo = smoothstep(-3.2, -.7, sd) * (1. - smoothstep(s1, s1 + 1.3, sd)); land = mix(land, vec3(.86, .93, .95), fo * .80 * (.35 + .95 * t1)); }
   float cs = smoothstep(.50, .78, texture2D(uNoise, vWp.xz / uR * .0105 + vec2(uTime * .0011, uTime * .0004)).r); land *= 1. - .26 * cs; // cloud shadows drift over
   diffuseColor.rgb = land;
 `;
