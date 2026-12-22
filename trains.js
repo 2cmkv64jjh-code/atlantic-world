@@ -13,7 +13,7 @@ function axle(r, z, c, n = 12, o = {}) { const l = [rod([-.78, r, z], [.78, r, z
 const bufferB = (z, d, w = 2.3, y = 1.05, c = '#a8261c') => [bx(w, .30, .10, c, 0, y, z), ...[-.86, .86].flatMap(x => [rod([x, y, z], [x, y, z + d * .34], .10, .085, BLACK, 9), rod([x, y, z + d * .34], [x, y, z + d * .39], .19, .19, IRON, 14)]), rod([0, y, z], [0, y - .12, z + d * .22], .05, .05, IRON, 6)];
 const lampF = (x, y, z, r = .13, c = BLACK) => [rod([x, y, z - .16], [x, y, z + .06], r, r, c, 12), rod([x, y, z + .06], [x, y, z + .075], r * .82, r * .82, '#ffe9b0', 12), bx(r * .7, r * .8, r * .7, c, x, y + r * 1.15, z - .05)];
 const rail3 = (pts, c, r = .018) => pts.slice(1).map((p, i) => rod(pts[i], p, r, r, c, 5));
-const coalHeap = (w, l, y, z) => Array.from({ length: 34 }, (_, k) => { const a = (k * .618) % 1, b = (k * .382 + .1) % 1; return ball(.24, k % 3 ? '#1a1a1b' : '#2a2a2c', (a - .5) * w * .8, y + .2 * (1 - Math.abs(a - .5) * 2) * (1 - Math.abs(b - .5)), z + (b - .5) * l * .86, 1, .8, 1.1, 5); });
+const coalHeap = (w, l, y, z) => Array.from({ length: 34 }, (_, k) => { const a = (k * .7549 + .3) % 1, b = (k * .5698 + .1) % 1; return ball(.24, k % 3 ? '#1a1a1b' : '#2a2a2c', (a - .5) * w * .8, y + .2 * (1 - Math.abs(a - .5) * 2) * (1 - Math.abs(b - .5)), z + (b - .5) * l * .86, 1, .8, 1.1, 5); });
 
 // 1 a single-driver engine of 1850, 2 an eight-wheeler of 1880, 3 an express engine of 1930; o.us with cowcatcher, bell and great lamp
 export function engine(v, o = {}) {

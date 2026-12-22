@@ -11,6 +11,8 @@ from playwright.async_api import async_playwright
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 OUT = os.path.join(ROOT, 'art')
+N = int(os.environ.get('N', '10'))  # exposures for one picture: soft shadows and clean edges
+SS = 1.25
 GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 
 async def render(jobs, chrome='/usr/bin/google-chrome'):
@@ -24,7 +26,7 @@ async def render(jobs, chrome='/usr/bin/google-chrome'):
         await pg.goto('http://localhost:8765/tools/art.html')
         await pg.wait_for_function("document.title==='ready'")
         for name, d, w, h, ss, q in jobs:
-            u = await pg.evaluate('([d,w,h,s,q])=>shot(d,w,h,s,q)', [d, w, h, ss, q])
+            u = await pg.evaluate('([d,w,h,s,q,n])=>shot(d,w,h,s,q,n)', [d, w, h, SS if N > 1 else ss, q, N])
             raw = base64.b64decode(u.split(',', 1)[1])
             open(os.path.join(OUT, name), 'wb').write(raw)
             print(name, len(raw) // 1024, 'KB', flush=True)
@@ -47,7 +49,7 @@ async def wonders(only, chrome='/usr/bin/google-chrome', w=1080, h=600):
         for k in keys:
             if only and not any(o == k or o == k.split('.')[0] for o in only):
                 continue
-            u, f = await pg.evaluate('([k,w,h])=>shotWonder(k,w,h,2,.80)', [k, w, h])
+            u, f = await pg.evaluate('([k,w,h,s,n])=>shotWonder(k,w,h,s,.82,n)', [k, w, h, SS if N > 1 else 2, N])
             raw = base64.b64decode(u.split(',', 1)[1])
             open(os.path.join(OUT, 'w_' + k.replace('.', '_') + '.webp'), 'wb').write(raw)
             focus[k] = [round(v, 2) for v in f]
