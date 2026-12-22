@@ -10,7 +10,7 @@ async def main():
         br = await pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=ARGS); errs = []
         if on('s1', 's2', 's3_1750', 's3_1880', 's3_1990', 's3_lens', 's6_battle', 's6_battle2'):
             p = await br.new_page(viewport={'width': 1440, 'height': 900}, device_scale_factor=1.3334); p.on('pageerror', lambda e: errs.append(str(e)[:300])); p.set_default_timeout(180000)
-            await p.goto(f'http://localhost:{PORT}/index.html'); await p.wait_for_function("typeof CITIES!=='undefined' && window.V3 && V3.active"); await p.wait_for_timeout(2000)
+            await p.add_init_script('window.V3_KEEP = 1'); await p.goto(f'http://localhost:{PORT}/index.html'); await p.wait_for_function("typeof CITIES!=='undefined' && window.V3 && V3.active"); await p.wait_for_timeout(2000)
             await p.evaluate("enterExplore(1700)"); await p.wait_for_timeout(9000)
             await p.evaluate("document.body.classList.add('touring'); ['rail','road','sea','air'].forEach(k=>setLayer(k,1)); ['power','battles','night'].forEach(k=>setLayer(k,0))")
             async def shot(name, lon, lat, d, y, pre=''):

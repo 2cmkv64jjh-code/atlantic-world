@@ -42,7 +42,7 @@ function init() {
 
   hemi = new THREE.HemisphereLight('#d8e8ff', '#3b2e1e', 1.1); scene.add(hemi);
   sun = new THREE.DirectionalLight('#fff0d6', 2.2); sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0012; sun.shadow.normalBias = 2.5;
+  { const n = Math.min(innerWidth, innerHeight) < 600 ? 2048 : 4096; sun.shadow.mapSize.set(n, n); } sun.shadow.bias = -0.0012; sun.shadow.normalBias = 2.5;
   scene.add(sun); scene.add(sun.target);
 
   if (G.world) { // graticule on the sea: parallels and meridians every 30 degrees, the equator, tropics and polar circles a little brighter, and the edge of the map
@@ -768,10 +768,14 @@ function followStep(dt) { if (rideRing) rideRing.visible = !!(follow && follow.h
   { const e = Math.min(1, (performance.now() - follow.t0) / 1600); if (e < 1 || !follow.zoomed) { const w = e * e * (3 - 2 * e), off = camera.position.clone().sub(tg); off.setLength(follow.d0 + (follow.dist - follow.d0) * w); camera.position.copy(tg).add(off); if (e >= 1) follow.zoomed = true; } }
   controls.update(); needs = true; if (Math.round(view.year) !== follow.yr) { follow.yr = Math.round(view.year); rideBar(); } }
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && follow) ride(null); });
+// on a slow graphics card the picture grows coarser step by step until the map moves freely again
+let slowT = 0, slowN = 0, eased = 0;
+function lighter(ms) { if (document.hidden || ms > 900 || eased > 4 || window.V3_KEEP) return; slowT += ms; if (++slowN < 50) return; const m = slowT / slowN; slowT = slowN = 0; if (m < 40) return; eased++;
+  const pr = renderer.getPixelRatio(), dn = (m > 75 ? [1] : [1.5, 1.2, 1]).find(v => v < pr - .05), sh = sun.shadow; if (dn) { renderer.setPixelRatio(dn); resize3d(); } else if (sh.mapSize.x > 1024) { sh.mapSize.set(sh.mapSize.x / 2, sh.mapSize.x / 2); if (sh.map) { sh.map.dispose(); sh.map = null; } shKey = ''; } needs = true; }
 function frame(now) {
   if (!active) return; raf = requestAnimationFrame(frame);
   if (window.BV_OPEN || window.TITLE_COVER || window.STAGE_BUSY && !follow && document.querySelector('.modal.open')) { t0 = now; return; } // a battle scene covers the map, or a card's picture is in the making: leave the processor to it
-  const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
+  lighter(now - t0); const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
   if (document.body.classList.contains('mode-start') && !introOn) { const off = camera.position.clone().sub(controls.target); off.applyAxisAngle(camera.up, dt * 0.012); camera.position.copy(controls.target).add(off); needs = true; } // the title screen: the map turns slowly
   // keyboard pan / rotate
   if (Object.keys(keys).length) { const d = camera.position.distanceTo(controls.target) * dt * 0.9, fw = new THREE.Vector3(), rt = new THREE.Vector3();
@@ -788,7 +792,7 @@ function frame(now) {
   if (follow) follow.has = false; updateShips(now / 1000); updateTransport(now / 1000); updateBlades(now / 1000); followStep(dt);
   // sun & shadow box follow the view
   const tg = controls.target, dist = camera.position.distanceTo(tg), box = Math.min(9000, Math.max(500, Math.pow(1.25, Math.ceil(Math.log(dist * 1.25) / Math.log(1.25)))));
-  { const tx = box * 2 / 4096, sx = Math.round(tg.x / tx) * tx, sz = Math.round(tg.z / tx) * tx; // move the shadow map only in whole texels, so shadows do not crawl
+  { const tx = box * 2 / sun.shadow.mapSize.x, sx = Math.round(tg.x / tx) * tx, sz = Math.round(tg.z / tx) * tx; // move the shadow map only in whole texels, so shadows do not crawl
     sun.position.set(sx - box * .6, box * 1.1, sz - box * .9); sun.target.position.set(sx, 0, sz); }
   { const nr = Math.max(2, Math.min(60, dist * 0.02)), fr = Math.max(4000, dist * 6), dk = Math.round(Math.log(nr) * 8) + ':' + Math.round(Math.log(fr) * 8);
     if (dk !== depthKey) { depthKey = dk; camera.near = nr; camera.far = fr; camera.updateProjectionMatrix(); } }
