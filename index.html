@@ -38,6 +38,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 @keyframes pulse{50%{box-shadow:0 0 0 4px rgba(255,138,101,.25)}}
 .side{display:flex;flex-direction:column;gap:6px;margin-left:auto}
 .ib{width:38px;height:38px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;font-size:16px}
+.gi{width:1.15em;height:1.15em;fill:currentColor;vertical-align:-.2em;flex:none;display:inline-block}
+.ib .gi{width:20px;height:20px;color:#e9d7a6}.ib:hover .gi{color:#ffe08a}
+.chip .gi{width:15px;height:15px;color:var(--gold)}.chip .gi-flask{color:#7fd0ff}.chip .gi-lyre{color:#d9a5ff}.chip .gi-hammer{color:#ffb562}.chip .gi-people{color:#a8e0a0}.chip .gi-swords{color:#ff9a85}.chip .gi-scales{color:#b9e3d3}
 /* bottom */
 #bottom{position:fixed;left:0;right:0;bottom:0;padding:0 10px calc(10px + env(safe-area-inset-bottom));z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:6px}
 #bottom>*{pointer-events:auto}
@@ -307,8 +310,9 @@ body.cv-open #layers,body.mode-start #layers{display:none}
 <div id="start" class="overlay"></div>
 <div id="modal" class="modal"></div>
 <div id="toasts"></div><div id="layers"></div>
-<script src="content.js"></script><script src="world.js"></script><script src="transport.js"></script><script src="power.js"></script><script src="history.js"></script><script src="battles1.js"></script><script src="battles2.js"></script><script src="worldbattles.js"></script><script src="battleview.js" defer></script><script src="tour.js"></script><script src="rulers.js"></script><script src="greatpeople.js"></script><script src="sound.js"></script>
+<script src="icons.js"></script><script src="content.js"></script><script src="world.js"></script><script src="transport.js"></script><script src="power.js"></script><script src="history.js"></script><script src="battles1.js"></script><script src="battles2.js"></script><script src="worldbattles.js"></script><script src="battleview.js" defer></script><script src="tour.js"></script><script src="rulers.js"></script><script src="greatpeople.js"></script><script src="sound.js"></script>
 <script src="engine.js"></script>
+<script src="mapart.js"></script>
 <script src="campaign.js"></script>
 <script src="diplomacy.js"></script>
 <script src="worldcontent.js"></script>

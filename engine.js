@@ -495,7 +495,7 @@ function draw() { eraStyle(view.year); if (view.is3D && window.V3) { V3.update()
 function drawNow() {
   if (!G) return; if (view.is3D && window.V3) { V3.update(); return; }
   const g = ctx; g.setTransform(DPR, 0, 0, DPR, 0, 0);
-  g.fillStyle = '#0e1d30'; g.fillRect(0, 0, VW, VH);
+  g.fillStyle = '#113456'; g.fillRect(0, 0, VW, VH);
   const s = cam.s, ox = cam.x * s - VW / 2, oy = cam.y * s - VH / 2;
   if (s <= BS * 1.15) { renderBase(); g.imageSmoothingEnabled = true; g.drawImage(base, -ox, -oy, base.width / BS * s, base.height / BS * s); }
   else {
@@ -503,7 +503,7 @@ function drawNow() {
     const ca = Math.max(0, Math.floor(ox / s / HW) - 1), cb = Math.min(COLS - 1, Math.ceil((ox + VW) / s / HW) + 1);
     g.fillStyle = TER_COL[0]; g.fillRect(0, 0, VW, VH);
     renderHexes(g, s, ox, oy, 0, 0, [ra, rb], [ca, cb], true);
-    drawRivers(g, s, ox, oy);
+    if (!window.MAP_ART) drawRivers(g, s, ox, oy);
   }
   // highlight set (explorer / player)
   const hl = view.highlight;
@@ -538,12 +538,12 @@ function drawNow() {
   } catch (err) {} }
   // real mines, oilfields, wind and solar farms (the 3D map draws them as models)
   if (window.siteEntries && R * s >= 8 && (view.lens === 'political' || view.lens === 'terrain')) {
-    const z = Math.min(11, R * s * .42), IC = { coal: '⛏', iron: '⛏', oil: '🛢', rig: '🛢', wind: '🌬', owind: '🌬', solar: '☀' };
+    const z = Math.min(11, R * s * .42), IC = { coal: 'pick', iron: 'pick', oil: 'barrel', rig: 'barrel', wind: 'turbine', owind: 'turbine', solar: 'sun' };
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${Math.round(z * 1.15)}px system-ui,"Apple Color Emoji","Segoe UI Emoji"`;
     for (const [i, v] of siteEntries()) { const [kind] = v.s, [y0, y1] = typeof siteSpan === 'function' ? siteSpan(v.s) : [v.s[4], v.s[5]]; if (view.year < y0 || (y1 && view.year > y1)) continue;
       const x = HX[i] * s - ox, y = HY[i] * s - oy; if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue;
       g.fillStyle = 'rgba(14,20,32,.78)'; g.strokeStyle = 'rgba(212,175,55,.8)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, z, 0, 7); g.fill(); g.stroke();
-      g.fillStyle = '#fff'; g.fillText(IC[kind], x, y + 1); }
+      drawIcon(g, IC[kind], x, y, z * 1.25, '#f6dc9a'); }
     g.textBaseline = 'alphabetic'; }
   // wonders
   const t = view.year, wl = [];
