@@ -16,6 +16,7 @@ const field = (P, fl) => (x, y, z) => { let d = 1e3; for (const q of P) { const 
 // ---------- the net ----------
 // surface nets over the box B (x0, y0, z0, x1, y1, z1) in cells of size h, pulled onto the skin; colours run into each other
 export function skinOf(P, cols, B, h, o = {}) {
+  if (h > .045) B = [B[0] - h * 1.5, B[1] - h, B[2] - h * 1.5, B[3] + h * 1.5, B[4] + h * 1.5, B[5] + h * 1.5]; // coarse nets need room round the skin, or it is cut open at the edge of the box
   const f0 = field(P, o.floor === 0), f = o.bump ? (x, y, z) => f0(x, y, z) + o.bump(x, y, z) : f0, nx = Math.ceil((B[3] - B[0]) / h) + 1, ny = Math.ceil((B[4] - B[1]) / h) + 1, nz = Math.ceil((B[5] - B[2]) / h) + 1, D = new Float32Array(nx * ny * nz), at = (i, j, k) => i + nx * (j + ny * k), S = 4, R = S * h * .5 * 1.75 + h;
   for (let K = 0; K < nz; K += S) for (let J = 0; J < ny; J += S) for (let I = 0; I < nx; I += S) { const d = f(B[0] + (I + S / 2 - .5) * h, B[1] + (J + S / 2 - .5) * h, B[2] + (K + S / 2 - .5) * h), far = Math.abs(d) > R * 1.5, k1 = Math.min(nz, K + S), j1 = Math.min(ny, J + S), i1 = Math.min(nx, I + S); for (let k = K; k < k1; k++) for (let j = J; j < j1; j++) for (let i = I; i < i1; i++) D[at(i, j, k)] = far ? d : f(B[0] + i * h, B[1] + j * h, B[2] + k * h); }
   const id = new Int32Array(nx * ny * nz).fill(-1), V = [], Q = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], EG = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], v = new Float32Array(8);
