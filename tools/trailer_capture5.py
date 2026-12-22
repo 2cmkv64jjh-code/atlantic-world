@@ -24,7 +24,7 @@ async def main():
             await shot('s3_1990', 78, 22, 7000, 1990)
             await shot('s3_lens', 137, 36, 2200, 1975, "setLayer('power',1); setLayer('battles',1)")
             if on('s6_battle', 's6_battle2'):
-                await p.evaluate("document.body.classList.remove('touring'); setLayer('power',0); setLayer('battles',0); $('#slider').value=1815; setYear(1815); window.BV_FORCE3=1; openBattle('Waterloo')"); await p.wait_for_timeout(9000)
+                await p.evaluate("document.body.classList.remove('touring'); setLayer('power',0); setLayer('battles',0); $('#slider').value=1815; setYear(1815); window.BV_FORCE3=1; openBattle('Waterloo')"); await p.wait_for_timeout(28000)
                 for n, ph in (('s6_battle', 2), ('s6_battle2', 5)):
                     if on(n): await p.evaluate(f"bvGo({ph})"); await p.wait_for_timeout(14000); await p.screenshot(path=OUT + n + '.jpg', type='jpeg', quality=93); print(n, flush=True)
             await p.close()

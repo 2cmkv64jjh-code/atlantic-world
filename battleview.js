@@ -4,7 +4,7 @@
   const FW = 100, FH = 60; let el = null, cv = null, g = null, B = null, info = null, ph = 0, u = 1, playing = true, hold = 0, raf = 0, last = 0, paper = null, W = 0, H = 0, sc = 1, offX = 0, offY = 0, tick = 0;
   let M3 = null, on3 = false, o3 = null, slow = 0, W3 = 0, H3 = 0, seat = {}, seen3 = 0; const keep = { get: () => { try { return localStorage.getItem('bv-mode'); } catch (e) { return null; } }, set: v => { try { localStorage.setItem('bv-mode', v); } catch (e) {} } }; // the model of the field, when the browser can draw it
   const css = `
-  .bv{position:fixed;inset:0;z-index:60;background:rgba(6,9,15,.94);display:none;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr);color:var(--ink,#e9e4d6);font:14px/1.45 Inter,system-ui,sans-serif}
+  .bv{position:fixed;inset:0;z-index:60;background:radial-gradient(120% 90% at 40% 0,#111a2b,#070b13 70%);display:none;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr);color:var(--ink,#e9e4d6);font:14px/1.45 Inter,system-ui,sans-serif}
   .bv.open{display:grid}
   .bv-head{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid rgba(212,175,55,.3);background:linear-gradient(#141c2c,#0c121e)}
   .bv-head h2{margin:0;font:700 22px Cinzel,Georgia,serif;color:#f1d98a;letter-spacing:.04em}.bv-head .d{color:#b9b3a2;font-style:italic;font-family:Georgia,serif}

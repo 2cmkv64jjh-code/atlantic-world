@@ -790,21 +790,28 @@ Everything one sees was drawn again; rules, numbers and data are unchanged. All 
 - **Frontiers, woods and deserts wander** in the terrain's shader (`wander`, `bioAt`), as they do on the flat map; frontiers settle onto the hexes as the eye comes near. The player's land is lined in gold by the same shader (`paintHighlight`).
 - Towns of nine regions laid out street by street, harbours, mines and power works, trains, cars, ships and aircraft of each age, 80 wonder models (`wonders3d.js`).
 
+- **Slow cards**: `lighter(ms)` in `view3d.js` measures the frames and lowers first the sharpness (2 → 1.5 → 1.2 → 1), then the shadow map, never the models. `window.V3_KEEP = 1` switches that off (used by the picture tools).
+
 **Flat map** (`mapgl.js`, `mapart.js`, `towns2d.js`)
 - Painted by one WebGL 2 shader at the full sharpness of the screen at every zoom; `mapart.js` stays as the fallback (`window.NO_MAPGL = 1` forces it, `HAS_GL` is false without WebGL). Resolution drops while the map moves on slow cards. Towns are pictures of small 3D models by region, age and size (`townPicture`, also used in lists through `townTag`).
 
-**Names of the nations** (`names.js`): written across the land each holds, bent along its longest way, short name where the full title would be too small (`SHORT`). The flat map writes them letter by letter, the 3D map lays them on the ground (`updateNames`). Town labels step aside for the letters.
+**Names of the nations** (`names.js`): written across the land each holds, bent along its longest way, short name where the full title would be too small (`SHORT`). The flat map writes them letter by letter, the 3D map lays them on the ground (`updateNames`). Town labels step aside for the letters. No two names cross: the greater land writes first, a lesser one takes another line, its deepest spot or a smaller size, and where it has no room the greater one moves (`crosses`, `settle` in `layout`).
 
 **Cities** (`cityview.js`, `citykit.js`, `ao.js`): regional houses and landmarks, lit shop fronts, painted streets, real skies, bridges that reach both banks, trees, cars and people in detail only near the camera, soft contact shadows.
 - **People** (`folk.js`): dressed by the wardrobe of `stage.js` (`dress`) for the country and the year; countries without one borrow a neighbour's (`LIKE`). They really walk: every point of a figure knows its part (`aSw`: leg, knee, arm, dye) and the shader turns hip, knee and shoulder with the ground that is covered, so no foot slides. Every person has a main colour of their own (`folkHue`). Three depths of detail plus one with a face within 10 m, built only when somebody comes that near (`star` in `flock`). At street level the crowd keeps up with the walker (`seek` in `traffic`); guests sit at café tables, others stand in talk.
 - **Fronts by region and year**: `uLand` in the facade shader draws paper lattice, lacquer and studs (China and its neighbours), slats and hanging cloth (Japan), turned-wood screens and plank doors (Islamic lands, South Asia, Africa, colonial Latin America); shares fall as western fashion arrives. Small panes before 1836 elsewhere.
 - **Ground**: `built.gy(x, z)` is the height of pavement, lawn, square, street or bare earth at any spot (raster of all plates, plus the motorway bank); people, vehicles, furniture and lamps stand on it.
 - **Trees**: the nearest 38 (phone: 12), those ahead first, are drawn leaf by leaf (`treeFine`), the next 150 carry sprays, the rest are simple; `F.skip` hides the simple tree meanwhile.
+- **Quays** (`quays`): wherever a town stands on water, the edge of the water mask is walked (marching squares) and gets a dressed stone wall with coping and a parapet or an iron railing; bridges keep their openings.
+- **Street life**: carts, coaches and rickshaws have drivers (`driven`), horses step, pigeons sit on the squares and fly up (`pigeons`), lamps glow at the lamp head itself.
+- **Where a walk begins** (`streetSpots`): 24–40 places are tried with short rays over the raster of houses (`built.solid`); the best have open space, a long view, a landmark, water or a square ahead and no tree, wall or cart in the way. A few milliseconds.
 
 **Pictures on the cards** (`stage.js` with `flags.js`, `ships.js`, `trains.js`, `machines.js`, `beasts.js`, `loft.js`, `planes.js`, `armour.js`, `motors.js`): every event, panel, great person, wonder and battle has a 3D scene built from its nation, year and place. The pictures needed at once (title, nations, guided flight, inventions, policies, wonders) are kept in `art/` as WebP. Make them again after changing the models: `python3 tools/art.py title|nations|tour|wonders|techs [name …]` with the game served on 8765; what each shows is in `tools/art_list.py`, `tools/tech_scenes.js`, `tools/wonder_scenes.js`.
 
 **Battles** (`battle3d.js`, `battleview.js`): a model of the field on a table — relief, rivers, seas, woods, villages and the armies in miniature, in the dress of nation and year — with a switch back to the flat map. It falls back to the flat map by itself after repeated slow frames.
 
 **Panels**: drawn icons (`icons.js`; emoji in the texts are replaced by them), period flags, painted banners, a medal in laurels at the end of the game (`gradeMedal`), a chronicle one can tap through (`chronicleSVG`). The fonts Cinzel and Inter are kept in `fonts/` (SIL Open Font License), so nothing is loaded from another site.
+
+**Pictures of the game itself**: `OUT=folder python3 tools/trailer_capture5.py s1 s2 …` takes the stills of the trailer, `OUT=thumb.jpg AT=lon,lat,dist,year python3 tools/thumb.py` the gallery picture.
 
 **Notes for tests**: in the workspace Chrome runs without a graphics card, so frames take seconds; `window.BV_FORCE3 = 1` keeps the battle model on regardless. `V3.stats()` gives the build time of the land, draw calls and triangles. Not measured on a real phone or graphics card.
