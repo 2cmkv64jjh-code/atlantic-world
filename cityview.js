@@ -2475,22 +2475,23 @@ function worksHtml() {
   try { if (typeof mode === 'undefined' || mode !== 'campaign' || !state || typeof WORKS === 'undefined') return '';
     if (!playerCities(state.year).includes(city)) return `<div class="sec">City works</div><div class="note">Not one of your cities in ${state.year}.</div>`;
     if (Math.abs(year - state.year) > 4) return `<div class="sec">City works</div><div class="note">Return to ${state.year} to build here.</div>`;
-    return `<div class="sec">City works · ⚒ ${state.prod.toFixed(0)} stored</div><div class="works">` + WORKS.map(w => { const st = workStatus(city, w);
+    return `<div class="sec">City works · ⚒ ${fmtP(state.prod)} stored</div><div class="works">` + WORKS.map(w => { const st = workStatus(city, w);
       if (st.built) return `<div class="wk done"><b>✓ ${esc(w.n)}</b><em>built ${st.built}</em></div>`;
       if (st.lock) return `<div class="wk lock"><b>${esc(w.n)}</b><em>${esc(st.lock)}</em></div>`;
-      return `<div class="wk"><b>${esc(w.n)}</b><em>${esc(w.d)}</em><button ${state.prod >= st.cost ? '' : 'disabled'} onclick="CityView.buildHere('${w.id}')">Build · ${st.cost.toFixed(0)} ⚒</button></div>`; }).join('') + '</div>';
+      return `<div class="wk"><b>${esc(w.n)}</b><em>${esc(w.d)}</em><button ${state.prod >= st.cost ? '' : 'disabled'} onclick="CityView.buildHere('${w.id}')">Build · ${fmtP(st.cost)} ⚒</button></div>`; }).join('') + '</div>';
   } catch (e) { return ''; } }
 function buildHere(id) { if (!city || typeof buildWork !== 'function') return; if (buildWork(city.n, id)) { setYear(year); const w = WORKS.find(x => x.id === id); const lm = { park: null }[id]; overlay.querySelector('#cv-notes').dataset.focus = 'Built: ' + w.n; hudNotes(); } }
 function hudNotes() { const el = overlay.querySelector('#cv-notes'), f = el.dataset.focus; el.innerHTML = (f ? `<div class="cv-focus">📍 ${esc(f)}</div>` : '') + `<div class="kicker">What you're seeing</div>` + [...new Set(built.notes)].map(n => `<div>· ${esc(n)}</div>`).join('') + `<div class="note">Generated from this city's real population, districts and geography for ${year}. ${built.realStreets ? 'Streets and blocks follow today\'s real plan (map data © OpenStreetMap contributors); the buildings on them are illustrative.' : 'Buildings and street layout are illustrative, not a survey.'}</div>`; }
 function focus(k) { const lm = k.startsWith('W:') ? built.landmarks.find(l => l.k === 'WONDER' && l.w.id === k.slice(2)) : built.landmarks.find(l => l.k === k); if (lm) focusLm(lm); }
 
 // ---------- open / close ----------
+let openSeq = 0; // closing (or opening another city) while one is still loading cancels the first
 async function open(c, y) {
   if (window.HAS_GL === false) { window.toast ? toast(`🏙 ${cityName(c, y || view.year)}: walking the city needs WebGL, which this browser has switched off.`) : console.warn('Walking the city needs WebGL.'); return; }
   try { window.Sound && Sound.fx('whoosh'); } catch (e) {}
   if (!R3) { try { init(); } catch (e) { console.warn('city view unavailable:', e && e.message); window.toast && toast('Walking the city needs WebGL, which this browser has switched off.'); return; } }
   overlay.classList.add('open'); document.body.classList.add('cv-open'); overlay.querySelector('#cv-card').innerHTML = '<div class="kicker">Loading the city…</div>'; { const yy = Math.round(y || view.year); overlay.querySelector('#cv-year').textContent = yy; overlay.querySelector('#cv-slider').value = yy; }
-  await loadGeo(c); await loadStreets(c); await loadCore(c);
+  const seq = ++openSeq; await loadGeo(c); await loadStreets(c); await loadCore(c); if (seq !== openSeq) return;
   city = c; year = Math.round(y || view.year); active = true; overlay.classList.add('open'); document.body.classList.add('cv-open');
   overlay.querySelector('#cv-notes').dataset.focus = ''; resize(); emitters = []; build(c, year);
   const Rc = built.Rc; controls.target.set(0, 0, 0); controls.maxDistance = Math.max(1200, Rc * 7);
@@ -2498,6 +2499,6 @@ async function open(c, y) {
   camera.position.set(Math.cos(away) * Rc * 1.5, Rc * 0.8 + 70, Math.sin(away) * Rc * 1.5);
   tod = 0.36; autoTime = overlay.querySelector('#cv-auto').checked; sunUpdate(true); hud(); last = performance.now(); raf = requestAnimationFrame(frame);
 }
-function close() { if (!overlay) return; leaveStreet(true); setTimeout(() => window.dispatchEvent(new Event('cityview-close')), 0); const cw = overlay.querySelector('#cv-cmpw'); if (cw._stopLapse) cw._stopLapse(); cw.className = 'cv-cmpw'; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
+function close() { if (!overlay) return; openSeq++; leaveStreet(true); setTimeout(() => window.dispatchEvent(new Event('cityview-close')), 0); const cw = overlay.querySelector('#cv-cmpw'); if (cw._stopLapse) cw._stopLapse(); cw.className = 'cv-cmpw'; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
 window.cityStyle = c => c._reg || (c._reg = (() => { try { return siteOf(c).reg; } catch (e) { return 'med'; } })()); // the city's regional building style, for the world map's city models too
 window.CityView = { buildHere, thenNow, _built: () => built, _top: (h = 1900) => { controls.target.set(0, 0, 0); camera.position.set(0, h, 1); controls.update(); },  open, close, focus, get active() { return active; } };

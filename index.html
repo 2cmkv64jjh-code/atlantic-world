@@ -122,6 +122,10 @@ body.mode-start .overlay.open{background:radial-gradient(ellipse at center,rgba(
 .nat{text-align:left;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.1);border-left:5px solid var(--c);background:rgba(255,255,255,.04);display:flex;flex-direction:column;gap:3px}
 .nat:hover{background:rgba(255,255,255,.08)}.nat b{font:700 16px Cinzel,Georgia,serif}.nat .meta{font-size:11px;color:var(--gold)}.nat em{font-style:normal;font-size:12px;color:var(--dim)}
 .help-s{max-height:88vh;overflow:auto}
+#coach{align-items:center;gap:10px;padding:10px 12px;align-self:center;max-width:620px;width:100%;border-color:var(--gold2)}#coach>div{flex:1;min-width:0}#coach b{display:block;font-size:14px}#coach b i{font-style:normal;color:var(--gold2);font-size:12px;margin-right:4px}#coach span{display:block;font-size:12px;color:var(--dim);margin-top:2px}#coach .cx{background:none;border:0;width:36px;height:36px;font-size:14px;color:var(--dim);flex:none}
+.coached{box-shadow:0 0 0 2px #f2d27a,0 0 18px rgba(242,210,122,.55)}
+.diffs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}.diffs button{text-align:left;padding:9px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04)}.diffs button.on{border-color:#f2d27a;background:rgba(242,210,122,.12)}.diffs b{display:block;font-size:13px}.diffs span{font-size:11.5px;color:var(--dim)}@media (max-width:560px){.diffs{gap:6px}.diffs button{padding:8px;display:flex;flex-direction:column;justify-content:flex-start}.diffs span{font-size:11px;line-height:1.3;margin-top:2px}#endturn{white-space:nowrap;padding-left:12px;padding-right:12px}#hud-c .btn:not(.gold){padding-left:10px;padding-right:10px}#focus{min-width:0;flex:0 1 96px}#hud-c>span{display:none}#hud-c{justify-content:space-between}}
+.nat .svd{font:500 11px Inter,system-ui;color:#8fd19e;text-transform:none;letter-spacing:0}
 .modal{position:fixed;inset:0;z-index:12;display:none;place-items:center;background:rgba(5,9,16,.66);padding:16px;overflow:auto}.modal.open{display:grid}
 .card{max-width:520px;width:100%;background:linear-gradient(180deg,#1a2a44,#0f1a2c);border:1px solid var(--gold2);border-radius:14px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.7)}
 .card h2{margin:4px 0 8px;color:var(--gold);font-size:24px}.card p{margin:0 0 12px}
@@ -288,6 +292,7 @@ body.cv-open #layers,body.mode-start #layers{display:none}
     <button class="ib" id="play" onclick="togglePlay()" aria-label="Play">▶</button><select id="flyto" onchange="flyToNation(this.value);this.value=''" aria-label="Fly to a nation"><option value="">🌍 Fly to…</option></select>
     <div id="tlwrap"><input id="slider" type="range" min="1700" max="2060" step="1" value="1700" oninput="setYear(+this.value)" aria-label="Year"><div id="ticks"></div></div>
   </div>
+  <div id="coach" class="plate" style="display:none" role="status"></div>
   <div id="hud-c" class="plate bar" style="display:none">
     <button class="btn" onclick="showResearch()">⚗<span class="lbl"> Research</span></button>
     <button class="btn" onclick="showCivics()">♪<span class="lbl"> Civics</span></button>
@@ -304,11 +309,11 @@ body.cv-open #layers,body.mode-start #layers{display:none}
 <div id="toasts"></div><div id="layers"></div>
 <script src="content.js?v=54c6972b5c"></script><script src="world.js?v=b52a77cae8"></script><script src="transport.js?v=92a37c74ab"></script><script src="power.js?v=0f5a54e3c2"></script><script src="history.js?v=0078f5ba33"></script><script src="battles1.js?v=a0e2f0f2c3"></script><script src="battles2.js?v=261a5dba48"></script><script src="worldbattles.js?v=159cb3f622"></script><script src="battleview.js?v=93ab5690f1" defer></script><script src="tour.js?v=39b72677f4"></script><script src="rulers.js?v=eccf0c76f6"></script><script src="greatpeople.js?v=82082959f4"></script><script src="sound.js?v=d930023d1b"></script>
 <script src="engine.js?v=f5618a33f8"></script>
-<script src="campaign.js?v=6ea5415bf3"></script>
-<script src="diplomacy.js?v=f0b36811b5"></script>
+<script src="campaign.js?v=22cd030ed4"></script>
+<script src="diplomacy.js?v=66e36eeae4"></script>
 <script src="worldcontent.js?v=0f6578ef56"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="view3d.js?v=9a06b583b7"></script>
-<script type="module" src="cityview.js?v=82de220dc7"></script>
+<script type="module" src="cityview.js?v=57b49e729d"></script>
 </body>
 </html>

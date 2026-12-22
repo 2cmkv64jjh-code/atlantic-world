@@ -75,7 +75,7 @@ function warPlan(pid) {
 }
 function purchasePlan(pid) {
   const hx = regionOf(pid, 4, effSet()), s = aggShares(sharesOf(hx), state.year);
-  return { hx, cost: Math.max(3, s.gdp / 1e9 * 0.05 * 10 + 3), pop: s.pop };
+  return { hx, cost: Math.max(plainProd() * 1.5, s.gdp / 1e9 * 0.05 * 10) * diffOf().c, pop: s.pop };
 }
 function regionText(hx) { const t = state.year, c = CITIES.filter(x => hx.includes(x.h) && cityPop(x, t) > 0); const rs = typeof regionSites === 'function' ? regionSites(hx) : []; return `${hx.length} tiles${c.length ? ' incl. ' + c.map(x => x.n).join(', ') : ''}${rs.length ? ', with ' + sitesText(rs) : ''}`; }
 
@@ -105,7 +105,7 @@ function declareWar(pid) {
 function buyLand(pid) {
   const pp = purchasePlan(pid), name = pdisplay(pid, state.year); if (state.prod < pp.cost || rel(pid) < 40 || !pp.hx.length) return;
   state.prod -= pp.cost; pp.hx.forEach(h => (state.bought = state.bought || {})[h] = 1); giveTiles(pp.hx, 'me'); shiftRel(pid, 5); logMsg(`Bought ${pp.hx.length} tiles from ${name}.`); view.highlight = pp.hx;
-  afterAction(`💰 Purchase from ${esc(name)}`, `${esc(name)} sells you ${regionText(pp.hx)} for ${pp.cost.toFixed(0)} ⚒.`);
+  afterAction(`💰 Purchase from ${esc(name)}`, `${esc(name)} sells you ${regionText(pp.hx)} for ${fmtP(pp.cost)} ⚒.`);
 }
 function signTrade(pid) { const c = Math.round(civicCost(state.year) * 0.6); if (state.cul < c || rel(pid) < 45 || (state.trade || []).length >= 3) return;
   state.cul -= c; (state.trade = state.trade || []).push(pid); shiftRel(pid, 10); logMsg(`Trade agreement with ${pdisplay(pid, state.year)}.`); afterAction('🤝 Trade agreement', `Signed with ${esc(pdisplay(pid, state.year))}: +0.3% economic growth per turn while it lasts.`); }
@@ -129,7 +129,7 @@ function showDiplomacy() {
   if (!state) return;
   const nb = neighbourPids(), mp = myPower(), tc = Math.round(civicCost(state.year) * 0.6), ac = civicCost(state.year);
   let html = `<div class="kicker">Diplomacy · ${state.year}</div><h2 class="title">Neighbours & Borders</h2>
-  <div class="sub">⚔ Your strength <b>${mp.toFixed(0)}</b> (army ${Math.round(state.army || 0)}) · ⚒ ${state.prod.toFixed(0)} · ♪ ${state.cul.toFixed(0)}${state.warCD > 0 ? ` · <span class="warn">army recovering: ${state.warCD} turn${state.warCD > 1 ? 's' : ''}</span>` : ''}${state.sanction > 0 ? ` · <span class="warn">sanctions ${state.sanction} turns</span>` : ''}</div>
+  <div class="sub">⚔ Your strength <b>${mp.toFixed(0)}</b> (army ${Math.round(state.army || 0)}) · ⚒ ${fmtP(state.prod)} · ♪ ${state.cul.toFixed(0)}${state.warCD > 0 ? ` · <span class="warn">army recovering: ${state.warCD} turn${state.warCD > 1 ? 's' : ''}</span>` : ''}${state.sanction > 0 ? ` · <span class="warn">sanctions ${state.sanction} turns</span>` : ''}</div>
   <div class="sub">Tiles won: <b>${Object.keys(state.gains).length}</b> · lost: <b>${Object.keys(state.lost).length}</b> · allies ${(state.allies || []).length}/2 · trade partners ${(state.trade || []).length}/3</div>
   ${(state.aggr || 0) > 0.5 ? `<p class="warn">⚠ Your aggression has neighbours forming coalitions: enemy strength +${Math.round(state.aggr * 30)}%.</p>` : ''}<p class="note">Strength comes from your economy, technology lead, stability, army (raise one under ⚒ Build) and allies. Conquered land adds its people and GDP, but occupation strains stability and growth, and unstable empires face uprisings. Each war makes the next one harder as coalitions form.</p>`;
   if (!nb.length) html += '<p>No neighbouring states border your territory right now.</p>';
@@ -141,7 +141,7 @@ function showDiplomacy() {
       return ws.length || bs.length ? `<div class="dip-r">${ws.length ? `<span>⚔ A war could take ${sitesText(ws)}</span>` : ''}${bs.length ? `<span>💰 For sale: ${sitesText(bs)}</span>` : ''}</div>` : ''; })()}
     <div class="dip-a">
       <button ${state.warCD > 0 || ally ? 'disabled' : ''} onclick="confirmWar(${pid})">⚔ War · ${Math.round(wp.p * 100)}%</button>
-      <button ${state.prod >= pp.cost && r >= 40 && pp.hx.length ? '' : 'disabled'} onclick="buyLand(${pid})" title="${r < 40 ? 'Relations too poor' : ''}">💰 Buy ${pp.hx.length} tiles · ${pp.cost.toFixed(0)}⚒</button>
+      <button ${state.prod >= pp.cost && r >= 40 && pp.hx.length ? '' : 'disabled'} onclick="buyLand(${pid})" title="${r < 40 ? 'Relations too poor' : ''}">💰 Buy ${pp.hx.length} tiles · ${fmtP(pp.cost)}⚒</button>
       ${tr ? `<button onclick="endPact('trade',${pid})">End trade</button>` : `<button ${state.cul >= tc && r >= 45 && (state.trade || []).length < 3 ? '' : 'disabled'} onclick="signTrade(${pid})">🤝 Trade · ${tc}♪</button>`}
       ${ally ? `<button onclick="endPact('allies',${pid})">End alliance</button>` : `<button ${state.cul >= ac && r >= 60 && (state.allies || []).length < 2 ? '' : 'disabled'} onclick="signAlliance(${pid})">🛡 Ally · ${ac}♪</button>`}
       <button class="ghost" onclick="previewRegion(regionOf(${pid}, ${wp.n}, effSet()))">👁 Show front</button></div></div>`;
@@ -168,7 +168,7 @@ function diplomacyAdvance(t, t2) { // after the year moved from t to t2
   for (const p in groups) if (groups[p].length >= 6) state.squeue.push({ k: 'hold', pid: +p, hx: groups[p] });
   // a strong, hostile neighbour may invade
   if (t2 < 2060) { const mp = myPower(); for (const { pid } of neighbourPids()) { if ((state.allies || []).includes(pid)) continue; const ep = polPower(pid, t2);
-    if (ep > mp * 1.5 && rel(pid) < 35 && Math.random() < 0.15) { state.squeue.push({ k: 'invade', pid }); break; } } }
+    if (ep > mp * 1.5 && rel(pid) < 35 && Math.random() < 0.15 * diffOf().foe) { state.squeue.push({ k: 'invade', pid }); break; } } }
   if (t2 < 2060) aiInitiatives();
 }
 
@@ -197,16 +197,16 @@ function aiInitiatives() {
   // revanche: a former owner wants its land back
   const owners = {}; for (const h in state.gains) { const o = state.gains[h]; if (o !== 1 && o >= 0 && !(state.bought || {})[h]) (owners[o] = owners[o] || []).push(+h); }
   for (const o in owners) { if (owners[o].length < 3 || (state.allies || []).includes(+o)) continue; const s = polityStats(+o, state.year); if (!s || !s.pop) continue;
-    if (polPower(+o) > mp * 0.7 && R() < 0.12) { state.squeue.push({ k: 'revanche', pid: +o, hx: owners[o].slice(0, 10) }); return; } }
+    if (polPower(+o) > mp * 0.7 && R() < 0.12 * diffOf().foe) { state.squeue.push({ k: 'revanche', pid: +o, hx: owners[o].slice(0, 10) }); return; } }
   // an ally is attacked
   if ((state.allies || []).length && R() < 0.10) { const ally = state.allies[Math.floor(R() * state.allies.length)], foe = nb.find(n => n.pid !== ally && !(state.allies || []).includes(n.pid));
     if (foe && polityStats(ally, state.year)) { state.squeue.push({ k: 'callToArms', pid: ally, foe: foe.pid }); return; } }
   for (const { pid } of nb) {
     const r = rel(pid), ep = polPower(pid), ally = (state.allies || []).includes(pid), tr = (state.trade || []).includes(pid);
-    if (!ally && ep > mp * 1.3 && r < 45 && R() < 0.08) { const hx = frontierTiles(pid, 3); if (hx.length) { state.squeue.push({ k: 'ultimatum', pid, hx }); return; } }
+    if (!ally && ep > mp * 1.3 && r < 45 && R() < 0.08 * diffOf().foe) { const hx = frontierTiles(pid, 3); if (hx.length) { state.squeue.push({ k: 'ultimatum', pid, hx }); return; } }
     if (!tr && r >= 50 && (state.trade || []).length < 3 && R() < 0.09) { state.squeue.push({ k: 'tradeOffer', pid }); return; }
     if (!ally && r >= 62 && (state.allies || []).length < 2 && R() < 0.08) { state.squeue.push({ k: 'allyOffer', pid }); return; }
-    if (r >= 55 && R() < 0.025) { const pp = purchasePlan(pid); if (pp.hx.length >= 2) { state.squeue.push({ k: 'landOffer', pid, hx: pp.hx, price: Math.max(3, pp.cost * 0.85) }); return; } }
+    if (r >= 55 && R() < 0.025) { const pp = purchasePlan(pid); if (pp.hx.length >= 2) { state.squeue.push({ k: 'landOffer', pid, hx: pp.hx, price: pp.cost * 0.85 }); return; } }
   }
 }
 function frontierTiles(pid, n) { const si = snapIndex(state.year), mine = effSet(), q = []; for (const i of mine) if (neighbors(i).some(j => polAt(si, j) === pid)) q.push(i); return q.slice(0, Math.min(n, Math.max(0, mine.size - 1))); }
@@ -242,8 +242,8 @@ function specialDef(e) {
     case 'allyOffer': return { kick: 'diplomacy', title: `${name} proposes an alliance`, text: `${name} offers a defensive alliance. Allies add a quarter of their strength to your wars, but may call you to theirs.`, ch: [
       { t: 'Accept', em: '+3 stability per ally, relations +10 (free)', fn: () => { if ((state.allies || []).length < 2) (state.allies = state.allies || []).push(e.pid); shiftRel(e.pid, 10); done(`🛡 Alliance with ${name}`); } },
       { t: 'Decline', em: 'Relations −5', fn: () => { shiftRel(e.pid, -5); logMsg(`Declined an alliance with ${pdisplay(e.pid, state.year)}.`); } }] };
-    case 'landOffer': return { kick: 'diplomacy', title: `${name} offers land for sale`, text: `Short of money, ${name} offers ${regionText(e.hx)} for ${e.price.toFixed(0)} ⚒ — below the usual price. You have ${state.prod.toFixed(0)} ⚒.`, ch: [
-      { t: `Buy it (${e.price.toFixed(0)} ⚒)`, em: state.prod >= e.price ? 'The tiles join your nation, relations +5' : 'Not enough production — this will fail', fn: () => { if (state.prod < e.price) { logMsg(`Could not afford land from ${pdisplay(e.pid, state.year)}.`); return; } state.prod -= e.price; e.hx.forEach(h => (state.bought = state.bought || {})[h] = 1); giveTiles(e.hx, 'me', e.pid); shiftRel(e.pid, 5); done(`💰 Bought ${e.hx.length} tiles from ${name}`); } },
+    case 'landOffer': return { kick: 'diplomacy', title: `${name} offers land for sale`, text: `Short of money, ${name} offers ${regionText(e.hx)} for ${fmtP(e.price)} ⚒ — below the usual price. You have ${fmtP(state.prod)} ⚒.`, ch: [
+      { t: `Buy it (${fmtP(e.price)} ⚒)`, em: state.prod >= e.price ? 'The tiles join your nation, relations +5' : 'Not enough production — this will fail', fn: () => { if (state.prod < e.price) { logMsg(`Could not afford land from ${pdisplay(e.pid, state.year)}.`); return; } state.prod -= e.price; e.hx.forEach(h => (state.bought = state.bought || {})[h] = 1); giveTiles(e.hx, 'me', e.pid); shiftRel(e.pid, 5); done(`💰 Bought ${e.hx.length} tiles from ${name}`); } },
       { t: 'Decline', em: 'No change', fn: () => logMsg(`Declined to buy land from ${pdisplay(e.pid, state.year)}.`) }] };
     case 'callToArms': { const foe = esc(pdisplay(e.foe, state.year)), ap = polPower(e.pid), cp = Math.round(odds(mp + 0.5 * ap, polPower(e.foe)) * 100);
       return { kick: 'call to arms', title: `${name} calls you to war`, text: `Your ally ${name} is at war with ${foe} and asks you to honour the alliance.`, ch: [

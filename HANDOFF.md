@@ -11,7 +11,7 @@ A Civilization-style strategy game of the whole world, 1700–2060, built from r
 | Thing | Location |
 |---|---|
 | Repo (public) | `2cmkv64jjh-code/atlantic-world`, branch `main`, at the latest commit |
-| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `PENDING`, 144 of 512 files, about 130 of 256 MiB |
+| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1797863611-b951`, 144 of 512 files, about 130 of 256 MiB |
 | Tester page (no account needed) | https://2cmkv64jjh-code.github.io/atlantic-world/ — refresh with `sh tools/publish_pages.sh` from `main` (it stamps script and data URLs with content hashes via `tools/stamp_build.py`, so returning players get changes at once) |
 | Trailer (Motion artifact) | https://claude.ai/artifact/UyqNaQNhVk4uiTAx1fWci5 (slug `e296348a-cd84-4428-92ee-8e6614e16e62`); content is in its database (`modules/*`, `assets/*`) |
 | Long handoff log | Claude Doc `CwThKCEjgde1yhYRGx2UKK` (append-only log of every round) |
@@ -33,7 +33,7 @@ The owner uses a phone: keep replies short, lead with the result, and say plainl
 
 - **Map:** Equal Earth projection, 569 × 286 hexes of 61 km. 37 playable nations, 691 cities, 430 events, 146 great people, 55 battle scenes, 82+ border snapshots including a 1942 Axis-occupation snapshot.
 - **Cities:** all 691 (names change with the era for 106 of them, e.g. Bombay, Leningrad, Edo, Lemberg, Nanking) have real coast, rivers and outline, and all 691 have real streets and real centre buildings.
-- **City view styles:** regional palettes and places of worship (`site.reg`, `site.faith` in `cityview.js`): Mediterranean, northern, North American, Latin American, Islamic, Orthodox, East Asian, South Asian, African; regional palace and playhouse landmarks before about 1870 in East Asia, South Asia and the Islamic world. Every wonder has its own model. Battle maps place unit and place names clear of each other (`placeLabel`, `unitLabel` in battleview.js).
+- **City view styles:** regional palettes and places of worship (`site.reg`, `site.faith` in `cityview.js`): Mediterranean, northern, North American, Latin American, Islamic, Orthodox, East Asian, South Asian, African; regional palace and playhouse landmarks before about 1870 in East Asia, South Asia and the Islamic world. Every wonder has its own model. Battle maps place unit and place names clear of each other and inside the map (`placeLabel`, `unitLabel` in battleview.js). Without WebGL the game runs on its 2D map (`HAS_GL` in view3d.js; 3D button greyed, city walk explains).
 - **Real plans:** 145 cities with hand or OSM-traced plans in `PLANS`, plus 276 with dated parks and squares from Wikidata in `geo/plans.json` (sizes approximate). The other 270 have no dated entries on Wikidata.
 - **World map:** city models take regional colours and roofs before the steel age (`STY` in `updateCities`). The "Capital" tag ends with the state it served (`GOV_END` in view3d.js).
 - **Release check, 16 Dec (all passed, no page errors):** `tools/playtest.py` to 1937 ERRS []; `tools/techpace.py` clean to 2060 for all 37 nations; all 37 nations start and play a turn; all 55 battle scenes open; 24 random cities open across 1720–2050; `tools/anach.mjs` clean; phone first turns (`tools/first_turns_phone.py`) clean. Nations, battles and cities: `PORT=<port> python3 tools/release_check.py` (about 15 minutes).

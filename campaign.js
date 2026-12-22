@@ -8,7 +8,15 @@ const FOCUS = {
   industry: { n: 'Industry', p: 1.3, g: 0.2, stab: -3, d: '+30% production, +0.2% economy, −3 stability' },
   culture: { n: 'Culture', c: 1.5, stab: 4, s: 0.95, d: '+50% culture, +4 stability, −5% science' },
 };
-const SAVE_KEY = 'atlantic-civ-1700-2060';
+const SAVE_KEY = 'atlantic-civ-1700-2060', SLOTS_KEY = SAVE_KEY + ':slots';
+// difficulty: c = what everything you build or found costs, g = how much of your good growth counts, foe = how often hostile powers act
+const DIFF = {
+  relaxed: { n: 'Relaxed', c: 0.75, g: 1.15, foe: 0.5, d: 'Cheaper building, calmer neighbours' },
+  standard: { n: 'Standard', c: 1, g: 1, foe: 1, d: 'The game as designed' },
+  demanding: { n: 'Demanding', c: 1.3, g: 0.8, foe: 1.7, d: 'Dearer building, slower gains, hostile neighbours' },
+};
+const diffOf = () => DIFF[state && state.diff] || DIFF.standard;
+let pickDiff = 'standard';
 const sciFormula = (pop, gdppc, lit) => 5 * Math.pow(Math.max(pop, 1) / 1e6, 0.85) * (lit / 100) * Math.sqrt(Math.max(gdppc, 100) / 1000);
 let FRONTIER = null, TECH_COST = {};
 function buildFrontier() {
@@ -26,10 +34,10 @@ function techCost(t) { let c = TECH_COST[t.id]; const d = state.year - t.y;
   return c; }
 function techAvail(t) { return !state.techs[t.id] && t.req.every(r => state.techs[r]); }
 
-function newGame(id) {
+function newGame(id, diff) {
   const nat = NATIONS.find(n => n.id === id);
   buildFrontier();
-  state = { nat, natId: id, year: nat.start, mE: 1, mP: 1, dLE: 0, dLit: 0, sAdd: 0, pAdd: 0, culBonus: 0, stab: 60, sci: 0, prod: 0, cul: 25,
+  state = { nat, natId: id, diff: DIFF[diff] ? diff : 'standard', year: nat.start, mE: 1, mP: 1, dLE: 0, dLit: 0, sAdd: 0, pAdd: 0, culBonus: 0, stab: 60, sci: 0, prod: 0, cul: 25,
     techs: {}, research: null, civics: [], wonders: {}, projects: {}, focus: 'balanced', score: 0, base: 0, rivals: {}, hist: [], log: [], evDone: {}, ready: 0, queue: [],
     gains: {}, lost: {}, rel: {}, trade: [], allies: [], army: 0, warCD: 0, sanction: 0, squeue: [], terrVer: 0, works: {}, eraSeen: null };
   TECHS.forEach(t => { if (t.y < nat.start) state.techs[t.id] = { y: t.y, pre: 1 }; });
@@ -43,11 +51,17 @@ function restore(o) {
   buildFrontier();
   state = Object.assign({ gains: {}, lost: {}, rel: {}, trade: [], allies: [], army: 0, warCD: 0, sanction: 0, squeue: [], terrVer: 0, works: {}, eraSeen: null }, o); state.nat = NATIONS.find(n => n.id === o.natId); enterCampaign();
 }
-function saveGame() { try { const o = { ...state }; delete o.nat; localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (e) {} }
+function saveGame() { try { const o = { ...state }; delete o.nat; const j = JSON.stringify(o); localStorage.setItem(SAVE_KEY, j); localStorage.setItem(SLOTS_KEY + ':' + state.nat.id, j); } catch (e) {} }
+function slotOf(id) { try { const s = localStorage.getItem(SLOTS_KEY + ':' + id); if (s) return JSON.parse(s); const l = loadSave(); return l && l.natId === id ? l : null; } catch (e) { return null; } }
+function savedGames() { return NATIONS.map(n => slotOf(n.id)).filter(o => o && !o.over); }
+function startNation(id) { const o = slotOf(id); if (!o || o.over || !o.hist.length) return newGame(id, pickDiff); const n = NATIONS.find(x => x.id === id);
+  $('#modal').className = 'modal open'; $('#modal').innerHTML = `<div class="card ev"><div class="kicker">Saved game</div><h2>${esc(n.n)}</h2><p>You have a game with this nation in <b>${o.year}</b>. Starting again replaces it.</p><div class="choices"><button onclick="$('#modal').className='modal';restore(slotOf('${id}'))"><b>Continue from ${o.year}</b></button><button onclick="$('#modal').className='modal';newGame('${id}',pickDiff)"><b>Start again</b><em>${DIFF[pickDiff].n}</em></button><button onclick="$('#modal').className='modal'"><b>Back</b></button></div></div>`; }
 function loadSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 // the chronicle: the moments where your timeline left the real one, drawn as a strip from 1700 to 2060
 // ambitions: goals every nation can chase; each one met adds legacy
-const AMB_PTS = 40;
+// An ambition is worth 2.5% of the legacy your nation would earn by following history (its own what-ifs 4%), so it weighs the same for New Zealand as for China
+let ambCache = null;
+function ambPts(own) { if (!state) return 40; if (!ambCache || ambCache.id !== state.nat.id) { let b = 0; for (let y = state.nat.start; y < 2060; y += 5) { const r = nationReal(state.nat, y); if (r.pop) b += turnScore(r, 1 + r.lit / 100 * Math.sqrt(r.pop / 1e6) * 1.5, 0, 60); } ambCache = { id: state.nat.id, b }; } return Math.max(2, Math.round(ambCache.b * (own ? 0.04 : 0.025))); }
 const AMBITIONS = [
   {id:'steam', n:'Harness steam', d:'Research the Watt Steam Engine by 1780', chk: t => state.techs.watt_engine && state.techs.watt_engine.y <= 1780 ? 1 : t > 1780 ? -1 : 0},
   {id:'gdp1900', n:'Outgrow history', d:'An economy 10% bigger than the real one in 1900', chk: t => t < 1900 ? 0 : (() => { const s = playerStats(1900); return s.gdp >= 1.1 * s.base.gdp ? 1 : -1; })()},
@@ -60,8 +74,8 @@ const AMBITIONS = [
   {id:'genius', n:'Patron of genius', d:'Welcome every great person of your nation', chk: t => { if (typeof GREAT === 'undefined') return 0; const mine = GREAT.filter(p => p.y >= state.nat.start && p.who.some(c => state.nat.codes.includes(c)));
     return mine.length && mine.every(p => state.gpDone && state.gpDone[p.id]) ? 1 : t >= 2060 ? -1 : 0; }},
 ];
-// each nation's own what-if goals, judged the first turn on or after their year (+60 legacy)
-const NAT_AMB_PTS = 60;
+// each nation's own what-if goals, judged the first turn on or after their year
+
 const NAT_AMB = {
   GBR: [{n:'Keep the colonies', d:'Hold more land than history in 1790', y:1790, k:'land', x:1.15}, {n:'Workshop of the world', d:'An economy 15% above history in 1870', y:1870, k:'gdp', x:1.15}],
   FRA: [{n:'Napoleon\'s dream', d:'Hold more land than history in 1820', y:1820, k:'land', x:1.15}, {n:'Belle Époque', d:'Richer per person than Britain in 1900', y:1900, k:'pcvs', vs:'GBR'}],
@@ -96,13 +110,13 @@ function natAmbCheck(a, t) {
 }
 function checkAmbitions(t) {
   state.amb = state.amb || {};
-  for (const a of [...natAmbitions(), ...AMBITIONS]) { if (state.amb[a.id]) continue; const r = a.nat ? natAmbCheck(a, t) : a.chk(t), pts = a.nat ? NAT_AMB_PTS : AMB_PTS;
+  for (const a of [...natAmbitions(), ...AMBITIONS]) { if (state.amb[a.id]) continue; const r = a.nat ? natAmbCheck(a, t) : a.chk(t), pts = ambPts(a.nat);
     if (r > 0) { state.amb[a.id] = 'ok'; state.score += pts; mark(t, 'amb', `${a.n}: ${a.d}`); toast(`🏆 Ambition achieved: ${a.n} (+${pts} legacy)`); sfx('ambition'); logMsg(`Ambition achieved: ${a.n}.`); }
     else if (r < 0) state.amb[a.id] = 'fail'; }
 }
 function ambitionsHTML() {
   const A = state.amb || {};
-  return `<div class="amb">${[...natAmbitions(), ...AMBITIONS].map(a => { const s = A[a.id]; return `<div class="${s || 'open'}${a.nat ? ' natamb' : ''}"><i>${s === 'ok' ? '✓' : s === 'fail' ? '✗' : '○'}</i><b>${esc(a.n)}${a.nat ? ` <em>+${NAT_AMB_PTS}</em>` : ''}</b><span>${esc(a.d)}</span></div>`; }).join('')}</div>`;
+  return `<div class="amb">${[...natAmbitions(), ...AMBITIONS].map(a => { const s = A[a.id]; return `<div class="${s || 'open'}${a.nat ? ' natamb' : ''}"><i>${s === 'ok' ? '✓' : s === 'fail' ? '✗' : '○'}</i><b>${esc(a.n)}${a.nat ? ` <em>+${ambPts(1)}</em>` : ''}</b><span>${esc(a.d)}</span></div>`; }).join('')}</div>`;
 }
 // after a visit from an era card, carry on with the turn's events, great people and decisions
 window.addEventListener('cityview-close', () => { if (window._resumeQueue && mode === 'campaign' && state) { window._resumeQueue = false; nextEvent(); } });
@@ -231,6 +245,8 @@ function yields(t = state.year) {
   const cul = Math.max(0, (1 + st.lit / 100 * Math.sqrt(st.pop / 1e6) * 1.5 + sumEff(civ, 'cul') + sumEff(won, 'cul') + d.cul + state.culBonus) * (F.c || 1));
   return { st, sci, prod, cul, d };
 }
+// Your economy's plain output, before focus, policies, wonders and stability. Prices follow this, so every production bonus really buys more.
+function plainProd(t = state.year) { const st = playerStats(t); return Math.max(0.05, (st.gdp + 0.5 * ((st.base.col && st.base.col.gdp) || 0) * state.mE) / 1e9 * 0.05 * 1.25); }
 function techLead(t) {
   let ahead = 0, lag = 0;
   for (const x of TECHS) { if (state.techs[x.id] && x.y > t) ahead++; if (!state.techs[x.id] && t - x.y > 25) lag++; }
@@ -244,7 +260,9 @@ function civicCost(t) { return Math.round(15 * (1 + (t - 1700) / 50)); }
 function wonderCost(w) {
   const bn = NATIONS.find(n => n.codes.includes(w.by[0])) || NATIONS[1];
   const r = nationReal(bn, Math.max(bn.start, w.y)); let c = r.gdp / 1e9 * 0.05 * 6;
-  if (state.year > w.y) c *= 0.8; return Math.max(1, c);
+  // the builder's real economy sets how grand a wonder is; the price is that, eased toward your own size (2 to 12 turns of plain output), plus 12% for each wonder you already have
+  const p = plainProd(), own = ownWonders().length; c = p * Math.max(2, Math.min(12, 2.6 * Math.pow(c / p, 0.4))) * (1 + 0.12 * own) * diffOf().c;
+  if (state.year > w.y) c *= 0.8; return c;
 }
 function wonderAvail(w) {
   if (state.wonders[w.id]) return false;
@@ -252,7 +270,7 @@ function wonderAvail(w) {
   const mine = w.by.some(c => state.nat.codes.includes(c));
   return mine || state.year < w.y;
 }
-function projectCost(p) { const y = yields(); return p.base * Math.max(1, y.prod) * (1 + 0.3 * (state.projects[p.id] || 0)); }
+function projectCost(p) { return p.base * plainProd() * (1 + 0.3 * (state.projects[p.id] || 0)) * diffOf().c; }
 function eventApplies(e) { return e.who === 'all' || e.who.includes(state.nat.id) || e.who.some(c => state.nat.codes.includes(c)); }
 
 function capital() { const cs = playerCities(state.year); return cs[0] || null; }
@@ -261,10 +279,11 @@ function applyEff(eff, isWar) {
   if (eff.e) state.mE *= 1 + (eff.e < 0 ? eff.e * f : eff.e) / 100;
   if (eff.pop) state.mP *= 1 + (eff.pop < 0 ? eff.pop * f : eff.pop) / 100;
   if (eff.le) state.dLE += eff.le; if (eff.cul) state.cul += eff.cul; if (eff.stab) state.stab = clamp(state.stab + eff.stab, 0, 100);
-  if (eff.prod) state.prod += eff.prod * Math.max(1, y.prod); if (eff.sci) state.sci += eff.sci * y.sci; if (eff.sm) state.sAdd += eff.sm;
+  if (eff.prod) state.prod += eff.prod * y.prod; if (eff.sci) state.sci += eff.sci * y.sci; if (eff.sm) state.sAdd += eff.sm;
   if (isWar && state.ready && (eff.e < 0 || eff.pop < 0)) { state.ready = 0; logMsg('Military readiness absorbed half the losses.'); }
   state.mE = clamp(state.mE, 0.35, 3); state.mP = clamp(state.mP, 0.5, 1.8);
 }
+const fmtP = v => Math.abs(v) >= 10 ? v.toFixed(0) : !v ? '0' : v.toFixed(Math.abs(v) >= 0.095 ? 1 : 2); // production, readable for small economies too
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function effText(e) { const o = [], sg = v => (v > 0 ? '+' : '') + v;
   if (e.e) o.push(`${sg(e.e)}% economy`); if (e.pop) o.push(`${sg(e.pop)}% population`); if (e.le) o.push(`${sg(e.le)} yrs life exp.`); if (e.cul) o.push(`${sg(e.cul)} culture`);
@@ -290,7 +309,7 @@ function endTurn() {
   for (const w of WONDERS) if (!state.wonders[w.id] && w.y > t && w.y <= t + 5 && !w.by.some(c => state.nat.codes.includes(c))) { state.wonders[w.id] = { who: 'ai', y: w.y }; toast(`★ ${w.n} completed by ${eraName(w.by[0], w.y)}`); logMsg(`Rivals completed ${w.n}.`); }
   // growth dynamics
   const dip = diplomacyTurnEffects();
-  const g = sumEff(civ, 'g') + sumEff(won, 'g') + lead.g + (state.stab - 50) / 50 * 0.8 + (F.g || 0) + y.d.g + dip.g;
+  let g = sumEff(civ, 'g') + sumEff(won, 'g') + lead.g + (state.stab - 50) / 50 * 0.8 + (F.g || 0) + y.d.g + dip.g; if (g > 0) g *= diffOf().g;
   state.mE *= 1 + g / 100; state.mE = 1 + (state.mE - 1) * 0.92;
   state.mP *= 1 + (sumEff(civ, 'pop') + sumEff(won, 'pop')) / 100; state.mP = 1 + (state.mP - 1) * 0.97;
   state.dLE += sumEff(civ, 'le') + sumEff(won, 'le'); state.dLit = Math.min(60, state.dLit + sumEff(civ, 'lit'));
@@ -446,7 +465,7 @@ function showResearch() {
   for (const [, en] of eras) { const ts = byEra[en]; if (!ts) continue; html += `<div class="sec">${en}</div><div class="techs">`;
     for (const t of ts) { const done = state.techs[t.id], av = techAvail(t), c = techCost(t), turns = Math.ceil(Math.max(0, c - (state.research === t.id ? state.sci : 0)) / Math.max(0.01, y.sci));
       const cls = done ? (done.pioneer ? 'done pio' : 'done') : av ? (state.research === t.id ? 'av cur' : 'av') : 'lock';
-      html += `<button class="tech ${cls} t-${t.t}" ${av ? `onclick="state.research='${t.id}';showResearch();refreshHUD()"` : ''}><b>${esc(t.n)}</b><span>${t.proj ? 'projected ' : ''}${t.y}${done ? (done.pre ? ' · known' : ` · yours ${done.y}`) : av ? ` · ${turns} turn${turns === 1 ? '' : 's'}` : ' · needs ' + t.req.filter(r => !state.techs[r]).map(r => TECHS.find(x => x.id === r).n).join(', ')}</span><em>${esc(t.d)}</em></button>`; }
+      html += `<button class="tech ${cls} t-${t.t}" ${av ? `onclick="state.research='${t.id}';coachMark('r');showResearch();refreshHUD()"` : ''}><b>${esc(t.n)}</b><span>${t.proj ? 'projected ' : ''}${t.y}${done ? (done.pre ? ' · known' : ` · yours ${done.y}`) : av ? ` · ${turns} turn${turns === 1 ? '' : 's'}` : ' · needs ' + t.req.filter(r => !state.techs[r]).map(r => TECHS.find(x => x.id === r).n).join(', ')}</span><em>${esc(t.d)}</em></button>`; }
     html += '</div>'; }
   openPanel(html, 'wide');
 }
@@ -454,28 +473,47 @@ function showCivics() {
   const t = state.year, cost = civicCost(t), sl = slots(t);
   let html = `<div class="kicker">Civics · ${t}</div><h2 class="title">Government & Policy</h2><div class="sub">♪ ${state.cul.toFixed(0)} culture · ${state.civics.length}/${sl} policy slots · adopting costs ${cost} culture</div>`;
   html += `<div class="sec">Active</div><div class="civics">${state.civics.map(id => { const c = CIVICS.find(x => x.id === id); return `<div class="civic on"><b>${esc(c.n)}</b><em>${civEffText(c.eff)}</em><span>${esc(c.d)}</span><button onclick="dropCivic('${id}')">Repeal</button></div>`; }).join('') || '<i>No policies yet.</i>'}</div>`;
-  html += `<div class="sec">Available</div><div class="civics">`;
+  const cultHTML = `<div class="sec">Cultural works</div><p class="note">Spend culture as often as you like; each repeat costs more.</p><div class="civics">${CULT.map(w => { const c = cultCost(w), k = (state.cult || {})[w.id] || 0; return `<div class="civic"><b>${esc(w.n)}</b><em>${cultText(w)}</em><span>${esc(w.d)}${k ? ` Done ${k}×.` : ''}</span><button ${state.cul >= c ? '' : 'disabled'} onclick="doCult('${w.id}')">${c} ♪</button></div>`; }).join('')}</div>`;
+  if (state.civics.length >= sl) html += cultHTML;
+  html += `<div class="sec">Available policies</div><div class="civics">`;
   for (const c of CIVICS) { if (state.civics.includes(c.id)) continue; const unl = t >= c.y, grpTaken = c.grp && state.civics.some(id => CIVICS.find(x => x.id === id).grp === c.grp);
     const can = unl && !grpTaken && state.civics.length < sl && state.cul >= cost;
     html += `<div class="civic ${unl ? '' : 'lock'}"><b>${esc(c.n)}${c.proj ? ' <small>(projected)</small>' : ''}</b><em>${civEffText(c.eff)}</em><span>${esc(c.d)}${unl ? '' : ` Unlocks ${c.y}.`}${grpTaken ? ' Conflicts with your current ' + c.grp + ' policy.' : ''}</span>${unl ? `<button ${can ? '' : 'disabled'} onclick="adoptCivic('${c.id}')">Adopt</button>` : ''}</div>`; }
-  openPanel(html + '</div>', 'wide');
+  html += '</div>'; if (state.civics.length < sl) html += cultHTML;
+  openPanel(html, 'wide');
 }
+// Culture keeps its worth after the policy slots are full: works that cost more each time you repeat them
+const CULT = [
+  { id: 'fair', n: "World's Fair", base: 2, eff: { e: 2, stab: 2 }, d: 'Trade, crowds and national pride.' },
+  { id: 'academy', n: 'Endow an Academy', base: 2, eff: { sm: 0.03 }, d: 'Scholars, journals and prizes.' },
+  { id: 'mission', n: 'Cultural Mission', base: 1.5, rel: 12, d: 'Artists and envoys tour every neighbouring power.' },
+  { id: 'arts', n: 'Golden Age of the Arts', base: 3, leg: 0.6, d: 'Painters, composers and writers your nation is remembered for.' },
+];
+function cultCost(w) { return Math.round(civicCost(state.year) * w.base * (1 + 0.5 * ((state.cult || {})[w.id] || 0)) * diffOf().c); }
+const cultLegacy = w => Math.max(3, Math.round(w.leg * rivalTurn(state.nat, state.year)));
+function cultText(w) { return w.rel ? `+${w.rel} relations with every neighbour` : w.leg ? `+${cultLegacy(w)} legacy` : effText(w.eff); }
+function cultDone() { return Object.values(state.cult || {}).reduce((a, b) => a + b, 0); }
+function doCult(id) { const w = CULT.find(x => x.id === id), c = cultCost(w); if (state.cul < c) return; state.cul -= c;
+  state.cult = state.cult || {}; state.cult[id] = (state.cult[id] || 0) + 1;
+  if (w.eff) applyEff(w.eff); if (w.leg) state.score += cultLegacy(w); if (w.rel) for (const n of neighbourPids()) shiftRel(n.pid, w.rel);
+  sfx('wonder'); toast(`♪ ${w.n} · ${cultText(w)}`); logMsg(`${w.n}: ${cultText(w)}.`); saveGame(); refreshHUD(); showCivics(); }
 function civEffText(e) { const o = [], sg = v => (v > 0 ? '+' : '') + v; if (e.g) o.push(`${sg(e.g)}% econ/turn`); if (e.sci) o.push(`${sg(Math.round(e.sci * 100))}% science`); if (e.prod) o.push(`${sg(Math.round(e.prod * 100))}% production`);
   if (e.cul) o.push(`${sg(e.cul)} culture`); if (e.stab) o.push(`${sg(e.stab)} stability`); if (e.le) o.push(`${sg(e.le)} life exp./turn`); if (e.pop) o.push(`${sg(e.pop)}% pop/turn`); if (e.lit) o.push(`${sg(e.lit)} literacy/turn`); return o.join(' · '); }
 function adoptCivic(id) { const cost = civicCost(state.year); if (state.cul < cost) return; state.cul -= cost; state.civics.push(id); logMsg(`Adopted ${CIVICS.find(c => c.id === id).n}.`); saveGame(); showCivics(); refreshHUD(); }
 function dropCivic(id) { state.civics = state.civics.filter(x => x !== id); logMsg(`Repealed ${CIVICS.find(c => c.id === id).n}.`); saveGame(); showCivics(); refreshHUD(); }
-function showBuild() {
+function showBuild() { coachMark('b');
   const y = yields();
-  let html = `<div class="kicker">Production · ${state.year}</div><h2 class="title">Wonders & Projects</h2><div class="sub">⚒ ${state.prod.toFixed(1)} stored · +${y.prod.toFixed(1)} per turn</div>
-  <p class="note">Rivals finish wonders on their real completion dates. Build one first and it's yours, standing in your capital. Wonders from your own nation's history wait for you.</p><div class="sec">World Wonders</div><div class="civics">`;
+  let html = `<div class="kicker">Production · ${state.year}</div><h2 class="title">Wonders & Projects</h2><div class="sub">⚒ ${fmtP(state.prod)} stored · +${fmtP(y.prod)} per turn</div>
+`;
+  html += `<div class="sec">National Projects</div><div class="civics">`;
+  for (const p of PROJECTS) { const c = projectCost(p); html += `<div class="civic"><b>${esc(p.n)}</b><em>${esc(p.d)}</em><span>Completed ${state.projects[p.id] || 0}×${p.id === 'army' ? ` · army strength ${Math.round(state.army || 0)}` : ''}</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildProject('${p.id}')">Build · ${fmtP(c)} ⚒</button></div>`; }
+  html += `</div><div class="sec">World Wonders</div><p class="note">Rivals finish wonders on their real completion dates. Build one first and it's yours, standing in your capital. Wonders from your own nation's history wait for you.</p><div class="civics">`;
   const list = WONDERS.filter(w => !state.wonders[w.id]).sort((a, b) => a.y - b.y);
   for (const w of list) { const av = wonderAvail(w), c = wonderCost(w), mine = w.by.some(x => state.nat.codes.includes(x));
     html += `<div class="civic ${av ? '' : 'lock'}"><b>★ ${esc(w.n)}</b><em>${bonusText(w.b)}</em><span>${esc(w.d)} ${mine ? 'Part of your history.' : `Rivals finish it in ${w.y}${w.proj ? ' (projected)' : ''}.`}${w.tech && !state.techs[w.tech] ? ` Needs ${TECHS.find(t => t.id === w.tech).n}.` : ''}</span>
-    ${av ? `<button ${state.prod >= c ? '' : 'disabled'} onclick="buildWonder('${w.id}')">Build · ${c.toFixed(0)} ⚒</button>` : ''}</div>`; }
-  html += `</div><div class="sec">National Projects</div><div class="civics">`;
-  for (const p of PROJECTS) { const c = projectCost(p); html += `<div class="civic"><b>${esc(p.n)}</b><em>${esc(p.d)}</em><span>Completed ${state.projects[p.id] || 0}×${p.id === 'army' ? ` · army strength ${Math.round(state.army || 0)}` : ''}</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildProject('${p.id}')">Build · ${c.toFixed(0)} ⚒</button></div>`; }
+    ${av ? `<button ${state.prod >= c ? '' : 'disabled'} onclick="buildWonder('${w.id}')">Build · ${fmtP(c)} ⚒</button>` : ''}</div>`; }
   { const L = lineOptions(); html += `</div><div class="sec">Railways, motorways & air routes</div><p class="note">Lay your own lines between your cities, or open air routes from them to big cities anywhere. Each adds production like the real network, and trains, traffic and airliners run on it.${networkBonus(state.year) >= 0.12 - 1e-9 ? ' <b>Your network already adds the most it can (+12%)</b>, so new lines now only add to the map.' : ''}</p><div class="civics">`;
-    html += L.length ? L.map(o => { const c = lineCost(o.kind, o.A, o.B); return `<div class="civic"><b>${NET_ICON[o.kind]} ${LINE_KIND[o.kind].n}: ${esc(o.A.n)}–${esc(o.B.n)}</b><em>+${(NET_PROD[o.kind] * 100).toFixed(2)}% production</em><span>${Math.round(o.d)} tiles${o.abroad ? ' · international' : ''} · links ${fmtN(cityPop(o.A, state.year) * 1000)} and ${fmtN(cityPop(o.B, state.year) * 1000)} people</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildLine('${o.kind}','${o.A.n.replace(/'/g, "\\'")}','${o.B.n.replace(/'/g, "\\'")}')">Build · ${c.toFixed(0)} ⚒</button></div>`; }).join('')
+    html += L.length ? L.map(o => { const c = lineCost(o.kind, o.A, o.B); return `<div class="civic"><b>${NET_ICON[o.kind]} ${LINE_KIND[o.kind].n}: ${esc(o.A.n)}–${esc(o.B.n)}</b><em>+${(NET_PROD[o.kind] * 100).toFixed(2)}% production</em><span>${Math.round(o.d)} tiles${o.abroad ? ' · international' : ''} · links ${fmtN(cityPop(o.A, state.year) * 1000)} and ${fmtN(cityPop(o.B, state.year) * 1000)} people</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildLine('${o.kind}','${o.A.n.replace(/'/g, "\\'")}','${o.B.n.replace(/'/g, "\\'")}')">Build · ${fmtP(c)} ⚒</button></div>`; }).join('')
       : `<p class="note">${state.techs.railway ? 'Your main cities are already linked.' : 'Discover the railway to lay lines.'}</p>`;
     html += (state.customNet || []).length ? `<p class="note">Built so far: ${state.customNet.map(c => NET_ICON[c.kind] + ' ' + esc(c.a) + '–' + esc(c.b) + ' (' + c.y + ')').join(' · ')}</p>` : ''; }
   html += `</div><div class="sec">City Works</div><p class="note">Build parks, universities, stations, stadiums and skylines in individual cities — open a city to build there.</p><div class="list"><button onclick="showCities()">🏙 Choose a city<span>${worksBuilt()} works built</span></button>`;
@@ -485,7 +523,7 @@ function showBuild() {
 }
 // ---------- lay your own railways and motorways between your cities ----------
 const LINE_KIND = { rail: { tech: 'railway', n: 'Railway', k: 0.6 }, motorway: { tech: 'assembly', n: 'Motorway', k: 0.8 }, hsr: { tech: 'pc', n: 'High-speed line', k: 1.2 }, air: { tech: 'flight', n: 'Air route', k: 0.3 } };
-function lineCost(kind, A, B) { const y = yields(), hexes = Math.hypot(A.x - B.x, A.y - B.y) / HW; return Math.max(1, y.prod) * LINE_KIND[kind].k * (1 + hexes * (kind === 'air' ? 0.015 : 0.12)); }
+function lineCost(kind, A, B) { const hexes = Math.hypot(A.x - B.x, A.y - B.y) / HW; return plainProd() * diffOf().c * LINE_KIND[kind].k * (1 + hexes * (kind === 'air' ? 0.015 : 0.12)); }
 function lineOptions() {
   const t = state.year, cs = playerCities(t).filter(c => cityPop(c, t) >= 20).slice(0, 16), have = new Set(allRoutes().filter(r => netOn(r, t)).map(r => r.kind + ':' + [r.a, r.b].sort().join('|'))), out = [];
   for (const kind of Object.keys(LINE_KIND)) { if (!state.techs[LINE_KIND[kind].tech]) continue;
@@ -513,7 +551,7 @@ function buildProject(id) { const p = PROJECTS.find(x => x.id === id), c = proje
 // ---------- city works (built from a city's 3D view) ----------
 const fmtPop = k => fmtN(k * 1000);
 function worksBuilt() { let n = 0; for (const k in state.works) n += Object.keys(state.works[k]).length; return n; }
-function workCost(w) { const y = yields(); return w.cost * Math.max(1, y.prod) * (1 + 0.12 * worksBuilt()); }
+function workCost(w) { return w.cost * plainProd() * diffOf().c * (1 + 0.12 * worksBuilt()); }
 function workStatus(c, w) {
   const built = state.works[c.n] && state.works[c.n][w.id]; if (built) return { built };
   if (w.tech && !state.techs[w.tech]) return { lock: 'Needs ' + TECHS.find(t => t.id === w.tech).n };
@@ -529,7 +567,7 @@ function buildWork(name, id) { const c = CITIES.find(x => x.n === name), w = WOR
   toast(`🏗 ${w.n} built in ${cityName(c, state.year)}`); logMsg(`Built ${w.n} in ${cityName(c, state.year)}.`); saveGame(); refreshHUD(); return true; }
 function showCities() {
   const cs = playerCities(state.year);
-  let html = `<div class="kicker">Your cities · ${state.year}</div><h2 class="title">City Works</h2><div class="sub">⚒ ${state.prod.toFixed(1)} stored</div><p class="note">Open one of your cities to see it in 3D and build there. Works pay off in yields <i>and</i> change how the city looks.</p><div class="list">`;
+  let html = `<div class="kicker">Your cities · ${state.year}</div><h2 class="title">City Works</h2><div class="sub">⚒ ${fmtP(state.prod)} stored</div><p class="note">Open one of your cities to see it in 3D and build there. Works pay off in yields <i>and</i> change how the city looks.</p><div class="list">`;
   for (const c of cs.slice(0, 40)) { const n = state.works[c.n] ? Object.keys(state.works[c.n]).length : 0;
     html += `<button onclick="closePanel&&closePanel();CityView.open(CITIES.find(x=>x.n===${JSON.stringify(c.n).replace(/"/g, '&quot;')}),state.year)">🏙 ${esc(cityName(c, state.year))}<span>${fmtPop(cityPop(c, state.year))}${n ? ' · ' + n + ' works' : ''}</span></button>`; }
   openPanel(html + '</div>');
@@ -539,7 +577,7 @@ function showNation() {
   const ranks = rankings();
   let html = `<div class="kicker">${state.year} · ${esc(state.nat.n)}</div><h2 class="title" style="color:${POLITY_COLORS[state.nat.codes[0]]}">${esc(eraName(state.nat.codes[0], state.year))}</h2>
   ${statBlock([[fmtN(st.pop), 'People'], [fmt$(st.gdp), 'GDP'], [fmtPc(st.gdppc), 'Per person'], [st.le.toFixed(1), 'Life exp.'], [st.lit.toFixed(0) + '%', 'Literacy'], [state.stab.toFixed(0), 'Stability']])}
-  <div class="sub">Compared with real history: economy <b class="${state.mE >= 1 ? 'up' : 'down'}">${((state.mE - 1) * 100).toFixed(1)}%</b> · population <b class="${state.mP >= 1 ? 'up' : 'down'}">${((state.mP - 1) * 100).toFixed(1)}%</b> · life expectancy <b class="${state.dLE >= 0 ? 'up' : 'down'}">${state.dLE >= 0 ? '+' : ''}${state.dLE.toFixed(1)} yrs</b></div>
+  <div class="sub">Compared with real history: economy <b class="${state.mE >= 1 ? 'up' : 'down'}">${state.mE >= 1 ? '+' : ''}${((state.mE - 1) * 100).toFixed(1)}%</b> · population <b class="${state.mP >= 1 ? 'up' : 'down'}">${state.mP >= 1 ? '+' : ''}${((state.mP - 1) * 100).toFixed(1)}%</b> · life expectancy <b class="${state.dLE >= 0 ? 'up' : 'down'}">${state.dLE >= 0 ? '+' : ''}${state.dLE.toFixed(1)} yrs</b></div>
   ${(() => { const r = rulerLine(state.nat.codes[0], state.year); return r ? `<div class="sub">In real history, ${state.year}: <b>${esc(r)}</b></div>` : ''; })()}
   ${state.gpDone && Object.keys(state.gpDone).length ? `<div class="sub">Great people: ${Object.keys(state.gpDone).map(id => { const p = GREAT.find(x => x.id === id); return p ? GREAT_KIND[p.k].i + ' ' + esc(p.n) : ''; }).join(' · ')}</div>` : ''}
   <div class="sub">Technologies ahead of history: <b>${lead.ahead}</b> · more than 25 years behind: <b>${lead.lag}</b> · active districts in your cities: <b>${y.d.n}</b></div>`;
@@ -548,12 +586,19 @@ function showNation() {
     html += `<div class="res">${[['rail', 'Railways'], ['hsr', 'High-speed lines'], ['motorway', 'Motorways'], ['road', 'Highways'], ['trail', 'Old roads & trails'], ['air', 'Air routes'], ['jet', 'Jet routes']].filter(([k]) => c(k)).map(([k, n]) => `<div><i>${NET_ICON[k]}</i><b>${c(k)} ${n.toLowerCase()}</b><span>+${(c(k) * NET_PROD[k] * 100).toFixed(2)}%${NW.some(r => r.kind === k && netOpen(r) < r.y0) ? ' · some opened early' : ''}</span></div>`).join('')}</div>`; } }
   { const R = ownedResources(); if (R.length) html += `<div class="sec">Resources in your territory · +${(Math.min(0.2, R.reduce((a, r) => a + r.prod, 0)) * 100).toFixed(1)}% production</div><div class="res">${R.map(r => `<div><i>${RES_KIND[r.kind][0]}</i><b>${esc(r.name)}</b><span>${r.n} tile${r.n > 1 ? 's' : ''} · +${(r.prod * 100).toFixed(1)}%${r.y1 ? ' · until ' + r.y1 : ''}</span></div>`).join('')}</div>`; }
   if (H.length > 1) { const yrs = H.map(h => h.y); html += `<div class="sec">GDP: your timeline <span class="k1">━</span> vs real history <span class="k2">┅</span></div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}`; }
-  html += `<div class="sec">Ambitions · +${AMB_PTS} legacy each, your nation's own +${NAT_AMB_PTS}</div>${ambitionsHTML()}`;
+  html += `<div class="sec">Paths to victory in 2060</div>${victoryHTML()}`;
+  html += `<div class="sec">Ambitions · +${ambPts()} legacy each, your nation's own +${ambPts(1)}</div>${ambitionsHTML()}`;
   if ((state.marks || []).length) html += `<div class="sec">Your chronicle so far</div>${chronicleSVG(state.marks, state.nat.start, Math.max(state.year, state.nat.start + 40))}`;
   html += `<div class="sec">Legacy ranking</div><div class="list">${ranks.slice(0, 13).map((r, k) => `<div class="rk ${r.me ? 'me' : ''}"><span>${k + 1}. ${esc(r.n)}</span><span>${r.s.toFixed(0)}</span></div>`).join('')}</div>
   <div class="sec">Chronicle</div><div class="log">${state.log.slice(0, 25).join('<br>')}</div>`;
   openPanel(html);
 }
+// targets scale with how long the nation's game is (Britain plays 73 turns, Indonesia 24)
+const gameLen = () => (2060 - state.nat.start) / 360, sciAhead = () => Math.max(4, Math.round(25 * gameLen())), culWorks = () => Math.max(6, Math.round(20 * gameLen()));
+function victories() { const SCI_AHEAD = sciAhead(), CUL_WORKS = culWorks(); const got = TECHS.filter(t => state.techs[t.id]).length, pio = Object.values(state.techs).filter(x => x.pioneer).length, cw = ownWonders().length + cultDone();
+  return { sci: { ok: got === TECHS.length && pio >= SCI_AHEAD, t: `${got}/${TECHS.length} technologies · ${Math.min(pio, SCI_AHEAD)}/${SCI_AHEAD} before history` }, cul: { ok: cw >= CUL_WORKS, t: `${Math.min(cw, CUL_WORKS)}/${CUL_WORKS} wonders and cultural works` } }; }
+function victoryHTML() { const V = victories(), me = yields().st.gdp, rk = rankings().findIndex(r => r.me) + 1, bigger = NATIONS.filter(n => n.id !== state.nat.id && state.year >= n.start && rivalReal(n, state.year).gdp > me).length;
+  return `<div class="amb">${[['Economic', !bigger, bigger ? `${bigger} ${bigger > 1 ? 'economies are' : 'economy is'} larger than yours` : 'the largest economy in the world'], ['Science', V.sci.ok, V.sci.t], ['Culture', V.cul.ok, V.cul.t], ['Legacy', rk === 1, `#${rk} in legacy; finish first`]].map(([n, ok, t]) => `<div class="${ok ? 'ok' : 'open'}"><i>${ok ? '✓' : '○'}</i><b>${n}</b><span>${t}</span></div>`).join('')}</div>`; }
 function rankings() { const r = NATIONS.filter(n => n.id !== state.nat.id).map(n => ({ n: n.n, s: state.rivals[n.id] || 0 })); r.push({ n: state.nat.n + ' (you)', s: state.score, me: 1 }); return r.sort((a, b) => b.s - a.s); }
 function campaignAdvice() {
   const o = [], y = yields(), lead = techLead(state.year);
@@ -575,14 +620,14 @@ function endGame() {
   state.over = true; saveGame();
   const y = yields(), ranks = rankings(), myRank = ranks.findIndex(r => r.me) + 1;
   const gdps = NATIONS.filter(n => n.id !== state.nat.id).map(n => [n.n, rivalReal(n, 2060).gdp]); const econWin = gdps.every(g => y.st.gdp > g[1]);
-  const sciWin = TECHS.every(t => state.techs[t.id]); const culWin = ownWonders().length >= 8; const legWin = myRank === 1;
+  const V = victories(); const sciWin = V.sci.ok, culWin = V.cul.ok; const legWin = myRank === 1;
   const vs = ((state.score / Math.max(1, state.base) - 1) * 100);
-  const grade = vs >= 100 ? 'S' : vs >= 60 ? 'A' : vs >= 30 ? 'B' : vs >= 5 ? 'C' : vs >= -15 ? 'D' : 'F';
+  const gk = Math.sqrt(gameLen()), grade = vs >= 100 * gk ? 'S' : vs >= 60 * gk ? 'A' : vs >= 30 * gk ? 'B' : vs >= 5 * gk ? 'C' : vs >= -15 ? 'D' : 'F';
   const H = state.hist, yrs = H.map(h => h.y);
   $('#modal').className = 'modal open';
-  $('#modal').innerHTML = `<div class="card end"><div class="kicker">2060 · The End of the Timeline</div><h2>${esc(state.nat.n)}</h2>
+  $('#modal').innerHTML = `<div class="card end"><div class="kicker">2060 · The End of the Timeline</div><h2>${esc(state.nat.n)}</h2><div class="sub">${diffOf().n}</div>
   <div class="grade">${grade}</div><p>Legacy <b>${state.score.toFixed(0)}</b> vs. historical baseline <b>${state.base.toFixed(0)}</b> (${vs >= 0 ? '+' : ''}${vs.toFixed(1)}%). Rank <b>#${myRank}</b> of ${ranks.length}.</p>
-  <div class="vics">${[['Economic', econWin, 'Largest GDP of all nations in 2060'], ['Science', sciWin, 'Every technology researched'], ['Culture', culWin, '8+ wonders built'], ['Legacy', legWin, 'Highest legacy score']].map(([n, ok, d]) => `<div class="vic ${ok ? 'ok' : ''}"><b>${ok ? '🏆' : '·'} ${n}</b><span>${d}</span></div>`).join('')}</div>
+  <div class="vics">${[['Economic', econWin, 'Largest GDP of all nations in 2060'], ['Science', sciWin, `Every technology researched, ${sciAhead()} of them before history`], ['Culture', culWin, `${culWorks()} wonders and cultural works`], ['Legacy', legWin, 'Highest legacy score']].map(([n, ok, d]) => `<div class="vic ${ok ? 'ok' : ''}"><b>${ok ? '🏆' : '·'} ${n}</b><span>${d}</span></div>`).join('')}</div>
   <div class="sec">GDP — your timeline vs real history</div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}
   <div class="sec">Ambitions</div>${ambitionsHTML()}
   <div class="sec">Your chronicle</div>${chronicleSVG(state.marks || [], state.nat.start, 2060)}<p class="note">Hover a mark to see what happened.</p>
@@ -665,7 +710,7 @@ function enterCampaign() {
   refreshHUD(); const cap = capital();
   if (cap) { cam.x = cap.x; cam.y = cap.y + (VW < 760 ? VH * 0.22 : 0) / Math.max(Math.min(VW, VH) / 2600, 0.12); setTimeout(() => window.V3 && V3.sync(), 0); cam.s = Math.max(Math.min(VW, VH) / 2600, 0.12); clampCam(); }
   closePanel(); draw(); nextEvent();
-  if (!state.hist.length && !state.queue.length) setTimeout(() => showHelp(true), 300);
+  if (!state.hist.length && !state.queue.length) coachStart(); else drawCoach();
 }
 function refreshHUD() {
   if (!state) return; view.year = state.year;
@@ -679,42 +724,66 @@ function refreshHUD() {
   $('#topstats').innerHTML = [
     ['👥', fmtN(y.st.pop), ovs > y.st.pop * 0.02 ? `Home · +${fmtN(ovs)} overseas` : 'Population', 'showNation()'], ['💰', fmt$(y.st.gdp), 'GDP', 'showNation()'],
     ['⚗', '+' + y.sci.toFixed(1), cur ? `${cur.n} ${pct.toFixed(0)}%` : 'Choose research!', 'showResearch()', !cur],
-    ['⚒', state.prod.toFixed(0), `+${y.prod.toFixed(1)}/turn`, 'showBuild()'], ['♪', state.cul.toFixed(0), `+${y.cul.toFixed(1)}/turn`, 'showCivics()'],
-    ['☯', state.stab.toFixed(0), 'Stability', 'showNation()'], ['⚔', myPower().toFixed(0), 'Strength', 'showDiplomacy()'], ['🏆', state.score.toFixed(0), 'Legacy', 'showNation()']]
+    ['⚒', fmtP(state.prod), `+${fmtP(y.prod)}/turn`, 'showBuild()'], ['♪', state.cul.toFixed(0), `+${y.cul.toFixed(1)}/turn`, 'showCivics()'],
+    ['☯', state.stab.toFixed(0), 'Stability', 'showNation()'], ['⚔', myPower().toFixed(0), 'Strength', 'showDiplomacy()'], ['🏆', state.score.toFixed(0), state.base > 0 ? `${state.score >= state.base ? '+' : '−'}${Math.abs((state.score / state.base - 1) * 100).toFixed(0)}% vs history` : 'Legacy', 'showNation()']]
     .map(([i, v, l, f, warn]) => `<button class="chip ${warn ? 'warn' : ''}" onclick="${f}"><i>${i}</i><b>${v}</b><span>${esc(l)}</span></button>`).join('');
-  baseKey = ''; draw();
+  baseKey = ''; draw(); drawCoach();
 }
+// ---------- first game: one small step at a time, pointing at the real buttons ----------
+const COACH = [
+  { t: 'Choose a technology to research.', d: 'Get it before its real date for a Pioneer bonus.', b: 'Research', f: 'showResearch()', el: '#hud-c .btn:nth-child(1)', ok: () => state.coachSeen.r || state.year > state.nat.start },
+  { t: 'Adopt your first policy.', d: 'You have the culture for one already.', b: 'Civics', f: 'showCivics()', el: '#hud-c .btn:nth-child(2)', ok: () => state.civics.length > 0 },
+  { t: 'End the turn.', d: 'Five years pass, and history brings events.', b: 'End turn', f: 'endTurn()', el: '#endturn', ok: () => state.year > state.nat.start },
+  { t: 'Spend your production.', d: 'Wonders, projects and railways. Rivals finish wonders on their real dates.', b: 'Build', f: 'showBuild()', el: '#hud-c .btn:nth-child(3)', ok: () => state.coachSeen.b },
+  { t: 'Walk your capital.', d: 'Every city is a 3D place you can build in.', b: 'Visit', f: 'CityView.open(capital(),state.year)', el: null, ok: () => state.coachSeen.c || window.HAS_GL === false },
+];
+const coachOff = v => { try { if (v === undefined) return localStorage.getItem('atlantic-coach') === 'off'; localStorage.setItem('atlantic-coach', v ? 'off' : 'on'); } catch (e) {} return false; };
+function coachStart(force) { if (!state) return; if (force) coachOff(false); state.coachSeen = coachOff() ? null : {}; drawCoach(); }
+function coachMark(k) { if (state && state.coachSeen) { state.coachSeen[k] = 1; drawCoach(); } }
+function drawCoach() {
+  const el = $('#coach'); if (!el) return; document.querySelectorAll('.coached').forEach(b => b.classList.remove('coached'));
+  if (!state || mode !== 'campaign' || !state.coachSeen) { el.style.display = 'none'; return; }
+  const i = COACH.findIndex(c => !c.ok()); el.style.display = 'flex';
+  if (i < 0) { el.innerHTML = `<div><b>You know the ropes.</b><span>Now beat real history by 2060. 🏆 Legacy shows how you compare; tap it for your paths to victory.</span></div><button class="btn gold" onclick="coachEnd()">Got it</button>`; return; }
+  const c = COACH[i]; if (c.el) { const b = document.querySelector(c.el); if (b) b.classList.add('coached'); }
+  el.innerHTML = `<div><b><i>${i + 1}/${COACH.length}</i> ${c.t}</b><span>${c.d}</span></div><button class="btn gold" onclick="${c.f}">${c.b}</button><button class="cx" onclick="coachEnd()" aria-label="Skip the guide" title="Skip the guide">✕</button>`;
+}
+function coachEnd() { coachOff(true); if (state) { state.coachSeen = null; saveGame(); } drawCoach(); }
+window.addEventListener('cityview-close', () => coachMark('c'));
 function showStart() {
   mode = 'start'; state = null; rebuildOverride(); view.highlight = null; view.playerHexSet = null; view.playerHexes = null; $('#modal').className = 'modal'; closePanel();
   const sv = loadSave();
   $('#start').className = 'overlay open';
   const firstShow = !window._introDone; window._introDone = true; if (firstShow && !matchMedia('(prefers-reduced-motion: reduce)').matches) { let tries = 0; const go = () => { if (window.V3 && V3.active && V3.intro) V3.intro(); else if (tries++ < 60) setTimeout(go, 100); }; setTimeout(go, 30); }
   $('#start').innerHTML = `<div class="hero${firstShow ? ' intro' : ''}"><div class="star">★</div><h1>Ages of the World</h1><div class="tag">1700 – 2060 · the whole world, built from real public data</div>
-  <div class="row col"><button class="btn gold big" onclick="showNationPick()">New Campaign</button>${sv && !sv.over ? `<button class="btn big" onclick="restore(loadSave())">Continue · ${esc(NATIONS.find(n => n.id === sv.natId).n)} ${sv.year}</button>` : ''}
+  <div class="row col"><button class="btn gold big" onclick="showNationPick()">New Campaign</button>${sv && !sv.over ? `<button class="btn big" onclick="restore(loadSave())">Continue · ${esc(NATIONS.find(n => n.id === sv.natId).n)} ${sv.year}</button>` : ''}${savedGames().length > 1 ? `<button class="btn big" onclick="showSaves()">Saved games<span class="btn-sub">${savedGames().length} nations in play</span></button>` : ''}
   <button class="btn big" onclick="startTour()">🎬 Watch history<span class="btn-sub">a two-minute flight, 1700–2060</span></button><button class="btn big" onclick="enterExplore(1700)">Explore the Atlas</button><button class="btn ghost" onclick="showHelp()">How it works & data sources</button><button class="btn ghost" onclick="showFeedback()">💬 Send feedback</button></div></div>`;
   view.year = 1700; baseKey = ''; fitView(); if (window.V3) V3.sync(); draw();
 }
+function showSaves() { const L = savedGames().sort((a, b) => b.year - a.year);
+  $('#start').innerHTML = `<div class="pick"><h2>Saved games</h2><div class="sub" style="margin:-4px 0 10px">One game is kept for each nation, in this browser.</div><div class="nations">${L.map(o => { const n = NATIONS.find(x => x.id === o.natId), v = o.base > 0 ? (o.score / o.base - 1) * 100 : 0; return `<button class="nat" style="--c:${POLITY_COLORS[n.codes[0]]}" onclick="restore(slotOf('${n.id}'))"><b>${esc(n.n)}</b><span class="meta">${o.year} · ${(DIFF[o.diff] || DIFF.standard).n}</span><em>Legacy ${Math.round(o.score)} (${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(0)}% vs history)</em></button>`; }).join('')}</div><button class="btn ghost" onclick="showStart()">← Back</button></div>`; }
 function showNationPick() {
   const REGIONS = [['Europe', ['GBR', 'FRA', 'ESP', 'PRT', 'NLD', 'PRU', 'AUT', 'SAR', 'DNK', 'SWE', 'RUS']], ['The Middle East and Africa', ['TUR', 'IRN', 'EGY', 'ETH', 'SAU', 'ZAF', 'AFG']],
     ['South and East Asia', ['CHN', 'JPN', 'KOR', 'MUG', 'PAK', 'THA', 'VNM', 'MMR', 'IDN']], ['The Americas', ['USA', 'CAN', 'MEX', 'BRA', 'ARG', 'CHL', 'COL', 'PER']], ['Oceania', ['AUS', 'NZL']]];
   const placed = new Set(REGIONS.flatMap(r => r[1])), rest = NATIONS.filter(n => !placed.has(n.id)).map(n => n.id); if (rest.length) REGIONS.push(['More', rest]);
+  const saved = {}; for (const o of savedGames()) saved[o.natId] = o.year;
   const card = n => { const r = nationReal(n, n.start);
-    return `<button class="nat" style="--c:${POLITY_COLORS[n.codes[0]]}" onclick="newGame('${n.id}')"><b>${esc(n.n)}</b><span class="meta">Starts ${n.start} · ${fmtN(r.pop)} people · ${fmt$(r.gdp)} · ${n.diff}</span><em>${esc(n.blurb)}</em></button>`; };
-  $('#start').innerHTML = `<div class="pick"><h2>Choose your civilization</h2><div class="sub" style="margin:-4px 0 10px">${NATIONS.length} nations across the world. People and economy are those of the home territory at the start.</div>${REGIONS.map(([name, ids]) => { const ns = ids.map(id => NATIONS.find(n => n.id === id)).filter(Boolean); return ns.length ? `<h3 class="reg">${name}</h3><div class="nations">${ns.map(card).join('')}</div>` : ''; }).join('')}
+    return `<button class="nat" style="--c:${POLITY_COLORS[n.codes[0]]}" onclick="startNation('${n.id}')"><b>${esc(n.n)}${saved[n.id] ? ` <i class="svd">saved ${saved[n.id]}</i>` : ''}</b><span class="meta">Starts ${n.start} · ${fmtN(r.pop)} people · ${fmt$(r.gdp)} · ${n.diff}</span><em>${esc(n.blurb)}</em></button>`; };
+  $('#start').innerHTML = `<div class="pick"><h2>Choose your civilization</h2><div class="sub" style="margin:-4px 0 10px">${NATIONS.length} nations across the world. People and economy are those of the home territory at the start.</div><div class="diffs" role="group" aria-label="Difficulty">${Object.entries(DIFF).map(([k, d]) => `<button class="${k === pickDiff ? 'on' : ''}" aria-pressed="${k === pickDiff}" onclick="pickDiff='${k}';document.querySelectorAll('.diffs button').forEach(b=>{b.classList.toggle('on',b===this);b.setAttribute('aria-pressed',b===this)})"><b>${d.n}</b><span>${d.d}</span></button>`).join('')}</div>${REGIONS.map(([name, ids]) => { const ns = ids.map(id => NATIONS.find(n => n.id === id)).filter(Boolean); return ns.length ? `<h3 class="reg">${name}</h3><div class="nations">${ns.map(card).join('')}</div>` : ''; }).join('')}
   <button class="btn ghost" onclick="showStart()">← Back</button></div>`;
 }
 function showHelp(brief) {
   const ps = `<div class="kicker">How to play</div><h2 class="title">Guide your nation from ${state ? state.nat.start : 1700} to 2060</h2>
   <p>Each turn is <b>5 years</b>. Your nation's borders, population and economy follow <b>real history</b>, from 1700 data to UN projections. Your choices bend that timeline.</p>
   <ul class="help"><li><b>⚗ Research</b> real inventions. Beat their historical date for a <i>Pioneer</i> bonus.</li><li><b>⚒ Production</b> builds world wonders before rivals finish them on their real dates, plus national projects.</li>
-  <li><b>♪ Culture</b> adopts civics like Free Trade, Public Schooling or the Welfare State.</li><li><b>⚔ Diplomacy</b>: wage war, buy border land, sign trade deals and alliances, or fight to keep land that history took from you. Won and lost tiles redraw the map and carry their real population and GDP.</li><li><b>Events</b> pause history at real turning points. ★ marks what actually happened. Choose differently to diverge.</li><li><b>⛏ Resources</b>: real coalfields, iron ranges, oilfields, North Sea platforms and wind and solar farms work from the year they opened. Each one inside your borders adds production, so land you win or lose can carry a coalfield with it. Research ahead of history opens them early, and when a site reaches its real closing year you decide: close it, subsidise it or retrain its workers.</li><li><b>Great people</b> (Newton, Curie, Einstein…) arrive in their real year; choose how to use their gift.</li><li><b>🏆 Ambitions</b>: seven goals for every nation and two of your nation's own what-ifs (keep Norway, outlast 1918, il sorpasso…) add legacy. Your <b>chronicle</b> in the nation panel charts where your timeline left the real one.</li>
+  <li><b>♪ Culture</b> adopts civics like Free Trade, Public Schooling or the Welfare State, and pays for cultural works: World's Fairs, academies, missions and golden ages.</li><li><b>⚔ Diplomacy</b>: wage war, buy border land, sign trade deals and alliances, or fight to keep land that history took from you. Won and lost tiles redraw the map and carry their real population and GDP.</li><li><b>Events</b> pause history at real turning points. ★ marks what actually happened. Choose differently to diverge.</li><li><b>⛏ Resources</b>: real coalfields, iron ranges, oilfields, North Sea platforms and wind and solar farms work from the year they opened. Each one inside your borders adds production, so land you win or lose can carry a coalfield with it. Research ahead of history opens them early, and when a site reaches its real closing year you decide: close it, subsidise it or retrain its workers.</li><li><b>Great people</b> (Newton, Curie, Einstein…) arrive in their real year; choose how to use their gift.</li><li><b>🏆 Ambitions</b>: nine goals for every nation, and for many nations two what-ifs of their own (keep Norway, outlast 1918, il sorpasso…) add legacy. Your <b>chronicle</b> in the nation panel charts where your timeline left the real one.</li>
   <li><b>☯ Stability</b> boosts or drags everything. <b>🏆 Legacy</b> combines GDP, life expectancy, literacy, culture and wonders. Beat your nation's historical baseline and your rivals.</li>
-  <li><b>🏗 City works</b>: open one of <i>your</i> cities in 3D and build there — parks, universities, cathedrals, boulevards, stations, stadiums, skylines, metros, airports, solar cities and green arcologies. Each pays off in yields and changes how that city looks for the rest of the game. A new age? You'll be invited to visit your capital and see what changed.</li><li><b>🏙 City view</b>: tap any city to walk into a living 3D model of it in the current year — its real size, districts and wonders, era-appropriate buildings and traffic, day and night. Coastlines, rivers, lakes, built-up area and major roads come from real map data (Natural Earth), and 20 famous cities carry their real plans — Manhattan's grid and Central Park, Haussmann's Paris, Vienna's Ringstraße, Amsterdam's canal rings, the Berlin Wall (1961–89). In a campaign, <i>your</i> cities follow <i>your</i> research: discover electricity early and their streets light up decades ahead of history. Scrub the years to watch it grow.</li><li><b>🚂 Railways, roads & air routes</b>: 331 real railways, 315 roads and 76 air routes open on their real dates, and their trains, cars, airliners and ships run on the map. Each network adds production (up to +12%). In the Build panel you can lay your own railways, motorways and high-speed lines, and once you have Flight, open air routes to big cities at home or abroad (range grows with the era).</li>
+  <li><b>🏗 City works</b>: open one of <i>your</i> cities in 3D and build there — parks, universities, cathedrals, boulevards, stations, stadiums, skylines, metros, airports, solar cities and green arcologies. Each pays off in yields and changes how that city looks for the rest of the game. A new age? You'll be invited to visit your capital and see what changed.</li><li><b>🏙 City view</b>: tap any city to walk into a living 3D model of it in the current year — its real size, districts and wonders, era-appropriate buildings and traffic, day and night. Coastlines, rivers, lakes, built-up area and major roads come from real map data (Natural Earth), all ${CITIES.length} cities have their real streets, and more than 400 have real parks and squares or a full city plan — Manhattan's grid and Central Park, Haussmann's Paris, Vienna's Ringstraße, Amsterdam's canal rings, the Berlin Wall (1961–89). In a campaign, <i>your</i> cities follow <i>your</i> research: discover electricity early and their streets light up decades ahead of history. Scrub the years to watch it grow.</li><li><b>🚂 Railways, roads & air routes</b>: 331 real railways, 315 roads and 76 air routes open on their real dates, and their trains, cars, airliners and ships run on the map. Each network adds production (up to +12%). In the Build panel you can lay your own railways, motorways and high-speed lines, and once you have Flight, open air routes to big cities at home or abroad (range grows with the era).</li>
   <li><b>🎥 Ride along</b> (3D map): follow a real train, car, plane or ship of the current year. The caption names the line and when it opened. Esc stops.</li>
   <li><b>Keeping or losing land</b>: some choices change the map for the rest of the game. Offer the Thirteen Colonies self-government, grant Texas self-rule, or fight on in Algeria, and the land stays yours. Let the South go in 1861, and the Confederacy leaves with its cities; win it back through Diplomacy.</li>
   <li>Tap any tile, city or ★ wonder on the map. Pinch or scroll to zoom: hills, forests and rivers appear up close.</li></ul>`;
   const data = `<div class="sec">Data sources</div><ul class="help small">
-  <li><b>Historical borders:</b> aourednik/historical-basemaps (snapshots 1700, 1715, 1783, 1800, 1815, 1878, 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1994, 2000, 2010). Between snapshots, borders hold until the next one.</li>
+  <li><b>Historical borders:</b> aourednik/historical-basemaps (world maps from 1700 to 2010), with dated corrections between them. Between snapshots, borders hold until the next one.</li>
   <li><b>The map:</b> the whole world in the Equal Earth projection, so every hex (about 61 km across) covers the same real area. Coastlines, lakes, glaciers and rivers: Natural Earth. Terrain: Köppen-Geiger climate classes (Rubel & Kottek, observed 1976–2000) with heights and relief from ETOPO1.</li>
   <li><b>GDP per person:</b> Maddison Project Database 2020 (2011 int$). Where a country's series starts late, it's backcast from a regional trend. After 2018: a convergence projection (frontier +1.2%/yr).</li>
   <li><b>Population:</b> Gapminder (to 1949) & UN World Population Prospects (to 2100, medium variant), via Our World in Data. Before 1800: Clio-Infra/Maddison growth ratios. Countries beyond the Atlantic: Gapminder for population, income and life expectancy, Maddison for income levels; literacy before 1975 from regional estimates.</li>
@@ -732,12 +801,12 @@ function showHelp(brief) {
 }
 function menu() {
   openPanel(`<div class="kicker">Menu</div><h2 class="title">Ages of the World</h2><div class="list">
-  ${mode === 'campaign' ? '<button onclick="showNation()">Nation overview<span>stats, ranking, chronicle</span></button><button onclick="toggleAuto()">Auto-research next tech<span>' + (state.autoResearch === false ? 'off' : 'on') + '</span></button>' : ''}
-  ${mode !== 'campaign' ? '<button onclick="closePanel();startTour()">🎬 Watch history<span>two-minute flight</span></button>' : ''}<button onclick="Sound.setMusic(!Sound.music);menu()">Music<span>${window.Sound && Sound.music ? 'on · ' + Sound.eraName(state ? state.year : view.year) : 'off'}</span></button><button onclick="Sound.setSfx(!Sound.sfx);menu()">Sound effects<span>${window.Sound && Sound.sfx ? 'on' : 'off'}</span></button><button onclick="showHelp()">How it works & sources<span></span></button><button onclick="closePanel();battleList()">⚔ Battles<span>how 43 battles were fought</span></button><button onclick="showFeedback()">💬 Send feedback<span>for playtesters</span></button><button onclick="showStart()">Main menu<span>${mode === 'campaign' ? 'game is saved' : ''}</span></button></div>`);
+  ${mode === 'campaign' ? '<button onclick="showNation()">Nation overview<span>stats, ranking, chronicle</span></button><button onclick="toggleAuto()">Auto-research next tech<span>' + (state.autoResearch === false ? 'off' : 'on') + '</span></button><button onclick="closePanel();coachStart(true)">First-turn guide<span>five short steps</span></button>' : ''}
+  ${mode !== 'campaign' ? '<button onclick="closePanel();startTour()">🎬 Watch history<span>two-minute flight</span></button>' : ''}<button onclick="Sound.setMusic(!Sound.music);menu()">Music<span>${window.Sound && Sound.music ? 'on · ' + Sound.eraName(state ? state.year : view.year) : 'off'}</span></button><button onclick="Sound.setSfx(!Sound.sfx);menu()">Sound effects<span>${window.Sound && Sound.sfx ? 'on' : 'off'}</span></button><button onclick="showHelp()">How it works & sources<span></span></button><button onclick="closePanel();battleList()">⚔ Battles<span>how ${typeof BATTLE_INFO !== 'undefined' ? Object.keys(BATTLE_INFO).length : 55} battles were fought</span></button><button onclick="showFeedback()">💬 Send feedback<span>for playtesters</span></button><button onclick="showStart()">Main menu<span>${mode === 'campaign' ? 'game is saved' : ''}</span></button></div>`);
 }
 // ===================== FEEDBACK (for playtesters) =====================
 // No account or server: the notes go out through the tester's own email app (or are copied), with the game details filled in
-const BUILD = '2026-12-13';
+const BUILD = '2026-12-21';
 const FB_TO = ['forehandg', 'icloud.com'].join('@'); // where playtest feedback goes (kept in pieces to deter address scrapers)
 const RECENT_ERRS = []; window.addEventListener('error', e => { RECENT_ERRS.push(String(e.message || e).slice(0, 160)); if (RECENT_ERRS.length > 5) RECENT_ERRS.shift(); });
 window.addEventListener('unhandledrejection', e => { RECENT_ERRS.push('promise: ' + String(e.reason && e.reason.message || e.reason).slice(0, 160)); if (RECENT_ERRS.length > 5) RECENT_ERRS.shift(); });
