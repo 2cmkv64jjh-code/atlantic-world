@@ -22,17 +22,23 @@ const MAIN = o => o.b === 'gown' || o.b === 'long' ? 'c2' : 'c1';
 export function folkHue(o, c, y, r, col) { const q = dress(o.role, folkLand(c, y), y, r), k = MAIN(o); return col.set(q[k] || o[k] || '#777777').multiplyScalar(.86 + r() * .3); }
 const dye = (g, o) => { const C = g.attributes.color, n = C.count, m = new THREE.Color(o[MAIN(o)] || '#777777'), L = Math.hypot(m.r, m.g, m.b) || 1, out = new Float32Array(n); for (let i = 0; i < n; i++) { const a = C.getX(i), b = C.getY(i), c = C.getZ(i), l = Math.hypot(a, b, c); if (l > L * .4 && l < L * 1.42 && (a * m.r + b * m.g + c * m.b) / (l * L) > .9993) out[i] = l / L; } return out; };
 const HEM = { coat: [[1.02, .150], [.80, .20], [.56, .255], [.52, .27]], frock: [[1.02, .150], [.80, .19], [.54, .215], [.50, .22]], long: [[1.02, .152], [.70, .20], [.34, .235], [.30, .24]], suit: [[1.0, .150], [.86, .168], [.78, .170]] }; HEM.jacket = HEM.tunic = HEM.suit;
+const TORSO = [[1.45, .150], [1.36, .182], [1.26, .178], [1.03, .144], [1.0, .15]];
 const hemR = (P, y) => { if (y > P[0][0]) return 9; for (let i = 1; i < P.length; i++) if (y >= P[i][0]) { const u = (P[i - 1][0] - y) / (P[i - 1][0] - P[i][0]); return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u; } return 9; };
 const strip = g => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'color') g.deleteAttribute(k); return g; };
 const segD = (p, a, b) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e = [p[0] - a[0], p[1] - a[1], p[2] - a[2]], t = clamp((e[0] * d[0] + e[1] * d[1] + e[2] * d[2]) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), 0, 1); return Math.hypot(e[0] - d[0] * t, e[1] - d[1] * t, e[2] - d[2] * t); };
 // lv 0: with a face and hands, 1: down the street, 2: across the square. With walk, every point learns how it moves in the step (leg, knee, arm)
-export function folkGeo(o, lv = 1, walk = true) { const g = strip(man({ ...o, lo: lv > 1 ? 1 : 0, fine: lv ? 0 : 1 })), T = dye(g, o);
-  const A = g.attributes.position, n = A.count, W = new Float32Array(n * 4), hem = HEM[o.t], long = LONG.has(o.b), f = o.f ? .95 : 1, wide = o.b === 'baggy' ? 1.35 : 1, free = o.p === 'stand', ar = o.t === 'robe' || o.slv ? .125 : .082, amp = long ? .55 : 1;
+export function folkGeo(o, lv = 1, walk = true) { const g = strip(man({ ...o, lo: lv > 1 ? 1 : 0, fine: lv ? 0 : 1 })), TG = man.tg, T = dye(g, o);
+  const A = g.attributes.position, n = A.count, W = new Float32Array(n * 4), hem = HEM[o.t], long = LONG.has(o.b), f = o.f ? .95 : 1, free = o.p === 'stand', amp = long ? .55 : 1;
   if (!walk) { for (let i = 0; i < n; i++) W[i * 4 + 3] = T[i]; g.setAttribute('aSw', new THREE.BufferAttribute(W, 4)); return g; }
-  for (let i = 0; i < n; i++) { const x = A.getX(i) / f, y = A.getY(i) / f, z = A.getZ(i) / f, s = x < 0 ? -1 : 1, ax = Math.abs(x); let L = 0, K = 0, S = 0;
-    if (!long) { if (hem && y < 1.0 && Math.hypot(x, z / .74) > hemR(hem, y) * .90) L = (o.t === 'suit' || o.t === 'jacket' || o.t === 'tunic' ? .86 : .62) * clamp(x / .11, -1, 1) * smooth(1.0, .84, y); else if (y < .95) { if (y < .30 || Math.hypot(ax - .1, z * .9) < .112 * wide) { L = s * smooth(.95, .84, y); K = 1; } else L = .36 * clamp(x / .12, -1, 1) * smooth(.95, .72, y); } } else if (y < 1.0) L = .46 * clamp(x / .16, -1, 1) * smooth(1.0, .60, y);
-    if (free && y > .74 && y < 1.45 && ax > .15 && !(s > 0 && o.g)) { const p = [ax, y, z], d = Math.min(segD(p, [.20, 1.40, 0], [.265, 1.15, -.02]), segD(p, [.265, 1.15, -.02], [.255, .80, .07])); if (d < ar && (!long || y > .9)) { S = s * smooth(1.44, 1.30, y) * amp; L = K = 0; } }
-    W[i * 4] = L; W[i * 4 + 1] = K; W[i * 4 + 2] = S; W[i * 4 + 3] = T[i]; }
+  const low = hem ? hem[hem.length - 1][0] + .015 : o.b === 'skirt' ? .53 : 9, stiff = low > .7 ? .88 : .64; let i = 0;
+  for (const [cnt, tag] of TG) for (const end = i + cnt; i < end; i++) { const x = A.getX(i) / f, y = A.getY(i) / f, z = A.getZ(i) / f, s = x < 0 ? -1 : 1, ax = Math.abs(x); let L = 0, K = 0, S = 0; W[i * 4 + 3] = T[i];
+    if (tag === 'k') continue; const swing = free && !(s > 0 && o.g);
+    if (tag === 'a') { if (swing) S = s * smooth(1.44, 1.30, y) * amp; }
+    else if (tag === 'f' && y > .74 && y < 1.45 && ax > (y < 1.05 ? .216 : .15) && Math.hypot(x, z / .74) > (y < 1.02 ? .19 : hemR(TORSO, y) * 1.05)) { if (swing) S = s * smooth(1.44, 1.30, y) * amp; } // sleeves and forearms of the one-piece body
+    else if (long) L = y < 1.0 ? .46 * clamp(x / .16, -1, 1) * smooth(1.0, .60, y) : 0;
+    else if (tag === 'h') L = stiff * clamp(x / .10, -1, 1) * smooth(1.0, .82, y); // coat tails and skirts swing with the legs under them
+    else if (low < 2 ? y < 1.0 : y < .95) { L = low < 2 ? (y > .7 ? clamp(x / .10, -1, 1) : s) * smooth(1.0, .82, y) * (stiff + (1 - stiff) * smooth(low, low - .16, y)) : (y > .72 ? clamp(x / .06, -1, 1) : s) * smooth(.95, .84, y); K = y < .52 ? 1 : 0; }
+    W[i * 4] = L; W[i * 4 + 1] = K; W[i * 4 + 2] = S; }
   g.setAttribute('aSw', new THREE.BufferAttribute(W, 4)); return g; }
 // far off: skirt or legs, a body, a head and a hat, in the colours of the clothes
 export function folkFar(o) { const P = [], C = [], W = [], c = new THREE.Color(), mk = MAIN(o), add = (g, col, k) => { g = g.index ? g.toNonIndexed() : g; c.set(col || '#888'); const A = g.attributes.position; for (let i = 0; i < A.count; i++) { P.push(A.getX(i), A.getY(i), A.getZ(i)); C.push(c.r, c.g, c.b); W.push(0, 0, 0, k === mk ? 1 : 0); } }, tube = (a, b, h, y, n = 5) => new THREE.CylinderGeometry(a, b, h, n, 1, true).translate(0, y + h / 2, 0), long = LONG.has(o.b), w = o.w || (o.b === 'gown' ? .44 : .25);
@@ -46,8 +52,8 @@ void stepOn(inout vec3 p, inout vec3 n, mat4 M) { vec3 F = normalize(M[2].xyz), 
   if (aSw.z != 0.) { float a = .42 * aSw.z * S; p.yz = turnX(p.yz - vec2(1.40, 0.), a) + vec2(1.40, 0.); n.yz = turnX(n.yz, a); }
   p.y += .016 * cos(2. * P); }`;
 let MT = null;
-export function folkMats() { if (MT) return MT; const mk = walk => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, envMapIntensity: .6 });
+export function folkMats(uNight) { if (MT) return MT; const mk = walk => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, envMapIntensity: .6 });
     m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSw;\n' + STEP); if (walk) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 stP = position; stepOn(stP, objectNormal, instanceMatrix);').replace('#include <begin_vertex>', 'vec3 transformed = stP;');
-      sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', 'vColor = aSw.w > 0. ? instanceColor * aSw.w : color;'); }; m.customProgramCacheKey = () => 'folk' + walk; return m; };
+      sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', 'vColor = aSw.w > 0. ? instanceColor * aSw.w : color;'); sh.uniforms.uLamp = uNight || { value: 0 }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLamp;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(.30, .20, .10) * uLamp;'); }; m.customProgramCacheKey = () => 'folk' + walk; return m; }; // by night the street lamps fall on them
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); d.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSw;\n' + STEP).replace('#include <begin_vertex>', 'vec3 transformed = position, stN = vec3(0.); stepOn(transformed, stN, instanceMatrix);'); }; d.customProgramCacheKey = () => 'folkD';
   return (MT = { walk: mk(1), still: mk(0), depth: d }); }
