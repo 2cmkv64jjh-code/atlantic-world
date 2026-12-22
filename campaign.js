@@ -572,7 +572,7 @@ function showCities() {
   const cs = playerCities(state.year);
   let html = `<div class="kicker">Your cities · ${state.year}</div><h2 class="title">City Works</h2><div class="sub">⚒ ${fmtP(state.prod)} stored</div><p class="note">Open one of your cities to see it in 3D and build there. Works pay off in yields <i>and</i> change how the city looks.</p><div class="list">`;
   for (const c of cs.slice(0, 40)) { const n = state.works[c.n] ? Object.keys(state.works[c.n]).length : 0;
-    html += `<button onclick="closePanel&&closePanel();CityView.open(CITIES.find(x=>x.n===${JSON.stringify(c.n).replace(/"/g, '&quot;')}),state.year)">🏙 ${esc(cityName(c, state.year))}<span>${fmtPop(cityPop(c, state.year))}${n ? ' · ' + n + ' works' : ''}</span></button>`; }
+    html += `<button onclick="closePanel&&closePanel();CityView.open(CITIES.find(x=>x.n===${JSON.stringify(c.n).replace(/"/g, '&quot;')}),state.year)"><b class="tw">${window.townTag && window.HAS_GL !== false ? townTag(c, state.year) : '🏙 '}${esc(cityName(c, state.year))}</b><span>${fmtPop(cityPop(c, state.year))}${n ? ' · ' + n + ' works' : ''}</span></button>`; }
   openPanel(html + '</div>');
 }
 function showNation() {

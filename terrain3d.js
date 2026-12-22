@@ -110,7 +110,21 @@ export function buildTerrain(scene, ways) {
 function hexTex() { const t = new THREE.DataTexture(new Uint8Array(N * 4), COLS, ROWS, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; }
 const LAND_GLSL = /* glsl */`
 uniform sampler2D uNoise, uPol, uEdge; uniform float uTime, uFar, uLens, uR, uGrid, uNight; varying vec3 vWp, vBioC, vNw; varying vec4 vEx; varying vec2 vLoc; varying float vLake; flat varying vec2 vHx;
-uniform highp sampler2D uCity; uniform sampler2D uFarm; vec2 gGrad = vec2(0.); float gRough = .93;
+uniform highp sampler2D uCity; uniform sampler2D uFarm, uWn, uIds;
+// the frontiers wander over the land as they do on the flat map (mapgl.js), and settle onto the hexes as the eye comes near
+vec4 wn(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return textureLod(uWn, (i + f + .5) / 256., 0.); }
+ivec2 hOff(ivec2 a) { return clamp(ivec2(a.x + (a.y - (a.y & 1)) / 2, a.y), ivec2(0), ivec2(COLS_N, ROWS_N) - 1); }
+ivec2 hAx(vec2 P, out vec2 l) { float r = P.y / 1.5, q = P.x / 1.7320508 - r * .5; vec3 c = vec3(q, r, -q - r), k = floor(c + .5), d = abs(k - c); if (d.x > d.y && d.x > d.z) k.x = -k.y - k.z; else if (d.y > d.z) k.y = -k.x - k.z; l = P - vec2(1.7320508 * (k.x + k.y * .5), 1.5 * k.y); return ivec2(k.xy); }
+const ivec2 HNB[6] = ivec2[6](ivec2(1, 0), ivec2(0, 1), ivec2(-1, 1), ivec2(-1, 0), ivec2(0, -1), ivec2(1, -1));
+float calmAt(vec2 P) { float r = P.y / 1.5, q = P.x / 1.7320508 - r * .5; vec2 f = vec2(q, r), i = floor(f); f -= i; ivec2 I = ivec2(i); vec3 w; ivec2 a, b = hOff(I + ivec2(1, 0)), c = hOff(I + ivec2(0, 1)); if (f.x + f.y < 1.) { a = hOff(I); w = vec3(1. - f.x - f.y, f.x, f.y); } else { a = hOff(I + 1); w = vec3(f.x + f.y - 1., 1. - f.y, 1. - f.x); } return dot(w, vec3(texelFetch(uIds, a, 0).b, texelFetch(uIds, b, 0).b, texelFetch(uIds, c, 0).b)); }
+// the place whose colour a spot takes, and how far off the nearest frontier runs
+ivec2 wander(vec2 xz, ivec2 own, float amp, out float dB) {
+  vec2 P = vec2(xz.x, xz.y - uR) / uR, l; float pe = max(fwidth(P.x), fwidth(P.y)); vec2 W = (wn(P * .42 + vec2(11.3, 3.1)).rg - .5) * 1.3 + (wn(P * 1.05 + vec2(5.7, 41.2)).rg - .5) * .72; if (pe < .6) W += (wn(P * 2.6 + vec2(71.9, 8.4)).rg - .5) * .36 * (1. - smoothstep(.25, .6, pe)); if (pe < .2) W += (wn(P * 6.1 + vec2(23.4, 57.7)).rg - .5) * .15 * (1. - smoothstep(.08, .2, pe));
+  ivec2 H = hAx(P + W * amp * mix(1., .22, smoothstep(.25, .9, calmAt(P))), l), at = own; int id[7]; vec2 ce[7]; float best = 1e9; int ib = -1; dB = 9.;
+  for (int k = 0; k < 7; k++) { ivec2 J = hOff(k == 0 ? H : H + HNB[k - 1]); vec4 q = texelFetch(uIds, J, 0); float an = float(k - 1) * 1.0471976; ce[k] = k == 0 ? vec2(0.) : 1.7320508 * vec2(cos(an), sin(an)); id[k] = q.a < .5 ? -1 : int(q.r * 255. + .5) + 256 * int(q.g * 255. + .5); if (id[k] < 0) continue; vec2 d = l - ce[k]; float dd = dot(d, d); if (dd < best) { best = dd; ib = k; at = J; } }
+  if (ib >= 0) for (int k = 0; k < 7; k++) if (id[k] >= 0 && id[k] != id[ib]) { vec2 d = l - ce[k]; dB = min(dB, (dot(d, d) - best) / (2. * length(ce[k] - ce[ib]))); }
+  return at; }
+ vec2 gGrad = vec2(0.); float gRough = .93;
 float hs(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // farmland: blocks of field turned to the lie of the land, split into strips; how many blocks are under the plough follows the rural population of the year.
 // style 0 open strips, 1 hedged fields, 2 big modern fields, 3 pivot circles, 4 rice paddies, 5 gardens watered from a river
@@ -143,13 +157,13 @@ vec3 landColor() {
   return b; }
 `;
 const LAND_POL = /* glsl */`
-  vec3 land = landColor(), landRaw = land; float yy = vWp.y; ivec2 hc = ivec2(vHx + .5); vec4 pc = texelFetch(uPol, hc, 0), ed = texelFetch(uEdge, hc, 0); vec3 pcl = pow(pc.rgb, vec3(2.2)); pcl = max(vec3(0.), mix(vec3(dot(pcl, vec3(.3, .59, .11))), pcl, 1.12));
+  vec3 land = landColor(), landRaw = land; float yy = vWp.y, dW = 9.; ivec2 hc = ivec2(vHx + .5); vec4 ed = texelFetch(uEdge, hc, 0); ivec2 hw = ed.a > .35 ? wander(vWp.xz, hc, mix(.26, 1., smoothstep(.10, .62, uFar)), dW) : hc; vec4 pc = texelFetch(uPol, hw, 0); vec3 pcl = pow(pc.rgb, vec3(2.2)); pcl = max(vec3(0.), mix(vec3(dot(pcl, vec3(.3, .59, .11))), pcl, 1.12));
   float lvl = ${SEA.toFixed(1)}, onLand = step(.35, ed.a);
   // beach and sea bed
   float up = yy - lvl; if (vLake < .5) { float bn = texture2D(uNoise, vWp.xz / uR * .8).r; float beach = 1. - smoothstep(.5, 2.1 + bn, up); vec3 sand = vec3(.70, .60, .40) * (.8 + .35 * bn); land = mix(land, sand, beach * .85); land = mix(land, vec3(.09, .27, .31), smoothstep(.0, -3., up)); land = mix(land, vec3(.01, .06, .11), smoothstep(-3., -10., up)); }
   float lum = dot(land, vec3(.3, .59, .11)); float px = max(fwidth(vLoc.x), fwidth(vLoc.y));
-  float d1 = 9., d2 = 9., dg = 9.; int bm = int(ed.r * 255. + .5), cm = int(ed.g * 255. + .5);
-  for (int k = 0; k < 6; k++) { float a = float(k) * 1.0471976; float d = .8660254 - dot(vLoc, vec2(cos(a), sin(a))); dg = min(dg, d); if (((bm >> k) & 1) == 1) d1 = min(d1, d); if (((cm >> k) & 1) == 1) d2 = min(d2, d); }
+  float d1 = 9., d2 = 9., dg = 9.; int cm = int(ed.g * 255. + .5);
+  for (int k = 0; k < 6; k++) { float a = float(k) * 1.0471976; float d = .8660254 - dot(vLoc, vec2(cos(a), sin(a))); dg = min(dg, d); if (((cm >> k) & 1) == 1) d2 = min(d2, d); } d1 = dW;
   if (onLand > .5) {
     if (uLens > .5) { land = mix(land * .25, pcl * (.55 + 1.1 * lum), pc.a * .92); }
     else { vec3 tint = pcl * (.46 + 2.1 * lum); land = mix(land, tint, pc.a * mix(.13, .52, uFar)); float gl = max(1. - smoothstep(0., .5, d1), .45 * (1. - smoothstep(0., .34, d2))); land = mix(land, pcl * (.55 + .9 * lum), gl * gl * .72 * step(.7, pc.a)); }
@@ -164,20 +178,20 @@ const LAND_POL = /* glsl */`
     float ca = cos(ai * .0981748), sa = sin(ai * .0981748); vec2 gc = mat2(ca, sa, -sa, ca) * o * uR / 3.5, wb = (nz.rb - .5) * mix(.24, .03, md); gc += wb; vec2 sd = abs(fract(gc) - .5), fw = fwidth(gc); float stw = mix(.10, .15, md), street = 1. - smoothstep(stw, stw + max(.05, fw.x * 1.2), min(sd.x, sd.y)), sv = 1. - smoothstep(.35, 1.1, max(fw.x, fw.y));
     float inn = 1. - smoothstep(ct.r * .30, ct.r * .72, r); vec3 yard = mix(mix(vec3(.155, .225, .065), vec3(.42, .32, .18), arid), mix(vec3(.36, .30, .22), vec3(.30, .295, .285), md), inn) * (.78 + .44 * n9.a), road = mix(mix(vec3(.36, .28, .18), vec3(.50, .39, .24), arid), vec3(.115, .118, .128), md) * (.85 + .3 * n9.g); vec3 ub = mix(yard, road, street * sv + (1. - sv) * .30);
     if (md > .5) ub = mix(ub, vec3(.55, .55, .52), (1. - smoothstep(.008, .008 + fw.x, min(sd.x, sd.y))) * step(.5, fract((sd.x < sd.y ? gc.y : gc.x) * 2.5)) * (1. - smoothstep(.02, .08, fw.x)) * .7);
-    land = mix(land, ub, (1. - smoothstep(ct.r * .86, ct.r * 1.04, r)) * .95 * ed0); float rg = 1. - smoothstep(.022 + px, .045 + px * 1.6, abs(r0 - ct.r - .05)); land = mix(land, mix(pcl * 1.15 + .04, vec3(1., .62, .12), pl), rg * mix(pl * .55, .9, uFar) * step(.3, pc.a) * ed0); }
+    land = mix(land, ub, (1. - smoothstep(ct.r * .86, ct.r * 1.04, r)) * .95 * ed0); float rg = 1. - smoothstep(.022 + px, .045 + px * 1.6, abs(r0 - ct.r - .05)); vec3 pct = pow(texelFetch(uPol, hc, 0).rgb, vec3(2.2)); land = mix(land, mix(pct * 1.15 + .04, vec3(1., .62, .12), pl), rg * mix(pl * .55, .9, uFar) * step(.3, pc.a) * ed0); }
   // surf where the ground meets the sea
   if (vLake < .5) { float t1 = texture2D(uNoise, vWp.xz / uR * 1.1 + vec2(uTime * .02, 0.)).r, s1 = .28 + .22 * sin(uTime * .9 + t1 * 9.); float fo = smoothstep(-.75, -.1, up) * (1. - smoothstep(s1, s1 + .45, up)); land = mix(land, vec3(.86, .93, .95), fo * .75 * (.45 + .8 * t1)); }
   float cs = smoothstep(.50, .78, texture2D(uNoise, vWp.xz / uR * .0105 + vec2(uTime * .0011, uTime * .0004)).r); land *= 1. - .26 * cs; // cloud shadows drift over
   diffuseColor.rgb = land;
 `;
 function terrainMaterial(T) {
-  T.pol = hexTex(); T.edge = hexTex(); T.farm = hexTex(); T.city = new THREE.DataTexture(new Float32Array(N * 4), COLS, ROWS, THREE.RGBAFormat, THREE.FloatType); T.city.magFilter = T.city.minFilter = THREE.NearestFilter; T.city.generateMipmaps = false; T.city.needsUpdate = true;
-  const U = T.uniforms = { uNoise: { value: makeNoise() }, uPol: { value: T.pol }, uEdge: { value: T.edge }, uCity: { value: T.city }, uFarm: { value: T.farm }, uTime: { value: 0 }, uFar: { value: 1 }, uLens: { value: 0 }, uR: { value: R }, uGrid: { value: 0 }, uNight: { value: 0 } };
+  T.pol = hexTex(); T.edge = hexTex(); T.farm = hexTex(); T.ids = hexTex(); { const nz = new Uint8Array(65536 * 4); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const o = (y * 256 + x) * 4; nz[o] = Math.round(MT[y * 256 + x] * 255); nz[o + 1] = Math.round(MT[((y + 17) & 255) * 256 + ((x + 37) & 255)] * 255); } T.wn = new THREE.DataTexture(nz, 256, 256, THREE.RGBAFormat); T.wn.wrapS = T.wn.wrapT = THREE.RepeatWrapping; T.wn.magFilter = T.wn.minFilter = THREE.LinearFilter; T.wn.needsUpdate = true; T.calm = new Uint8Array(N); for (const c of CITIES) if (c.h >= 0) T.calm[c.h] = 255; for (const w of WONDERS) if (w.h >= 0) T.calm[w.h] = 255; } T.city = new THREE.DataTexture(new Float32Array(N * 4), COLS, ROWS, THREE.RGBAFormat, THREE.FloatType); T.city.magFilter = T.city.minFilter = THREE.NearestFilter; T.city.generateMipmaps = false; T.city.needsUpdate = true;
+  const U = T.uniforms = { uNoise: { value: makeNoise() }, uPol: { value: T.pol }, uEdge: { value: T.edge }, uCity: { value: T.city }, uFarm: { value: T.farm }, uIds: { value: T.ids }, uWn: { value: T.wn }, uTime: { value: 0 }, uFar: { value: 1 }, uLens: { value: 0 }, uR: { value: R }, uGrid: { value: 0 }, uNight: { value: 0 } };
   const m = new THREE.MeshStandardMaterial({ roughness: .95, metalness: 0 });
   m.onBeforeCompile = s => { Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aBio, aX; attribute vec2 aHex, aL; varying vec3 vWp, vBioC, vNw; varying vec4 vEx; varying vec2 vLoc; varying float vLake; flat varying vec2 vHx;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = position; vBioC = pow(aBio.rgb, vec3(2.2)); vLake = aBio.a; vNw = normal; vEx = aX; vLoc = aL * (32767. / 32000.); vHx = aHex;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + LAND_GLSL).replace('#include <color_fragment>', LAND_POL)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + LAND_GLSL.replace('COLS_N', COLS).replace('ROWS_N', ROWS)).replace('#include <color_fragment>', LAND_POL)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal - mat3(viewMatrix) * vec3(gGrad.x, 0., gGrad.y));');
   };
@@ -277,7 +291,7 @@ export function paintTerrain(T, si, t) {
   T.pol.needsUpdate = true; T.uniforms.uLens.value = pol || L === 'terrain' ? 0 : 1; T.trees.userData.show = pol || L === 'terrain';
 }
 export function paintBorders(T, si) {
-  const d = T.edge.image.data, on = view.lens !== 'terrain';
+  const d = T.edge.image.data, on = view.lens !== 'terrain', q = T.ids.image.data; for (let i = 0; i < N; i++) { const k = i * 4, p = on && TER[i] > 2 ? polAt(si, i) + 1 : 0; q[k] = p & 255; q[k + 1] = p >> 8; q[k + 2] = T.calm[i]; q[k + 3] = TER[i] > 2 ? 255 : 0; } T.ids.needsUpdate = true;
   for (let i = 0; i < N; i++) { const k = i * 4; if (TER[i] < 3) { d[k] = d[k + 1] = d[k + 3] = 0; continue; } const p = on ? polAt(si, i) : -1; let b = 0, c = 0; for (let e = 0; e < 6; e++) { const j = T.NB[i * 6 + e]; if (j < 0) continue; if (TER[j] < 3) c |= 1 << e; else if (p >= 0 && polAt(si, j) !== p) b |= 1 << e; } d[k] = b; d[k + 1] = p >= 0 ? c : 0; d[k + 3] = 255; }
   T.edge.needsUpdate = true;
 }

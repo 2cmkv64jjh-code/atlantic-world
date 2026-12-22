@@ -175,6 +175,40 @@ function placeWonders(t) {
 const WNEAR = 1250; // closer than this the models speak for themselves
 function tickWonders(time, dist) { wGroup.visible = dist < 3200; wPins.visible = dist >= WNEAR && dist < 7500 && !document.body.classList.contains('titled'); wTime.value = time; wNight.value = LAYERS.night ? 1 : 0; wonderU.uFlood.value = Math.max(.1, Math.min(1, (view.year - 1880) / 55)); }
 
+// ---------- the names of the nations, written on the ground (layout: names.js) ----------
+let nmMesh = null, nmKey = '', nmList = [], nmCv = null, nmTex = null, nmRev = -1; const nmCell = new Map(), NC = 128, NF = 84;
+function nmGlyph(ch, it) { const k = (it ? '/' : '') + ch; let v = nmCell.get(k); if (v !== undefined) return v; const n = nmCell.size; if (n >= 128) return -1; nmCell.set(k, n); const g = nmCv.getContext('2d'), x = n % 16 * NC, y = Math.floor(n / 16) * NC;
+  g.save(); g.beginPath(); g.rect(x, y, NC, NC); g.clip(); g.font = `${it ? 'italic 600' : 700} ${NF}px Cinzel, Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter'; g.shadowColor = '#0f0'; g.shadowBlur = 7; g.strokeStyle = '#0f0'; g.lineWidth = NF * .12; g.strokeText(ch, x + NC / 2, y + NC / 2); g.shadowBlur = 0; g.shadowColor = 'transparent'; g.fillStyle = '#f00'; g.fillText(ch, x + NC / 2, y + NC / 2); g.restore(); nmTex.needsUpdate = true; return n; }
+function updateNames() {
+  const on = window.NAMES && view.lens === 'political', key = on ? snapIndex(view.year) + ':' + view.ovVer + ':' + Math.floor(view.year / 5) + ':' + NAMES.rev : ''; if (key === nmKey) return; nmKey = key;
+  if (nmMesh) { scene.remove(nmMesh); nmMesh.geometry.dispose(); nmMesh = null; } nmList = []; if (!on) return;
+  if (!nmCv) { nmCv = document.createElement('canvas'); nmCv.width = 2048; nmCv.height = 1024; nmTex = new THREE.CanvasTexture(nmCv); nmTex.anisotropy = 8; nmTex.colorSpace = THREE.NoColorSpace; }
+  if (nmRev !== NAMES.rev) { nmRev = NAMES.rev; nmCell.clear(); const g = nmCv.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, 2048, 1024); }
+  nmList = NAMES.layout(snapIndex(view.year), view.year); const P = [], U = [], S = [], I = []; let nv = 0;
+  for (const o of nmList) { const h = o.size * NC / NF / 2, q = Math.max(2, Math.min(8, Math.ceil(h * 2 / (R * 1.1)))), up = 2.5 + o.size * .02; for (const [ch, X, Z, a] of o.G) { if (ch === ' ') continue; const n = nmGlyph(ch, o.nat); if (n < 0) continue; const c = Math.cos(a), s = Math.sin(a), u0 = n % 16 / 16, v0 = 1 - (Math.floor(n / 16) + 1) / 8;
+      for (let j = 0; j <= q; j++) for (let i = 0; i <= q; i++) { const lx = (i / q * 2 - 1) * h, lz = (j / q * 2 - 1) * h, x = X + c * lx - s * lz, z = Z + s * lx + c * lz; P.push(x, Math.max(0, groundC(x, z)) + up, z); U.push(u0 + (i / q * .98 + .01) / 16, v0 + ((1 - j / q) * .98 + .01) / 8); S.push(o.size, o.nat ? 1 : 0); }
+      for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const k = nv + j * (q + 1) + i; I.push(k, k + q + 1, k + 1, k + 1, k + q + 1, k + q + 2); } nv += (q + 1) * (q + 1); } }
+  if (!nv) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(S, 2)); g.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1));
+  updateNames.mat ||= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide, uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), { tN: { value: null }, uPx: { value: 1200 }, uK: { value: 1 } }),
+    vertexShader: `attribute vec2 aS; varying vec2 vUv; varying float vA; uniform float uPx;
+#include <fog_pars_vertex>
+void main() { vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.); float px = aS.x * uPx / max(1., -mvPosition.z); vA = smoothstep(6.5, 9.5, px) * (1. - smoothstep(90., 170., px)) * (1. - .30 * aS.y); gl_Position = projectionMatrix * mvPosition;
+  vec4 q = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + 12. + aS.x * .22, 1.); gl_Position.z = q.z / q.w * gl_Position.w; // a little nearer to the eye than the ground, so that hills do not cut the letters
+  #include <fog_vertex>
+}`,
+    fragmentShader: `uniform sampler2D tN; uniform float uK; varying vec2 vUv; varying float vA;
+#include <fog_pars_fragment>
+void main() { vec2 t = texture2D(tN, vUv).rg; float e = t.g * .58, a = max(t.r, e); if (a * vA * uK < .012) discard; vec3 c = mix(vec3(.013, .008, .003), vec3(1., .91, .70), t.r / max(a, .001)); gl_FragColor = vec4(c, a * vA * uK);
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}` }); updateNames.mat.uniforms.tN.value = nmTex; nmMesh = new THREE.Mesh(g, updateNames.mat); nmMesh.frustumCulled = false; nmMesh.renderOrder = 3; scene.add(nmMesh); }
+const nmShown = () => !!nmMesh && !document.body.classList.contains('mode-start');
+// where the letters stand on the screen, on a grid of small squares: the towns' labels keep off them
+const nmGrid = { w: 0, h: 0, a: null, n: 0 };
+function markNames(W, H, dist) { const G_ = nmGrid; G_.n = 0; if (!nmShown() || dist < 3200) return G_; const Q = 12; G_.w = Math.ceil(W / Q); G_.h = Math.ceil(H / Q); if (!G_.a || G_.a.length !== G_.w * G_.h) G_.a = new Uint8Array(G_.w * G_.h); else G_.a.fill(0); const f = H / (2 * Math.tan(FOV / 2 * Math.PI / 180)); camera.updateMatrixWorld();
+  for (const o of nmList) { tmpP.set(o.x, 0, o.y); const pxm = o.size * f / Math.max(1, tmpP.distanceTo(camera.position)); if (pxm < 8 || pxm > 130) continue; for (const [ch, X, Z] of o.G) { if (ch === ' ') continue; tmpP.set(X, 6, Z); const d = tmpP.distanceTo(camera.position); tmpP.project(camera); if (tmpP.z > 1 || Math.abs(tmpP.x) > 1.05 || Math.abs(tmpP.y) > 1.05) continue; const r = o.size * f / d * .36, x = (tmpP.x + 1) / 2 * W, y = (1 - tmpP.y) / 2 * H; for (let j = Math.max(0, Math.floor((y - r * .8) / Q)); j <= Math.min(G_.h - 1, Math.floor((y + r * .8) / Q)); j++) for (let i = Math.max(0, Math.floor((x - r) / Q)); i <= Math.min(G_.w - 1, Math.floor((x + r) / Q)); i++) { G_.a[j * G_.w + i] = 1; G_.n++; } } }
+  return G_; }
+const onNames = (G_, x, y, w, h) => { if (!G_.n) return false; const a = Math.max(0, Math.floor(x / 12)), b = Math.min(G_.w - 1, Math.floor((x + w) / 12)), c = Math.max(0, Math.floor(y / 12)), d = Math.min(G_.h - 1, Math.floor((y + h) / 12)); for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) if (G_.a[j * G_.w + i]) return true; return false; };
 // ---------- labels ----------
 const pool = [];
 // what a city is known for in a given year, from its real districts
@@ -194,23 +228,25 @@ function updateLabels() {
   for (const c of CITIES) { const p = cityPop(c, t); if (p >= 1) list.push([c, p]); }
   list.sort((a, b) => b[1] * (labelPrev.has(b[0]) ? 1.6 : 1) - a[1] * (labelPrev.has(a[0]) ? 1.6 : 1)); const shown = new Set();
   const dist = camera.position.distanceTo(controls.target), maxN = Math.round(Math.max(16, Math.min(220, 150 * Math.pow(2500 / dist, 0.85))));
-  const W = glCanvas.clientWidth, H = glCanvas.clientHeight, placed = []; let k = 0;
+  const W = glCanvas.clientWidth, H = glCanvas.clientHeight, placed = [], NG = markNames(W, H, dist); let k = 0;
   const topEl = document.getElementById('topstats'), hudB = topEl && topEl.offsetParent ? topEl.getBoundingClientRect().bottom + 4 : 0; // keep names out from under the stat chips
   const now = performance.now(); if (!uiRects.t || now - uiRects.t > 300 || uiRects.w !== W) { uiRects.t = now; uiRects.w = W; uiRects.r = []; } const ui = uiRects.r; if (!ui.length) for (const el of document.querySelectorAll('#layers button, #top > *, .side, #ride, .lens, #bottom > :not(#lenses), #panel, #toasts > *, #start > * > *')) { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || (el.id === 'panel' && cs.transform !== 'none') || (el.parentElement && el.parentElement.id === 'toasts' && getComputedStyle(el.parentElement).opacity === '0')) continue; const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0 && r.right > 0 && r.left < W) ui.push([r.left - 4, r.top - 4, r.right + 4, r.bottom + 4]); } // names never sit under the interface
-  for (const [c, p] of list) { if (k >= maxN) break;
+  let tried = 0; const most = NG.n ? Math.round(maxN * .6) : maxN; for (const [c, p] of list) { if (k >= most || NG.n && tried > most * 1.7) break;
     const lg = Math.log10(p + 1), hh = 4 + lg * lg * (t > 1880 ? 3.4 : 1.6);
     tmpP.set(c.x, TOP[c.h] + hh + 8, c.y).project(camera);
     if (tmpP.z > 1 || tmpP.x < -1.1 || tmpP.x > 1.1 || tmpP.y < -1.1 || tmpP.y > 1.1) continue;
-    const tag0 = dist < 6500 ? cityTag(c, t) : '', tag = k < 30 || tag0.startsWith('New city') ? tag0 : '', gr = dist < 6500 ? cityGrowth(c, t) : null;
+    tried++; const far = NG.n && dist > 3900, tag0 = dist < 6500 && !far ? cityTag(c, t) : '', tag = k < 30 || tag0.startsWith('New city') ? tag0 : '', gr = dist < 6500 && !far ? cityGrowth(c, t) : null;
     const sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, nm = cityName(c, t), bw = (nm.length * 7.6 + 58 + (gr != null ? 38 : 0)), bt = tag ? 11 : 0; // a tag sits above the banner
     // over the city; a big city whose spot is taken tries just below, then just above, so London's banner can't hide Paris
     let bx = NaN, by = NaN;
-    for (const [dx, dy] of p >= 500 ? [[0, 0], [0, 26 + bt], [0, -30 - bt], [-bw / 2 - 6, 0], [bw / 2 + 6, 0]] : [[0, 0]]) {
+    for (const free of NG.n ? [1, 0] : [0]) { if (!free && NG.n && k > 4 && p < 900) break; // first a place clear of the nations' names; only the greatest cities may cover one
+    for (const [dx, dy] of NG.n ? [[0, 0], [0, 28], [-bw / 2 - 8, 6], [bw / 2 + 8, 6], [-bw / 2, -16], [bw / 2, -16], [-bw / 2, 26], [bw / 2, 26], [0, -30]] : p >= 500 ? [[0, 0], [0, 26 + bt], [0, -30 - bt], [-bw / 2 - 6, 0], [bw / 2 + 6, 0]] : [[0, 0]]) {
       const x0 = sx - bw / 2 + dx, y0 = sy - 18 + dy;
-      if (y0 < hudB && x0 + bw > 0) continue;
+      if (y0 < hudB && x0 + bw > 0) continue; if (free && onNames(NG, x0, y0 - bt, bw, 17 + bt)) continue;
       if (ui.some(r => x0 < r[2] && x0 + bw > r[0] && y0 - 12 < r[3] && y0 + 17 > r[1])) continue;
       if (placed.some(q => x0 < q[0] + q[2] && x0 + bw > q[0] && y0 - bt < q[1] + 17 && y0 + 17 > q[1] - q[3])) continue;
       bx = x0; by = y0; break; }
+    if (!isNaN(bx)) break; }
     if (isNaN(bx)) continue; placed.push([bx, by, bw, bt]); shown.add(c);
     let el = pool[k]; if (!el) { el = document.createElement('div'); el.className = 'l3'; el.innerHTML = '<i></i><b></b><span></span><em></em><u></u>'; labelBox.appendChild(el); pool[k] = el; }
     const pp = polAt(si, c.h); el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`;
@@ -762,6 +798,7 @@ function frame(now) {
   if (TW) { const nh = dist < 3300, sh = dist < 1700; for (const k in TW) { const hs = HOUSES.includes(k), tow = k === 'tower' || k === 'step' || k === 'taper' || k === 'slab'; TW[k].show(tow ? dist < 7500 : hs ? nh : dist < 4300); TW[k].cast(tow ? dist < 4300 : sh || !hs && dist < 2600); }
     for (const k in WK) { const v = k[0] === 'v' && k[1] === '_', big = /tower|rig|solar|csp|coal|iron|pump|derrick/.test(k); WK[k].show(k.startsWith('port') ? dist < 4600 : k.startsWith('aero') ? !!LAYERS.air && dist < 4600 : landShow && dist < (v ? 1900 : big ? 5200 : 2500)); if (k !== 'solar') WK[k].cast(dist < 1700 || big && dist < 3000); } if (sailMesh) sailMesh.visible = landShow && dist < 2500; }
   if (!LAYERS.night) { const h = Math.max(0, Math.min(1, (dist - 500) / 4500)), q = 1 - (1 - h) * (1 - h); scene.background.set('#9dbacb').lerp(tmpC.set('#31526e'), q); scene.fog.color.copy(scene.background); townU.uSky.value.set('#bcd4e6'); }
+  if (nmMesh) { const m = nmMesh.material.uniforms, u = Math.max(0, Math.min(1, (dist - 3300) / 2900)); nmMesh.visible = nmShown(); m.uPx.value = glCanvas.clientHeight / (2 * Math.tan(FOV / 2 * Math.PI / 180)); m.uK.value = (.42 + .50 * u * u * (3 - 2 * u)) * (LAYERS.night ? .6 : 1); }
   tickWonders(now / 1000, dist); tickTerrain(LAND, now / 1000, dist, !!LAYERS.night, sunDir.copy(sun.position).sub(sun.target.position));
   renderer.render(scene, camera);
   if (needs) { updateLabels(); needs = false; }
@@ -786,7 +823,7 @@ function pick(e) {
     if (!bw && camera.position.distanceTo(controls.target) < WNEAR * 1.3) { const near = wGroup.children.filter(o => rc.ray.distanceToPoint(tmpP.set(o.userData.u.x, o.userData.u.y + o.userData.u.top / 2, o.userData.u.z)) < o.userData.u.rad + o.userData.u.top * .6), h = rc.intersectObjects(near, false)[0]; if (h) bw = h.object.userData.u; }
     if (bw) { view.sel = bw.h; showWonder(bw.w); update(); return; } }
   const hit = camera.position.distanceTo(controls.target) < 2600 ? rc.intersectObjects(Object.values(TW).flatMap(f => f.meshes()), false)[0] : null, g = landHit(rc.ray), first = hit && (!g || hit.distance < g[2] + R * .3);
-  const hx = first ? pickHex(hit.point.x, hit.point.z) : g ? pickHex(g[0], g[1]) : -1;
+  const wand = (x, z) => { const u = Math.max(0, Math.min(1, ((camera.position.distanceTo(controls.target) - 900) / 4200 - .1) / .52)), k = .26 + .74 * u * u * (3 - 2 * u), [a, b] = window.MapGL ? MapGL.wander(x, z) : [0, 0], h = pickHex(x + a * k, z + b * k); return h >= 0 && TER[h] > 2 ? h : pickHex(x, z); }, hx = first ? pickHex(hit.point.x, hit.point.z) : g ? wand(g[0], g[1]) : -1;
   if (hx < 0 || (!first && TER[hx] === 0)) return;
   const w = WONDERS.find(wd => wonderOwner(wd, view.year) && pickHex(...wonderXY(wd)) === hx);
   view.sel = hx;
@@ -795,7 +832,7 @@ function pick(e) {
 }
 
 // ---------- public ----------
-function update() { if (!active) return; updateColors(); updateBorders(); updateCities(); updateImprovements(view.year); updateNight(view.year); updateHL(); requestRender(); drawMiniLegend(); }
+function update() { if (!active) return; updateColors(); updateBorders(); updateNames(); updateCities(); updateImprovements(view.year); updateNight(view.year); updateHL(); requestRender(); drawMiniLegend(); }
 function enter() {
   if (!renderer) init();
   active = true; view.is3D = true; document.body.classList.add('is3d'); resize3d();

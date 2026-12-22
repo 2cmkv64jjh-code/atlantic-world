@@ -44,4 +44,8 @@ function town(tier, era, sty) {
 for (const s of Object.keys(STY)) for (let t = 0; t < 5; t++) for (let e = 0; e < 4; e++) models[`town.${t}.${e}.${s}`] = () => town(t, e, s);
 // the picture of a town: null while it is not drawn yet
 window.townPicture = (tier, era, sty) => { const c = wonderSprite(`town.${tier}.${era}.${STY[sty] ? sty : 'med'}`, 2000); return c && c !== 1 ? c : null; };
-if (typeof window.draw === 'function' && window.G !== undefined) window.draw();
+// how large a town is on the five steps of the map, and which age it lives in
+window.townKind = (p, t) => [p < 15 ? 0 : p < 100 ? 1 : p < 700 ? 2 : p < 4000 ? 3 : 4, t < 1890 ? 0 : t < 1935 ? 1 : t < 1985 ? 2 : 3];
+// the same picture for a list: an empty place that is filled when the picture is drawn
+const fill = () => { const l = document.querySelectorAll('i.twn:not(.on)'); let left = 0; for (const e of l) { const [t, a, s] = e.dataset.t.split('.'), p = window.townPicture(+t, +a, s); if (!p) { left++; continue; } e.style.backgroundImage = `url(${p.url || (p.url = p.toDataURL('image/png'))})`; e.classList.add('on'); } if (left) setTimeout(fill, 140); };
+window.townTag = (c, y) => { const [t, a] = window.townKind(window.cityPopOf ? window.cityPopOf(c, y) : 50, y); setTimeout(fill, 40); return `<i class="twn" data-t="${t}.${a}.${window.cityStyle ? window.cityStyle(c) : 'med'}" aria-hidden="true"></i>`; };

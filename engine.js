@@ -537,6 +537,7 @@ function drawNow() {
         g.strokeStyle = '#ffe1d4'; g.lineWidth = Math.max(.9, r * .16); g.beginPath(); g.moveTo(px - r * .42, py - r * .42); g.lineTo(px + r * .42, py + r * .42); g.moveTo(px + r * .42, py - r * .42); g.lineTo(px - r * .42, py + r * .42); g.stroke(); // crossed swords
         if (lab) battleLabels.push([`${b[0]} ${b[1]}`, px, py, r, b[1]]); } }
   } catch (err) {} }
+  if (window.NAMES) try { NAMES.draw(g, s, ox, oy); } catch (e) { console.warn('names:', e.message); window.NAMES = null; } // the nations' names across their land (names.js)
   // real mines, oilfields, wind and solar farms (the 3D map draws them as models)
   if (window.siteEntries && R * s >= 8 && (view.lens === 'political' || view.lens === 'terrain')) {
     const z = Math.min(11, R * s * .42), IC = { coal: 'pick', iron: 'pick', oil: 'barrel', rig: 'barrel', wind: 'turbine', owind: 'turbine', solar: 'sun' };
@@ -653,7 +654,7 @@ function spark(values, years, markYear, opts = {}) {
   const Y = v => opts.log ? h - pad - (Math.log(v / vmin) / Math.log(vmax / vmin || 2)) * (h - 2 * pad) : h - pad - (v - vmin) / (vmax - vmin || 1) * (h - 2 * pad);
   const series = Array.isArray(values[0]) ? values : [values]; const cols = opts.cols || ['#ffd166', '#7fb3ff'];
   let svg = `<svg viewBox="0 0 ${w} ${h}" class="spark" preserveAspectRatio="none">`;
-  const projX = X(2025); if (projX < w - pad) svg += `<rect x="${Math.max(0, projX)}" y="0" width="${w - Math.max(0, projX)}" height="${h}" fill="rgba(255,255,255,0.05)"/><text x="${w - 4}" y="11" text-anchor="end" class="sp-l">projection</text>`; // only when the chart reaches past 2025
+  const projX = X(2025); if (projX < w - pad) svg += `<rect x="${Math.max(0, projX)}" y="0" width="${w - Math.max(0, projX)}" height="${h}" fill="rgba(255,255,255,0.05)"/><text x="${w - 4}" y="${h - 6}" text-anchor="end" class="sp-l">projection</text>`; // only when the chart reaches past 2025
   series.forEach((vals, k) => { const pts = vals.map((v, j) => v == null ? null : `${X(years[j]).toFixed(1)},${Y(Math.max(v, vmin)).toFixed(1)}`).filter(Boolean).join(' ');
     svg += `<polyline points="${pts}" fill="none" stroke="${cols[k]}" stroke-width="${k ? 1.5 : 2}" ${k ? 'stroke-dasharray="4 3"' : ''}/>`; });
   if (markYear != null) svg += `<line x1="${X(markYear)}" x2="${X(markYear)}" y1="0" y2="${h}" stroke="#fff" stroke-opacity=".5"/>`;
@@ -689,7 +690,7 @@ function showHex(i) {
     if (st && st.pop > 0) html += statBlock([[fmtN(st.pop), 'People'], [fmt$(st.gdp), 'GDP'], [fmtPc(st.gdppc), 'Per person'], [st.le.toFixed(0), 'Life exp.'], [st.lit.toFixed(0) + '%', 'Literacy']]) +
       `<div class="sec">GDP of this polity's territory over time</div>${spark(series, YRS, t, { log: true })}`;
     if (NATIVE.has(p)) html += `<div class="note">Population and GDP for Indigenous nations aren't in the country datasets, so none are shown here.</div>`;
-    if (cities.length) html += `<div class="sec">Largest cities</div><div class="list">${cities.map(x => `<button onclick="showCity(CITIES[${x.k}])">${esc(x.n)}<span>${fmtN(cityPop(x, t) * 1000)}</span></button>`).join('')}</div>`;
+    if (cities.length) html += `<div class="sec">Largest cities</div><div class="list">${cities.map(x => `<button onclick="showCity(CITIES[${x.k}])"><b class="tw">${window.townTag && window.HAS_GL !== false ? townTag(x, t) : ''}${esc(x.n)}</b><span>${fmtN(cityPop(x, t) * 1000)}</span></button>`).join('')}</div>`;
   } else html += `<h2 class="title">${TER[i] < 3 ? TER_NAMES[TER[i]] : 'Unclaimed land'}</h2>`;
   if (c >= 0 && CINFO[c].s) { const s = CINFO[c].s; html += `<div class="sec">Present-day ${esc(s.n)} · ${t}</div>` + statBlock([[fmtN(cval(CTAB[c], 'pop', t)), 'People'], [fmtPc(cval(CTAB[c], 'gdp', t)), 'GDP/person'], [cval(CTAB[c], 'le', t).toFixed(1), 'Life exp.']]);
     if (S.notes[CTAB[c]]) html += `<div class="note">${esc(S.notes[CTAB[c]])}.</div>`; }
