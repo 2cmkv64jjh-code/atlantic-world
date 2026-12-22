@@ -779,3 +779,28 @@ The first review of the game as a game. `tools/balance.py` plays whole campaigns
 - **Bug:** leaving a city while it was still loading reopened it over the map (`openSeq` in cityview.js).
 - Result over all 37 nations on Standard: only End Turn gives C or D, building well gives B to S; constant war does worse than building. `tools/coach_check.py` plays the guide with real taps on a phone and a desktop screen.
 - Checks: release check 0 errors on the final code (37 nations, 55 battles, 24 cities); playtest to 1937 ERRS []; phone first turns and anachronism scan clean; a save from the older version loads.
+
+## Graphic art of the whole game (21–22 Dec 2026)
+
+Everything one sees was drawn again; rules, numbers and data are unchanged. All of it is geometry and shaders made in code: no outside pictures or models.
+
+**World map in 3D** (`terrain3d.js`, `view3d.js`, `mapkit.js`)
+- One sculpted landscape instead of hex prisms: relief from real elevation, snow lines, forests with real trees, farmland whose style follows region and age (`tillage` in mapart.js), rivers with bends, lakes, a sea with waves and sun glint, surf and beaches drawn by the slope of the ground.
+- **Shores wander.** `MapGL.shore(x, z)` (mapgl.js) gives the drift near a shore; the ground at a spot is taken from where the drift carries it (`drift` in `buildTerrain`). Hexes a shore runs through, hills and mountains are built finely (`LV` = `FINE`), the rest as plain fans of six; `T.heightAt` is the same sum the mesh is built from. Rivers, roads, railways and sea lanes are bent back with `MapGL.unshore`, so they keep to their side.
+- **Frontiers, woods and deserts wander** in the terrain's shader (`wander`, `bioAt`), as they do on the flat map; frontiers settle onto the hexes as the eye comes near. The player's land is lined in gold by the same shader (`paintHighlight`).
+- Towns of nine regions laid out street by street, harbours, mines and power works, trains, cars, ships and aircraft of each age, 80 wonder models (`wonders3d.js`).
+
+**Flat map** (`mapgl.js`, `mapart.js`, `towns2d.js`)
+- Painted by one WebGL 2 shader at the full sharpness of the screen at every zoom; `mapart.js` stays as the fallback (`window.NO_MAPGL = 1` forces it, `HAS_GL` is false without WebGL). Resolution drops while the map moves on slow cards. Towns are pictures of small 3D models by region, age and size (`townPicture`, also used in lists through `townTag`).
+
+**Names of the nations** (`names.js`): written across the land each holds, bent along its longest way, short name where the full title would be too small (`SHORT`). The flat map writes them letter by letter, the 3D map lays them on the ground (`updateNames`). Town labels step aside for the letters.
+
+**Cities** (`cityview.js`, `citykit.js`, `ao.js`): regional houses and landmarks, lit shop fronts, painted streets, real skies, bridges that reach both banks, trees, cars and people in detail only near the camera, soft contact shadows.
+
+**Pictures on the cards** (`stage.js` with `flags.js`, `ships.js`, `trains.js`, `machines.js`, `beasts.js`, `loft.js`, `planes.js`, `armour.js`, `motors.js`): every event, panel, great person, wonder and battle has a 3D scene built from its nation, year and place. The pictures needed at once (title, nations, guided flight, inventions, policies, wonders) are kept in `art/` as WebP. Make them again after changing the models: `python3 tools/art.py title|nations|tour|wonders|techs [name …]` with the game served on 8765; what each shows is in `tools/art_list.py`, `tools/tech_scenes.js`, `tools/wonder_scenes.js`.
+
+**Battles** (`battle3d.js`, `battleview.js`): a model of the field on a table — relief, rivers, seas, woods, villages and the armies in miniature, in the dress of nation and year — with a switch back to the flat map. It falls back to the flat map by itself after repeated slow frames.
+
+**Panels**: drawn icons (`icons.js`; emoji in the texts are replaced by them), period flags, painted banners, a medal in laurels at the end of the game (`gradeMedal`), a chronicle one can tap through (`chronicleSVG`). The fonts Cinzel and Inter are kept in `fonts/` (SIL Open Font License), so nothing is loaded from another site.
+
+**Notes for tests**: in the workspace Chrome runs without a graphics card, so frames take seconds; `window.BV_FORCE3 = 1` keeps the battle model on regardless. `V3.stats()` gives the build time of the land, draw calls and triangles. Not measured on a real phone or graphics card.

@@ -122,15 +122,15 @@ export function buildTerrain(scene, ways) {
 function hexTex() { const t = new THREE.DataTexture(new Uint8Array(N * 4), COLS, ROWS, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; }
 const LAND_GLSL = /* glsl */`
 uniform sampler2D uNoise, uPol, uEdge; uniform float uTime, uFar, uLens, uR, uGrid, uNight; varying vec3 vWp, vBioC, vNw; varying vec4 vEx; varying vec2 vLoc; varying float vLake; flat varying vec2 vHx;
-uniform highp sampler2D uCity; uniform sampler2D uFarm, uWn, uIds;
+uniform highp sampler2D uCity, uWn, uIds, uBio; uniform sampler2D uFarm;
 // the frontiers wander over the land as they do on the flat map (mapgl.js), and settle onto the hexes as the eye comes near
 vec4 wn(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return textureLod(uWn, (i + f + .5) / 256., 0.); }
 ivec2 hOff(ivec2 a) { return clamp(ivec2(a.x + (a.y - (a.y & 1)) / 2, a.y), ivec2(0), ivec2(COLS_N, ROWS_N) - 1); }
 ivec2 hAx(vec2 P, out vec2 l) { float r = P.y / 1.5, q = P.x / 1.7320508 - r * .5; vec3 c = vec3(q, r, -q - r), k = floor(c + .5), d = abs(k - c); if (d.x > d.y && d.x > d.z) k.x = -k.y - k.z; else if (d.y > d.z) k.y = -k.x - k.z; l = P - vec2(1.7320508 * (k.x + k.y * .5), 1.5 * k.y); return ivec2(k.xy); }
 const ivec2 HNB[6] = ivec2[6](ivec2(1, 0), ivec2(0, 1), ivec2(-1, 1), ivec2(-1, 0), ivec2(0, -1), ivec2(1, -1));
 float calmAt(vec2 P) { float r = P.y / 1.5, q = P.x / 1.7320508 - r * .5; vec2 f = vec2(q, r), i = floor(f); f -= i; ivec2 I = ivec2(i); vec3 w; ivec2 a, b = hOff(I + ivec2(1, 0)), c = hOff(I + ivec2(0, 1)); if (f.x + f.y < 1.) { a = hOff(I); w = vec3(1. - f.x - f.y, f.x, f.y); } else { a = hOff(I + 1); w = vec3(f.x + f.y - 1., 1. - f.y, 1. - f.x); } return dot(w, vec3(texelFetch(uIds, a, 0).b, texelFetch(uIds, b, 0).b, texelFetch(uIds, c, 0).b)); }
-// the ground of the year's end: colour, woods (a) and dryness from the three nearest places, after a drift of their own, so that no wood or desert ends along a row of hexes
-uniform sampler2D uBio; void bioAt(vec2 xz, inout vec3 col, inout float veg, inout float dry) {
+// the natural ground: colour, woods (a) and dryness from the three nearest places, after a drift of their own, so that no wood or desert ends along a row of hexes
+void bioAt(vec2 xz, inout vec3 col, inout float veg, inout float dry) {
   vec2 P = vec2(xz.x, xz.y - uR) / uR; P += (wn(P * .83 + vec2(27.1, 9.4)).rg - .5) * 1.15 + (wn(P * 2.3 + vec2(3.3, 61.7)).rg - .5) * .62 + (wn(P * 6.7 + vec2(44.2, 18.9)).rg - .5) * .26;
   float r = P.y / 1.5, q = P.x / 1.7320508 - r * .5; vec2 f = vec2(q, r), i = floor(f); f -= i; ivec2 I = ivec2(i), h[3]; vec3 w; h[1] = hOff(I + ivec2(1, 0)); h[2] = hOff(I + ivec2(0, 1)); if (f.x + f.y < 1.) { h[0] = hOff(I); w = vec3(1. - f.x - f.y, f.x, f.y); } else { h[0] = hOff(I + 1); w = vec3(f.x + f.y - 1., 1. - f.y, 1. - f.x); }
   w = w * w * w; vec4 s = vec4(0.); float dr = 0., n = 0.; for (int k = 0; k < 3; k++) { vec4 t = texelFetch(uBio, h[k], 0); int m = int(t.a * 255. + .5); if (m == 255) continue; float wt = w[k]; s += vec4(pow(t.rgb, vec3(2.2)), float(m >> 4) / 14.) * wt; dr += float(m & 15) / 14. * wt; n += wt; }
