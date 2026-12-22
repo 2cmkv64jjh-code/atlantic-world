@@ -122,23 +122,19 @@ function ambitionsHTML() {
 window.addEventListener('cityview-close', () => { if (window._resumeQueue && mode === 'campaign' && state) { window._resumeQueue = false; nextEvent(); } });
 function sfx(n) { try { if (window.Sound) Sound.fx(n); } catch (e) {} }
 function mark(y, k, t) { if (!state) return; (state.marks = state.marks || []).push({ y, k, t }); }
-const MARK_K = { amb: ['Ambitions', '#b18cf0'], div: ['History diverges', '#5fa8d3'], war: ['Wars', '#d9534f'], gp: ['Great people', '#d4af37'], won: ['Wonders', '#e8c766'], tech: ['Pioneer inventions', '#5fb38a'] };
+const MARK_K = { amb: ['Ambitions', '#b99af5', 'star'], div: ['History diverges', '#6fb6e2', 'scales'], war: ['Wars', '#ef6b62', 'swords'], gp: ['Great people', '#f0c95c', 'quill'], won: ['Wonders', '#ffd98a', 'wonder'], tech: ['Pioneer inventions', '#6fcf9c', 'flask'] };
 function chronicleSVG(marks, from, to) {
-  const W = 640, lanes = Object.keys(MARK_K), L = 118, H = 24 + lanes.length * 22, x = y => L + (y - from) / (to - from) * (W - L - 10);
-  const eras = [[1700, 1780, 'Enlightenment'], [1780, 1870, 'Industry'], [1870, 1940, 'Empires & wars'], [1940, 2025, 'Modern'], [2025, 2060, 'Projected']];
-  let s = `<svg class="chron" viewBox="0 0 ${W} ${H}" role="img" aria-label="Your chronicle">`;
-  eras.forEach(([a, b, n], i) => { if (b <= from || a >= to) return; const xa = x(Math.max(a, from)), xb = x(Math.min(b, to));
-    s += `<rect x="${xa}" y="0" width="${xb - xa}" height="${H - 16}" fill="${i % 2 ? 'rgba(255,255,255,.035)' : 'rgba(255,255,255,.015)'}"/><text x="${(xa + xb) / 2}" y="${H - 4}" text-anchor="middle" class="ce">${n}</text>`; });
-  lanes.forEach((k, i) => { const yy = 14 + i * 22, [n, col] = MARK_K[k], ms = marks.filter(m => m.k === k);
-    s += `<text x="4" y="${yy + 4}" class="cl">${n} <tspan fill="${col}">${ms.length || ''}</tspan></text><line x1="${L}" x2="${W - 10}" y1="${yy}" y2="${yy}" stroke="rgba(255,255,255,.08)"/>`;
-    for (const m of ms) { const cx = x(Math.min(to, Math.max(from, m.y))).toFixed(1), t = `<title>${m.y} · ${esc(m.t)}</title>`;
-      s += k === 'won' ? `<path d="M${cx},${yy - 7} l2,5 5,0 -4,3 1.6,5 -4.6,-3 -4.6,3 1.6,-5 -4,-3 5,0z" fill="${col}">${t}</path>`
-        : k === 'div' ? `<rect x="${cx - 4}" y="${yy - 4}" width="8" height="8" transform="rotate(45 ${cx} ${yy})" fill="${col}">${t}</rect>`
-        : k === 'war' ? `<path d="M${cx - 5},${yy - 5} l10,10 M${+cx + 5},${yy - 5} l-10,10" stroke="${col}" stroke-width="2.2">${t}</path>`
-        : k === 'amb' ? `<circle cx="${cx}" cy="${yy}" r="5" fill="${col}">${t}</circle>`
-        : k === 'tech' ? `<path d="M${cx},${yy - 6} l6,10 -12,0z" fill="${col}">${t}</path>` : `<circle cx="${cx}" cy="${yy}" r="5" fill="none" stroke="${col}" stroke-width="2">${t}</circle>`; } });
-  return s + '</svg>';
+  const small = innerWidth < 760, W = small ? 372 : 640, all = Object.keys(MARK_K), used = all.filter(k => marks.some(m => m.k === k)), lanes = small && used.length ? used : all, L = small ? 12 : 132, LH = small ? 36 : 28, T = 20, B = T + lanes.length * LH, H = B + 18, x = y => L + (y - from) / Math.max(1, to - from) * (W - L - 12), f = v => v.toFixed(1);
+  const eras = [[1700, 1780, small ? 'Reason' : 'Enlightenment'], [1780, 1870, 'Industry'], [1870, 1940, small ? 'Empires' : 'Empires & wars'], [1940, 2025, 'Modern'], [2025, 2060, small ? 'Next' : 'Projected']], tint = ['#caa45a', '#b0714a', '#8d5a6a', '#4f7fae', '#4fb3b0'];
+  let s = `<div class="chronw"><svg class="chron" viewBox="0 0 ${W} ${H}" role="img" aria-label="Your chronicle"><defs>${tint.map((c, i) => `<linearGradient id="ch${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".20"/><stop offset="1" stop-color="${c}" stop-opacity=".05"/></linearGradient>`).join('')}</defs>`;
+  eras.forEach(([a, b, n], i) => { if (b <= from || a >= to) return; const xa = x(Math.max(a, from)), xb = x(Math.min(b, to)); s += `<rect x="${f(xa)}" y="${T - 4}" width="${f(xb - xa)}" height="${B - T + 6}" fill="url(#ch${i})"/>`; if (xb - xa > n.length * (small ? 5.4 : 6.4)) s += `<text x="${f((xa + xb) / 2)}" y="${H - 4}" text-anchor="middle" class="ce" fill="${tint[i]}">${n}</text>`; });
+  for (let y = Math.ceil(from / 50) * 50; y <= to; y += 50) { const c = y % 100 === 0; if (!c && (small || to - from > 200)) { s += `<line x1="${f(x(y))}" x2="${f(x(y))}" y1="${T - 7}" y2="${T - 4}" stroke="#d4af37" stroke-opacity=".5"/>`; continue; } s += `<line x1="${f(x(y))}" x2="${f(x(y))}" y1="${T - 4}" y2="${B + 2}" stroke="#d4af37" stroke-opacity=".16"/><text x="${f(Math.max(x(y), 12))}" y="${T - 8}" text-anchor="middle" class="cy">${y}</text>`; }
+  lanes.forEach((k, i) => { const yy = T + i * LH + (small ? 23 : 14), [n, col, ic] = MARK_K[k], ms = marks.filter(m => m.k === k).sort((a, b) => a.y - b.y); let px = -99, up = 0;
+    s += `<text x="${small ? L + 2 : 4}" y="${small ? yy - 12 : yy + 4}" class="cl">${n} <tspan fill="${col}">${ms.length || ''}</tspan></text><line x1="${L}" x2="${W - 12}" y1="${yy}" y2="${yy}" stroke="${col}" stroke-opacity=".28"/>`;
+    for (const m of ms) { const cx = x(Math.min(to, Math.max(from, m.y))); up = cx - px < 12 ? (up ? 0 : 1) : 0; px = cx; const cy = yy - up * 5; s += `<g class="cm" tabindex="0" role="button" data-t="${m.y} · ${esc(m.t).replace(/"/g, '&quot;')}" onclick="chronTell(this)" onkeydown="if(event.key==='Enter')chronTell(this)"><title>${m.y} · ${esc(m.t)}</title><circle cx="${f(cx)}" cy="${f(cy)}" r="8" fill="#101a2c" stroke="${col}" stroke-width="1.300"/>${icon(ic).replace('<svg', `<svg x="${f(cx - 5.4)}" y="${f(cy - 5.4)}" width="10.800" height="10.800" fill="${col}" color="${col}"`)}</g>`; } });
+  return s + `</svg><p class="note chron-t">${marks.length ? 'Tap a mark to see what happened.' : 'Wars, wonders, inventions and turning points will be marked here.'}</p></div>`;
 }
+window.chronTell = g => { const w = g.closest('.chronw'); w.querySelectorAll('.cm.on').forEach(e => e.classList.remove('on')); g.classList.add('on'); w.querySelector('.chron-t').innerHTML = `<b>${g.dataset.t.split(' · ')[0]}</b> ${esc(g.dataset.t.split(' · ').slice(1).join(' · '))}`; };
 function logMsg(m) { state.log.unshift(`<b>${state.year}</b> ${m}`); state.log = state.log.slice(0, 80); }
 
 function sumEff(list, key) { return list.reduce((a, e) => a + (e && e[key] || 0), 0); }
@@ -592,7 +588,7 @@ function showNation() {
   html += `<div class="sec">Paths to victory in 2060</div>${victoryHTML()}`;
   html += `<div class="sec">Ambitions · +${ambPts()} legacy each, your nation's own +${ambPts(1)}</div>${ambitionsHTML()}`;
   if ((state.marks || []).length) html += `<div class="sec">Your chronicle so far</div>${chronicleSVG(state.marks, state.nat.start, Math.max(state.year, state.nat.start + 40))}`;
-  html += `<div class="sec">Legacy ranking</div><div class="list">${ranks.slice(0, 13).map((r, k) => `<div class="rk ${r.me ? 'me' : ''}"><span>${k + 1}. ${esc(r.n)}</span><span>${r.s.toFixed(0)}</span></div>`).join('')}</div>
+  html += `<div class="sec">Legacy ranking</div><div class="list">${ranks.slice(0, 13).map((r, k) => `<div class="rk ${r.me ? 'me' : ''}"><span><i>${k + 1}</i>${natFlag(r.nat, state.year)}${esc(r.n)}</span><span>${r.s.toFixed(0)}</span></div>`).join('')}</div>
   <div class="sec">Chronicle</div><div class="log">${state.log.slice(0, 25).join('<br>')}</div>`;
   openPanel(html);
 }
@@ -602,7 +598,7 @@ function victories() { const SCI_AHEAD = sciAhead(), CUL_WORKS = culWorks(); con
   return { sci: { ok: got === TECHS.length && pio >= SCI_AHEAD, t: `${got}/${TECHS.length} technologies · ${Math.min(pio, SCI_AHEAD)}/${SCI_AHEAD} before history` }, cul: { ok: cw >= CUL_WORKS, t: `${Math.min(cw, CUL_WORKS)}/${CUL_WORKS} wonders and cultural works` } }; }
 function victoryHTML() { const V = victories(), me = yields().st.gdp, rk = rankings().findIndex(r => r.me) + 1, bigger = NATIONS.filter(n => n.id !== state.nat.id && state.year >= n.start && rivalReal(n, state.year).gdp > me).length;
   return `<div class="amb">${[['Economic', !bigger, bigger ? `${bigger} ${bigger > 1 ? 'economies are' : 'economy is'} larger than yours` : 'the largest economy in the world'], ['Science', V.sci.ok, V.sci.t], ['Culture', V.cul.ok, V.cul.t], ['Legacy', rk === 1, `#${rk} in legacy; finish first`]].map(([n, ok, t]) => `<div class="${ok ? 'ok' : 'open'}"><i>${ok ? '✓' : '○'}</i><b>${n}</b><span>${t}</span></div>`).join('')}</div>`; }
-function rankings() { const r = NATIONS.filter(n => n.id !== state.nat.id).map(n => ({ n: n.n, s: state.rivals[n.id] || 0 })); r.push({ n: state.nat.n + ' (you)', s: state.score, me: 1 }); return r.sort((a, b) => b.s - a.s); }
+function rankings() { const r = NATIONS.filter(n => n.id !== state.nat.id).map(n => ({ n: n.n, s: state.rivals[n.id] || 0, nat: n })); r.push({ n: state.nat.n + ' (you)', s: state.score, me: 1, nat: state.nat }); return r.sort((a, b) => b.s - a.s); }
 function campaignAdvice() {
   const o = [], y = yields(), lead = techLead(state.year);
   if (!state.research) o.push('Choose something to research — science is piling up unused.');
@@ -619,6 +615,19 @@ function campaignAdvice() {
 }
 
 // ===================== END GAME =====================
+// the final mark as a medal in a laurel wreath: gold with rays for the best, then silver, bronze, iron and stone
+function gradeMedal(g) {
+  const C = { S: ['#fffbe2', '#f8dc80', '#c08a2a', '#4f320a'], A: ['#fff3c9', '#e8c35a', '#a87424', '#4c300c'], B: ['#ffffff', '#d3dae2', '#7f8b9a', '#2a3440'], C: ['#ffe6cb', '#d99c64', '#8c5226', '#3d200c'], D: ['#e6e9ed', '#a3abb5', '#59616c', '#1d232b'], F: ['#d9d2c6', '#9a9285', '#5a544a', '#26231e'] }[g];
+  const W = { S: 'Legendary', A: 'Glorious', B: 'Distinguished', C: 'Honourable', D: 'Modest', F: 'Faded' }[g], cx = 130, cy = 92, f = v => v.toFixed(1); let L = '', rays = '';
+  for (const s of [1, -1]) for (let k = 0; k < 11; k++) { const th = Math.PI / 2 + s * (.20 + k * .232), x = cx + Math.cos(th) * 64, y = cy + Math.sin(th) * 64, d = (th + s * Math.PI / 2) * 180 / Math.PI, z = 1.06 - k * .034; for (const q of k === 10 ? [0] : [-1, 1]) L += `<path transform="translate(${f(x)} ${f(y)}) rotate(${f(d + q * 34)}) scale(${f(z)} ${f(z * (q || s))})" d="M0 0C5-6.500 13-8.500 23-5.500 17 1.500 8 4 0 0Z" fill="url(#gmL)" stroke="${C[3]}" stroke-opacity=".55" stroke-width=".8"/><path transform="translate(${f(x)} ${f(y)}) rotate(${f(d + q * 34)}) scale(${f(z)} ${f(z * (q || s))})" d="M1 0C8-1.500 14-3 20-5" fill="none" stroke="${C[3]}" stroke-opacity=".38" stroke-width=".8"/>`; }
+  if (g === 'S' || g === 'A') for (let k = 0; k < 36; k++) { const a = k / 36 * 6.2832, r1 = g === 'S' ? (k % 2 ? 104 : 122) : (k % 2 ? 94 : 106), w = .034; rays += `<path d="M${f(cx + Math.cos(a - w) * 50)} ${f(cy + Math.sin(a - w) * 50)}L${f(cx + Math.cos(a) * r1)} ${f(cy + Math.sin(a) * r1)}L${f(cx + Math.cos(a + w) * 50)} ${f(cy + Math.sin(a + w) * 50)}Z"/>`; }
+  const star = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0-8 2.300-2.500 8.200-2.300 3.600 1.500 5.200 7.300 0 4-5.200 7.300-3.600 1.500-8.200-2.300-2.300-2.500Z" fill="url(#gmL)" stroke="${C[3]}" stroke-width=".7"/>`;
+  return `<svg class="gmedal" viewBox="0 0 260 196" role="img" aria-label="Grade ${g}: ${W}"><defs><linearGradient id="gmL" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="${C[0]}"/><stop offset=".45" stop-color="${C[1]}"/><stop offset="1" stop-color="${C[2]}"/></linearGradient><linearGradient id="gmR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${C[0]}"/><stop offset=".5" stop-color="${C[2]}"/><stop offset="1" stop-color="${C[1]}"/></linearGradient><radialGradient id="gmD" cx=".36" cy=".28" r=".95"><stop offset="0" stop-color="${C[0]}"/><stop offset=".42" stop-color="${C[1]}"/><stop offset="1" stop-color="${C[2]}"/></radialGradient><radialGradient id="gmY" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="122"><stop offset=".40" stop-color="${C[1]}" stop-opacity=".55"/><stop offset="1" stop-color="${C[1]}" stop-opacity="0"/></radialGradient><linearGradient id="gmB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9c2f33"/><stop offset=".5" stop-color="#7a2026"/><stop offset="1" stop-color="#551318"/></linearGradient></defs>
+    <g fill="url(#gmY)">${rays}</g><path d="M${f(cx - 60)} ${cy - 24}A64 64 0 0 0 ${cx} ${cy + 64}A64 64 0 0 0 ${f(cx + 60)} ${cy - 24}" fill="none" stroke="${C[2]}" stroke-width="2.200"/>${L}
+    <circle cx="${cx}" cy="${cy + 2}" r="46" fill="#000" opacity=".35"/><circle cx="${cx}" cy="${cy}" r="45" fill="url(#gmR)" stroke="${C[3]}" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="38.500" fill="url(#gmD)" stroke="${C[3]}" stroke-opacity=".6" stroke-width="1"/>${Array.from({ length: 36 }, (_, i) => { const a = i / 36 * 6.2832; return `<circle cx="${f(cx + 41.8 * Math.cos(a))}" cy="${f(cy + 41.8 * Math.sin(a))}" r="1.150" fill="${C[0]}" stroke="${C[3]}" stroke-opacity=".35" stroke-width=".4"/>`; }).join('')}
+    <g text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="800" font-size="58"><text x="${cx}" y="${cy + 21.6}" fill="#fff" opacity=".55">${g}</text><text x="${cx}" y="${cy + 20}" fill="${C[3]}">${g}</text></g>${g === 'S' ? star(cx, 15, 1.25) + star(cx - 24, 21, .9) + star(cx + 24, 21, .9) : g === 'A' ? star(cx, 18, 1.1) : ''}
+    <path d="M44 160L22 160 32 170.500 22 181 56 181ZM216 160L238 160 228 170.500 238 181 204 181Z" fill="#3f0d11" stroke="${C[2]}" stroke-width=".8"/><path d="M44 153Q130 167 216 153L216 175Q130 189 44 175Z" fill="url(#gmB)" stroke="url(#gmR)" stroke-width="1.400"/><path id="gmP" d="M44 169.500Q130 183.500 216 169.500" fill="none"/><text font-family="Cinzel,Georgia,serif" font-weight="700" font-size="14" letter-spacing="1.6" fill="#ffe9b8" text-anchor="middle"><textPath href="#gmP" startOffset="50%">${W.toUpperCase()}</textPath></text></svg>`;
+}
 function endGame() {
   state.over = true; saveGame();
   const y = yields(), ranks = rankings(), myRank = ranks.findIndex(r => r.me) + 1;
@@ -629,12 +638,12 @@ function endGame() {
   const H = state.hist, yrs = H.map(h => h.y);
   $('#modal').className = 'modal open';
   $('#modal').innerHTML = `<div class="card end pic">${sceneFor('net', 'neon', 2060, state.nat.id)}<div class="kicker">2060 · The End of the Timeline</div><h2>${esc(state.nat.n)}</h2><div class="sub">${diffOf().n}</div>
-  <div class="grade">${grade}</div><p>Legacy <b>${state.score.toFixed(0)}</b> vs. historical baseline <b>${state.base.toFixed(0)}</b> (${vs >= 0 ? '+' : ''}${vs.toFixed(1)}%). Rank <b>#${myRank}</b> of ${ranks.length}.</p>
-  <div class="vics">${[['Economic', econWin, 'Largest GDP of all nations in 2060'], ['Science', sciWin, `Every technology researched, ${sciAhead()} of them before history`], ['Culture', culWin, `${culWorks()} wonders and cultural works`], ['Legacy', legWin, 'Highest legacy score']].map(([n, ok, d]) => `<div class="vic ${ok ? 'ok' : ''}"><b>${ok ? '🏆' : '·'} ${n}</b><span>${d}</span></div>`).join('')}</div>
+  <div class="grade">${gradeMedal(grade)}</div><p class="ctr">Legacy <b>${state.score.toFixed(0)}</b> vs. historical baseline <b>${state.base.toFixed(0)}</b> (${vs >= 0 ? '+' : ''}${vs.toFixed(1)}%). Rank <b>#${myRank}</b> of ${ranks.length}.</p>
+  <div class="vics">${[['Economic', econWin, 'Largest GDP of all nations in 2060', 'coins'], ['Science', sciWin, `Every technology researched, ${sciAhead()} of them before history`, 'flask'], ['Culture', culWin, `${culWorks()} wonders and cultural works`, 'lyre'], ['Legacy', legWin, 'Highest legacy score', 'cup']].map(([n, ok, d, ic]) => `<div class="vic ${ok ? 'ok' : ''}"><i>${icon(ic)}</i><b>${n}${ok ? ' victory' : ''}</b><span>${d}</span></div>`).join('')}</div>
   <div class="sec">GDP — your timeline vs real history</div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}
   <div class="sec">Ambitions</div>${ambitionsHTML()}
-  <div class="sec">Your chronicle</div>${chronicleSVG(state.marks || [], state.nat.start, 2060)}<p class="note">Hover a mark to see what happened.</p>
-  <div class="sec">Final standings</div><div class="list">${ranks.map((r, k) => `<div class="rk ${r.me ? 'me' : ''}"><span>${k + 1}. ${esc(r.n)}</span><span>${r.s.toFixed(0)}</span></div>`).join('')}</div>
+  <div class="sec">Your chronicle</div>${chronicleSVG(state.marks || [], state.nat.start, 2060)}
+  <div class="sec">Final standings</div><div class="list">${ranks.map((r, k) => `<div class="rk ${r.me ? 'me' : ''}"><span><i>${k + 1}</i>${natFlag(r.nat, state.year)}${esc(r.n)}</span><span>${r.s.toFixed(0)}</span></div>`).join('')}</div>
   <div class="row"><button class="btn gold" onclick="$('#modal').className='modal';enterExplore(2060)">Explore the 2060 map</button><button class="btn" onclick="showStart()">New game</button></div></div>`;
 }
 
