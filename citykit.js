@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { horse } from './beasts.js';
 import { biplane as biplaneB, propliner, jetliner } from './planes.js';
 import { kit } from './wonders3d.js';
-import { hullZ, tallShip, junk, dhow, both } from './ships.js';
+import { hullZ, tallShip, junk, dhow, both, ferry, riverBoat, riverBarge, swiftFerry, laden } from './ships.js';
 import { car, lorry, omnibus, tramcar } from './motors.js';
 const { paint, put, merge, grp, box, cyl, cone, ball, dome, lathe, quad, arch, poly, gable, hip, eaves, beam, ring, row, lattice, water, tree, fir, person, block, col, cable, patch, track, loco } = kit;
 const PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, V2 = (x, y) => new THREE.Vector2(x, y);
@@ -382,6 +382,8 @@ export function bridgeGeo(b, W, o = {}) { const { era, len, R } = b, h = len / 2
     for (let k = 1; k < nS; k++) { const z = -h + k * L; if (piers.some(p => Math.abs(p - z) < L * .7) || cs && Math.abs(z) < h * .62) continue; l.push(...[-1, 1].map(s => box(W * .16, Y(z) - th + 2, 1.6, cn, s * W * .24, -2, z)), box(W * .78, 1.1, 2.0, cn, 0, Y(z) - th - 1.0, z)); if (!cs) for (const s of [-1, 1]) for (const q of [-1, 1]) l.push(poly([[0, 0], [L * .26, 0], [0, -1.5]], .5, '#adaca4', 0, 0, 0, q > 0 ? -PI / 2 : PI / 2).translate(s * (w - .8), Y(z) - th + .05, z)); }
     for (const s of [-1, 1]) { run(s * (w - .1), 1.16, .09, .07, '#d3d6d6'); run(s * (w - .1), .66, .05, .05, '#d3d6d6'); run(s * (w - .06), .24, .26, .30, '#c9c8c0'); const n = Math.round((len + R * 2 - 4) / 3); for (let k = 0; k <= n; k++) { const z = -h - R + 2 + (len + R * 2 - 4) * k / n; l.push(box(.06, 1.0, .06, '#d3d6d6', s * (w - .1), Y(z) + .16, z)); } } for (let z = -h + 9; z < h; z += 26) for (const s of [-1, 1]) l.push(cyl(.09, .13, 7, '#8a9094', s * (w - .5), Y(z) + .16, z, 6), beam([s * (w - .5), Y(z) + 7.1, z], [s * (w - 2.8), Y(z) + 7.5, z], .10, '#8a9094'), box(.9, .10, .30, '#f3ead0', s * (w - 2.9), Y(z) + 7.42, z)); }
   return merge(l); }
+// on a machine with room for it the ships of harbour and river come in full as well
+if (typeof innerWidth !== 'undefined' && innerWidth >= 760) Object.assign(THINGS, { ferry: () => ferry(), tour: () => riverBoat(), barge: () => riverBarge(), eferry: () => swiftFerry(), container: () => laden().map(g => g.clone().scale(.76, .76, .76)) });
 // the vehicles that stand or drive close to the camera, in full: motors.js
 Object.assign(THINGS, { car1b: THINGS.car1, car2b: THINGS.car2, car3b: THINGS.car3, car4: THINGS.pod, truck1: THINGS.truck, truck2: THINGS.truck, bus0: THINGS.bus2, busN: THINGS.bus, bus2N: THINGS.bus2 });
 const FINE = { car0: () => car(1905, { driver: 1, lod: 1 }), car1: () => car(1925, { lod: 1 }), car1b: () => car(1938, { lod: 1 }), car2: () => car(1957, { lod: 1 }), car2b: () => car(1975, { lod: 1 }), car3: () => car(2005, { lod: 1 }), car3b: () => car(2018, { lod: 1 }), car4: () => car(2030, { lod: 1 }), truck1: () => lorry(1942, { lod: 1, cover: '#8a8262' }), truck2: () => lorry(1965, { lod: 1 }), truck: () => lorry(2005, { lod: 1 }), bus0: () => omnibus(1912, { lod: 1, double: 1 }), bus: () => omnibus(1957, { lod: 1 }), bus2: () => omnibus(1957, { lod: 1, double: 1 }), busN: () => omnibus(2010, { lod: 1 }), bus2N: () => omnibus(2010, { lod: 1, double: 1 }), tram: () => tramcar(1905, { lod: 1 }), tram4: () => tramcar(2000, { lod: 1 }) }, fineCache = new Map();
