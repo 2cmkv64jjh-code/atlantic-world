@@ -495,9 +495,10 @@ function draw() { eraStyle(view.year); if (view.is3D && window.V3) { V3.update()
 function drawNow() {
   if (!G) return; if (view.is3D && window.V3) { V3.update(); return; }
   const g = ctx; g.setTransform(DPR, 0, 0, DPR, 0, 0);
-  g.fillStyle = '#113456'; g.fillRect(0, 0, VW, VH);
-  const s = cam.s, ox = cam.x * s - VW / 2, oy = cam.y * s - VH / 2;
-  if (s <= BS * 1.15) { renderBase(); g.imageSmoothingEnabled = true; g.drawImage(base, -ox, -oy, base.width / BS * s, base.height / BS * s); }
+  const s = cam.s, ox = cam.x * s - VW / 2, oy = cam.y * s - VH / 2, card = window.MapGL && MapGL.paint(s, ox, oy); // painted by the graphics card where there is one (mapgl.js)
+  if (card) { g.clearRect(0, 0, VW, VH); MapGL.globe(g, s, ox, oy); MapGL.rivers(g, s, ox, oy); } else { g.fillStyle = '#113456'; g.fillRect(0, 0, VW, VH); }
+  if (card) { /* the ground lies on the canvas beneath */ }
+  else if (s <= BS * 1.15) { renderBase(); g.imageSmoothingEnabled = true; g.drawImage(base, -ox, -oy, base.width / BS * s, base.height / BS * s); }
   else {
     const ra = Math.max(0, Math.floor((oy / s - 2 * R) / (1.5 * R))), rb = Math.min(ROWS - 1, Math.ceil(((oy + VH) / s) / (1.5 * R)) + 1);
     const ca = Math.max(0, Math.floor(ox / s / HW) - 1), cb = Math.min(COLS - 1, Math.ceil((ox + VW) / s / HW) + 1);
@@ -507,7 +508,7 @@ function drawNow() {
   }
   // highlight set (explorer / player)
   const hl = view.highlight;
-  if (hl && hl.length) { g.strokeStyle = 'rgba(255,230,140,0.95)'; g.lineWidth = 2; const r = R * s;
+  if (hl && hl.length && !card) { g.strokeStyle = 'rgba(255,230,140,0.95)'; g.lineWidth = 2; const r = R * s;
     const set = new Set(hl); for (const i of hl) { const x = HX[i] * s - ox, y = HY[i] * s - oy; if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue;
       for (const j of neighbors(i)) if (!set.has(j)) { const a = Math.atan2(HY[j] - HY[i], HX[j] - HX[i]); g.beginPath(); g.moveTo(x + Math.cos(a - Math.PI / 6) * r, y + Math.sin(a - Math.PI / 6) * r); g.lineTo(x + Math.cos(a + Math.PI / 6) * r, y + Math.sin(a + Math.PI / 6) * r); g.stroke(); } } }
   // railways and roads (shared with the 3D map); drawn once you zoom in a little
@@ -559,7 +560,7 @@ function drawNow() {
       for (const dy of [r + 3, -r - 17, r + 19]) { const bx = px - w / 2, by = py + dy; if (cityBoxes.some(b => bx < b[0] + b[2] && bx + w > b[0] && by < b[1] + 16 && by + 14 > b[1])) continue;
         cityBoxes.push([bx, by, w]); g.fillStyle = 'rgba(35,14,12,.9)'; roundRect(g, bx, by, w, 14, 3); g.fill(); g.strokeStyle = 'rgba(224,106,74,.6)'; g.lineWidth = 1; g.stroke(); g.fillStyle = '#ffd9c9'; g.fillText(txt, px, by + 7.5); done = true; break; } } }
   // selection
-  if (view.sel != null) { const i = view.sel, x = HX[i] * s - ox, y = HY[i] * s - oy; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); hexPath(g, x, y, R * s); g.stroke(); }
+  if (view.sel != null && !card) { const i = view.sel, x = HX[i] * s - ox, y = HY[i] * s - oy; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); hexPath(g, x, y, R * s); g.stroke(); }
   drawMiniLegend();
 }
 function uiBoxes() { // the on-screen interface, so map names are never drawn underneath it (shared with the 3D labels' rule)
@@ -635,7 +636,7 @@ function onTap(mx, my) {
   if (window.mapLayers && mapLayers().battles && typeof BATTLES !== 'undefined' && window.openBattle) { let bb = null, bdd = 16; for (const b of BATTLES) { if (view.year < b[1]) continue; const [bx, by] = projectLL(b[3], b[2]), d = Math.hypot((bx - wx) * cam.s, (by - wy) * cam.s); if (d < bdd && d < bd) { bdd = d; bb = b; } } if (bb) { openBattle(bb[0]); return; } } // a battlefield marker
   if (best && best.wonder) { view.sel = pickHex(...wonderXY(best.wonder)); showWonder(best.wonder); draw(); return; }
   if (best) { view.sel = best.h; showCity(best); draw(); return; }
-  const i = pickHex(wx, wy); if (i < 0) return; view.sel = i; showHex(i); draw();
+  const i = window.MapGL && MapGL.on ? MapGL.pick(wx, wy) : pickHex(wx, wy); if (i < 0) return; view.sel = i; showHex(i); draw();
 }
 function flyTo(x, y, s) { if (view.is3D && window.V3) return V3.flyTo(x, y); const sx = cam.x, sy = cam.y, ss = cam.s, t0 = performance.now(), dur = 600;
   (function step(now) { const u = Math.min(1, (now - t0) / dur), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; cam.x = sx + (x - sx) * e; cam.y = sy + (y - sy) * e; cam.s = ss + ((s || ss) - ss) * e; clampCam(); drawNow(); if (u < 1) requestAnimationFrame(step); })(t0); }

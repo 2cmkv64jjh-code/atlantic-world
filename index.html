@@ -13,8 +13,8 @@
 :root{--ink:#f3e6c4;--dim:#b8a882;--gold:#e8c35a;--gold2:#b8902c;--bg:#0c1624;--card:rgba(13,22,36,.94);--line:rgba(232,195,90,.28);--blue:#9fd3ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
-#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
-#map,#gl{filter:var(--map-filter,none);transition:filter .6s}
+#map,#flat{position:fixed;inset:0;width:100%;height:100%}#map{touch-action:none;cursor:grab}#flat{pointer-events:none}
+#map,#flat,#gl{filter:var(--map-filter,none);transition:filter .6s}
 #agevig{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,transparent 55%,rgba(70,45,15,var(--vig,0)) 100%),linear-gradient(180deg,rgba(80,200,255,calc(var(--fut,0)*0.12)),transparent 30%,transparent 70%,rgba(80,200,255,calc(var(--fut,0)*0.12)));transition:background .6s}
 body.cv-open #agevig{display:none}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -195,7 +195,7 @@ body.touring #top,body.touring .side,body.touring .zoom,body.touring #bottom,bod
 .toast.multi{border-radius:14px;text-align:left;line-height:1.45}.toast.multi .tk{display:block;font:600 10.5px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:2px}
 .b3d{font:700 12px Inter,system-ui;color:var(--gold)}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:none;cursor:grab}
-body.is3d #gl{display:block}body.is3d #map{display:none}body.is3d .zoom{display:none}
+body.is3d #gl{display:block}body.is3d #map,body.is3d #flat{display:none}body.is3d .zoom{display:none}
 #labels3d{position:fixed;inset:0;pointer-events:none;z-index:2;display:none;overflow:hidden}body.is3d #labels3d{display:block}
 .l3{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;background:linear-gradient(#18233a,#0d1524);border:1px solid rgba(212,175,55,.35);border-radius:4px;padding:0 7px 0 0;height:17px;pointer-events:auto;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .l3 i{font:700 9.5px Inter,system-ui;font-style:normal;color:var(--ot,#fff);background:var(--oc);height:100%;display:flex;align-items:center;padding:0 6px;border-radius:3px 0 0 3px;text-shadow:0 1px 1px rgba(0,0,0,.6);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
@@ -348,6 +348,7 @@ body.cv-open #layers,body.mode-start #layers{display:none}
 <script src="icons.js"></script><script src="flags.js"></script><script src="scenes.js"></script><script src="techart.js"></script><script src="content.js"></script><script src="world.js"></script><script src="transport.js"></script><script src="power.js"></script><script src="history.js"></script><script src="battles1.js"></script><script src="battles2.js"></script><script src="worldbattles.js"></script><script src="battleview.js" defer></script><script src="tour.js"></script><script src="rulers.js"></script><script src="greatpeople.js"></script><script src="sound.js"></script>
 <script src="engine.js"></script>
 <script src="mapart.js"></script>
+<script src="mapgl.js"></script>
 <script src="campaign.js"></script>
 <script src="diplomacy.js"></script>
 <script src="worldcontent.js"></script>
@@ -356,5 +357,6 @@ body.cv-open #layers,body.mode-start #layers{display:none}
 <script type="module" src="cityview.js"></script>
 <script type="module" src="stage.js"></script>
 <script type="module" src="battle3d.js"></script>
+<script type="module" src="towns2d.js"></script>
 </body>
 </html>
