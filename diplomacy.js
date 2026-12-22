@@ -135,7 +135,7 @@ function showDiplomacy() {
   if (!nb.length) html += '<p>No neighbouring states border your territory right now.</p>';
   for (const { pid, border } of nb) {
     const st = polityStats(pid, state.year), wp = warPlan(pid), pp = purchasePlan(pid), r = rel(pid), ally = (state.allies || []).includes(pid), tr = (state.trade || []).includes(pid);
-    html += `<div class="dip" style="--c:${pcolor(pid)}"><div class="dip-h"><b>${esc(pdisplay(pid, state.year))}</b><span>${ally ? '🛡 Ally · ' : ''}${tr ? '🤝 Trade · ' : ''}${relWord(r)} (${Math.round(r)})</span></div>
+    html += `<div class="dip" style="--c:${pcolor(pid)}"><div class="dip-h"><b>${typeof flagTag === 'function' ? flagTag(pcode(pid), state.year) : ''}${esc(pdisplay(pid, state.year))}</b><span>${ally ? '🛡 Ally · ' : ''}${tr ? '🤝 Trade · ' : ''}${relWord(r)} (${Math.round(r)})</span></div>
     <div class="dip-s">${fmtN(st.pop)} people · ${fmt$(st.gdp)} · strength ${wp.ep.toFixed(0)} · ${border} border tiles</div>
     ${(() => { const ws = typeof regionSites === 'function' ? regionSites(regionOf(pid, wp.n, effSet())) : [], bs = typeof regionSites === 'function' ? regionSites(pp.hx) : [];
       return ws.length || bs.length ? `<div class="dip-r">${ws.length ? `<span>⚔ A war could take ${sitesText(ws)}</span>` : ''}${bs.length ? `<span>💰 For sale: ${sitesText(bs)}</span>` : ''}</div>` : ''; })()}
@@ -257,7 +257,7 @@ function specialDef(e) {
 function showSpecial() {
   const e = state.squeue[0], d = specialDef(e);
   $('#modal').className = 'modal open';
-  $('#modal').innerHTML = `<div class="card ev pic">${sceneTag(d.title + ' ' + d.kick, d.text, state.year, POLITY_COLORS[state.nat.codes[0]])}<div class="kicker">${state.year} · ${d.kick}</div><h2>${d.title}</h2><p>${d.text}</p>
+  $('#modal').innerHTML = `<div class="card ev pic">${sceneTag(d.title + ' ' + d.kick, d.text, state.year, POLITY_COLORS[state.nat.codes[0]], state.nat.codes)}<div class="kicker">${state.year} · ${d.kick}</div><h2>${d.title}</h2><p>${d.text}</p>
   <div class="choices">${d.ch.map((c, j) => `<button onclick="resolveSpecial(${j})"><b>${c.t}</b>${c.hist ? '<span class="hist">★ What really happened</span>' : ''}<em>${c.em}</em></button>`).join('')}</div>
   ${e.hx ? `<button class="btn ghost" onclick="previewRegion(${JSON.stringify(e.hx)})">👁 Show the land on the map</button>` : ''}</div>`;
 }
@@ -272,14 +272,14 @@ function showWorld() {
   if (!state) return;
   const t = state.year, me = yields().st, nbs = new Set(neighbourPids().map(n => n.pid));
   const rows = NATIONS.filter(n => n.id !== state.nat.id && t >= n.start).map(n => { const r = rivalReal(n, t), h = nationReal(n, t), d = rivalDelta(n), code = n.codes.find(c => G.pnames.includes(c)), pid = G.pnames.indexOf(code);
-    return { id: n.id, n: n.n, gdp: r.gdp, pop: r.pop, pw: basePow(r.gdp), dg: h.gdp ? (r.gdp / h.gdp - 1) * 100 : 0, s: state.rivals[n.id] || 0, rel: nbs.has(pid) ? rel(pid) : null, d, col: POLITY_COLORS[n.codes[0]] }; }).filter(r => r.pop > 0);
-  rows.push({ id: state.nat.id, n: state.nat.n + ' (you)', gdp: me.gdp, pop: me.pop, pw: myPower(), dg: (me.gdp / Math.max(1, nationReal(state.nat, t).gdp) - 1) * 100, s: state.score, rel: null, d: null, me: 1, col: POLITY_COLORS[state.nat.codes[0]] });
+    return { id: n.id, fl: natFlag(n, t), n: n.n, gdp: r.gdp, pop: r.pop, pw: basePow(r.gdp), dg: h.gdp ? (r.gdp / h.gdp - 1) * 100 : 0, s: state.rivals[n.id] || 0, rel: nbs.has(pid) ? rel(pid) : null, d, col: POLITY_COLORS[n.codes[0]] }; }).filter(r => r.pop > 0);
+  rows.push({ id: state.nat.id, fl: natFlag(state.nat, t), n: state.nat.n + ' (you)', gdp: me.gdp, pop: me.pop, pw: myPower(), dg: (me.gdp / Math.max(1, nationReal(state.nat, t).gdp) - 1) * 100, s: state.score, rel: null, d: null, me: 1, col: POLITY_COLORS[state.nat.codes[0]] });
   rows.sort((a, b) => wDir * ((a[wSort] ?? -1) - (b[wSort] ?? -1)));
   const H = (k, l) => `<th onclick="wSort==='${k}'?wDir*=-1:(wSort='${k}',wDir=-1);showWorld()" class="${wSort === k ? 'on' : ''}">${l}</th>`;
   openPanel(`<div class="kicker">The World · ${t}${t > 2025 ? ' (projected)' : ''}</div><h2 class="title">Great Powers</h2>
   <p class="note">Rivals follow real history, minus the land you took from them and plus the land they took from you. "vs history" compares each power's GDP with what really happened.</p>
   <div class="tbl"><table><thead><tr><th>Nation</th>${H('gdp', 'GDP')}${H('pop', 'People')}${H('pw', 'Strength')}${H('dg', 'vs history')}${H('s', 'Legacy')}<th>Relations</th></tr></thead><tbody>
-  ${rows.map(r => `<tr class="${r.me ? 'me' : ''}" onclick="worldHL('${r.id}')"><td><span class="dot" style="background:${r.col}"></span> ${esc(r.n)}</td><td>${fmt$(r.gdp)}</td><td>${fmtN(r.pop)}</td><td>${r.pw.toFixed(0)}</td>
+  ${rows.map(r => `<tr class="${r.me ? 'me' : ''}" onclick="worldHL('${r.id}')"><td><span class="dot" style="background:${r.col}"></span> ${r.fl}${esc(r.n)}</td><td>${fmt$(r.gdp)}</td><td>${fmtN(r.pop)}</td><td>${r.pw.toFixed(0)}</td>
     <td class="${r.dg > 0.5 ? 'up' : r.dg < -0.5 ? 'down' : ''}">${Math.abs(r.dg) < 0.5 ? '—' : (r.dg > 0 ? '+' : '') + r.dg.toFixed(0) + '%'}</td><td>${r.s.toFixed(0)}</td><td>${r.rel == null ? (r.me ? '' : '<span class="note">not a neighbour</span>') : relWord(r.rel) + ' (' + Math.round(r.rel) + ')'}</td></tr>`).join('')}</tbody></table></div>
   <div class="sec">News</div><div class="log">${state.log.slice(0, 30).join('<br>')}</div>`, 'wide');
 }

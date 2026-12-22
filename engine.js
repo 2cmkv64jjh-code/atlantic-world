@@ -642,8 +642,8 @@ function flyTo(x, y, s) { if (view.is3D && window.V3) return V3.flyTo(x, y); con
 
 // ===================== PANELS =====================
 // a painted strip heads the main panels, in the look of the year
-const PANEL_ART = { Research: ['study', 'gold'], Civics: ['hall', 'gold'], Production: ['industry', 'dusk'], Diplomacy: ['crowd', 'dusk'], 'Your cities': ['skyline', 'dawn'], 'Council of Advisors': ['throne', 'gold'], 'The World': ['port', 'dawn'], 'City View': ['skyline', 'clear'], Explorer: ['port', 'clear'], Menu: ['port', 'dawn'] };
-function panelArt(html) { const m = /<div class="kicker">([^<·]*)/.exec(html.slice(0, 400)), k = m && m[1].trim(), a = PANEL_ART[k] || (k && PANEL_ART[k.replace(/ \d+$/, '')]); if (!a || typeof sceneFor !== 'function') return ''; const y = Math.round(view.year); return `<div class="pban">${sceneFor(y > 1955 && a[0] === 'throne' ? 'hall' : a[0], y > 2030 && a[0] === 'skyline' ? 'neon' : a[1], y, k + Math.floor(y / 25))}</div>`; }
+const PANEL_ART = { Research: ['study', 'gold'], Civics: ['house', 'gold'], Production: ['industry', 'dusk'], Diplomacy: ['hall', 'gold'], 'Your cities': ['skyline', 'dawn'], 'Council of Advisors': ['throne', 'gold'], 'The World': ['port', 'dawn'], 'City View': ['skyline', 'clear'], Explorer: ['port', 'clear'], Menu: ['skyline', 'dusk'] };
+function panelArt(html) { const m = /<div class="kicker">([^<·]*)/.exec(html.slice(0, 400)), k = m && m[1].trim(), a = PANEL_ART[k] || (k && PANEL_ART[k.replace(/ \d+$/, '')]) || (/^\d{4}$/.test(k) && typeof state !== 'undefined' && state && ['proclaim', 'gold']); if (!a || typeof sceneFor !== 'function') return ''; const y = Math.min(2060, Math.floor(Math.round(view.year) / 20) * 20 + 10); return `<div class="pban">${sceneFor(y > 1955 && a[0] === 'throne' ? 'hall' : a[0], y > 2030 && a[0] === 'skyline' ? 'neon' : a[1], y, k)}</div>`; }
 function openPanel(html, cls) { const p = $('#panel'), art = panelArt(html); if (art) cls = (cls || '') + ' hasban'; html = art + html; p.innerHTML = `<button class="x" onclick="closePanel()" aria-label="Close">×</button>` + html; p.className = 'panel open ' + (cls || ''); p.scrollTop = 0; }
 function closePanel() { $('#panel').className = 'panel'; view.sel = null; view.highlight = view.playerHexes || null; draw(); }
 function spark(values, years, markYear, opts = {}) {
@@ -683,7 +683,7 @@ function showHex(i) {
     const mine = window.isPlayerPid && isPlayerPid(p), st = mine ? playerStats(t) : polityStats(p, t), nm = pdisplay(p, t), cities = CITIES.filter(x => polAt(si, x.h) === p && cityPop(x, t) > 0).sort((a, b) => cityPop(b, t) - cityPop(a, t)).slice(0, 6);
     const hexes = []; for (let k = 0; k < N; k++) if (polAt(si, k) === p) hexes.push(k); view.highlight = hexes;
     const series = YRS.map(y => { const sh = polityShares(snapIndex(y))[p]; return sh ? aggShares(sh, y).gdp : null; });
-    html += `<h2 class="title" style="color:${pcolor(p)}">${esc(nm)}</h2><div class="sub">${NATIVE.has(p) ? 'Indigenous nation · ' : ''}${mine ? 'Your nation · ' : ''}${hexes.length} tiles · borders as of ${G.years[si]}</div>`;
+    html += `<h2 class="title own" style="--pc:${pcolor(p)}">${typeof flagTag === 'function' ? flagTag(pcode(p), t) : ''}${esc(nm)}</h2><div class="sub">${NATIVE.has(p) ? 'Indigenous nation · ' : ''}${mine ? 'Your nation · ' : ''}${hexes.length} tiles · borders as of ${G.years[si]}</div>`;
     { const r = window.rulerLine ? rulerLine(pcode(p), t) : ''; if (r && !mine) html += `<div class="sub">${t}: <b>${esc(r)}</b></div>`; }
     if (st && st.pop > 0) html += statBlock([[fmtN(st.pop), 'People'], [fmt$(st.gdp), 'GDP'], [fmtPc(st.gdppc), 'Per person'], [st.le.toFixed(0), 'Life exp.'], [st.lit.toFixed(0) + '%', 'Literacy']]) +
       `<div class="sec">GDP of this polity's territory over time</div>${spark(series, YRS, t, { log: true })}`;
@@ -739,7 +739,7 @@ function showExplorer() {
   sc += '</svg>';
   openPanel(`<div class="kicker">Explorer · ${t}${t > 2025 ? ' (projected)' : ''}</div><h2 class="title">Countries in present-day borders</h2>
   ${sc}<div class="tbl"><table><thead><tr>${H('n', 'Country')}${H('pop', 'People')}${H('gdp', 'GDP')}${H('gdppc', '$/person')}${H('le', 'Life')}${H('lit', 'Lit.')}</tr></thead><tbody>
-  ${rows.map(r => `<tr onclick="exHL('${r.k}')"><td>${esc(r.n)}</td><td>${fmtN(r.pop)}</td><td>${fmt$(r.gdp)}</td><td>${fmtPc(r.gdppc)}</td><td>${r.le.toFixed(0)}</td><td>${r.lit.toFixed(0)}</td></tr>`).join('')}</tbody></table></div>
+  ${rows.map(r => `<tr onclick="exHL('${r.k}')"><td>${typeof flagTag === 'function' ? flagTag(r.k, 2026) || '<span class="flg none"></span>' : ''}${esc(r.n)}</td><td>${fmtN(r.pop)}</td><td>${fmt$(r.gdp)}</td><td>${fmtPc(r.gdppc)}</td><td>${r.le.toFixed(0)}</td><td>${r.lit.toFixed(0)}</td></tr>`).join('')}</tbody></table></div>
   <div class="note">Sources: Maddison Project Database 2020 (GDP/person, 2011 int$; after 2018 a convergence projection), Gapminder & UN WPP (population, medium projection), Gapminder/UN/IHME (life expectancy; after 2016 projected), OWID literacy compilation. Values for whole countries; the map only shows the part inside the frame.</div>`, 'wide');
 }
 function exHL(k) { const ci = CTAB.indexOf(k); const hx = []; for (let i = 0; i < N; i++) if (CTY[i] === ci) hx.push(i); view.highlight = hx; if (hx.length) { let sx = 0, sy = 0; hx.forEach(i => { sx += HX[i]; sy += HY[i]; }); flyTo(sx / hx.length, sy / hx.length, Math.max(cam.s, 0.12)); } draw(); }

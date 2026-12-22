@@ -17,8 +17,20 @@ def h(path):
 
 # the game's own ES modules import each other by plain path: stamp those imports first, so the page's stamps cover them
 def stamp_imports():
-    mods = [f for f in os.listdir('.') if f.endswith('.js')]
-    leaf_first = sorted(mods, key=lambda f: len(re.findall(r"from '\./[\w]+\.js'", open(f, encoding='utf-8').read())))
+    mods = sorted(f for f in os.listdir('.') if f.endswith('.js'))
+    deps = {f: re.findall(r"from '\./([\w]+\.js)'", open(f, encoding='utf-8').read()) for f in mods}
+    leaf_first, seen = [], set()
+
+    def visit(f):  # a module comes after everything it imports, so that each file has one address only
+        if f in seen or f not in deps:
+            return
+        seen.add(f)
+        for d in deps[f]:
+            visit(d)
+        leaf_first.append(f)
+
+    for f in mods:
+        visit(f)
     for f in leaf_first:
         t = open(f, encoding='utf-8').read()
         u = re.sub(r"(from '\./)([\w]+\.js)(')", lambda m: m.group(1) + m.group(2) + '?v=' + h(m.group(2)) + m.group(3) if os.path.exists(m.group(2)) else m.group(0), t)

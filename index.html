@@ -120,7 +120,9 @@ body.mode-start .btn.ghost{color:var(--ink);text-shadow:0 1px 6px #000,0 0 14px 
 .card.pic .ev-orn{margin:-23px auto 4px;position:relative;max-width:none;width:100%}.card.pic .ev-orn circle[r="12"]{fill:#14213a}.card.pic .ev-orn line{display:none}.card.pic .ev-orn circle[r="2"]{display:none}
 @media (max-height:640px){.scene{aspect-ratio:4/1;object-fit:cover}}
 .crest{width:34px;height:39px;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}#title-n .crest{width:20px;height:23px}
-.nat{display:grid;grid-template-columns:44px 1fr;column-gap:10px}.nat .crest{grid-row:1/4;align-self:center;width:42px;height:48px}.nat>:not(.crest){grid-column:2}
+.flg{display:inline-block;width:24px;height:16px;flex:none;border-radius:2px;background:#26324a center/100% 100%;position:relative;overflow:hidden;vertical-align:-2.5px;margin-right:7px;box-shadow:0 0 0 1px rgba(232,195,90,.6),0 2px 5px rgba(0,0,0,.45)}.flg::after{content:'';position:absolute;inset:0;background:linear-gradient(98deg,rgba(255,255,255,.30),rgba(0,0,0,.12) 20%,rgba(255,255,255,.22) 44%,rgba(0,0,0,.20) 70%,rgba(255,255,255,.06))}
+#title-n .flg{width:30px;height:20px;margin-right:4px;vertical-align:middle}.nat .flg{grid-row:1/4;align-self:center;width:60px;height:40px;border-radius:3px;margin:0}h2.title.own{color:color-mix(in srgb,var(--pc) 45%,#fff3d2)}.choices+.note{margin-top:14px}h2.title .flg{width:36px;height:24px;margin-right:10px;vertical-align:-3px}.tbl .flg{width:19.5px;height:13px;margin-right:6px;vertical-align:-2px}.bv-s b .flg{width:27px;height:18px;vertical-align:-3px}
+.nat{display:grid;grid-template-columns:62px 1fr;column-gap:13px}.nat .crest{grid-row:1/4;align-self:center;justify-self:center;width:42px;height:48px}.nat>:not(.crest):not(.flg){grid-column:2}
 .rose{width:92px;height:92px;display:block;margin:0 auto 6px;filter:drop-shadow(0 6px 18px rgba(0,0,0,.6))}.rose-n{transform-origin:0 0;animation:rose 9s ease-in-out infinite alternate}@keyframes rose{0%{transform:rotate(-7deg)}40%{transform:rotate(5deg)}70%{transform:rotate(-3deg)}100%{transform:rotate(4deg)}}
 @media (prefers-reduced-motion:reduce){.rose-n,.scene{animation:none}}
 /* overlays */
@@ -329,7 +331,7 @@ body.cv-open #layers,body.mode-start #layers{display:none}
 <div id="start" class="overlay"></div>
 <div id="modal" class="modal"></div>
 <div id="toasts"></div><div id="layers"></div>
-<script src="icons.js"></script><script src="scenes.js"></script><script src="content.js"></script><script src="world.js"></script><script src="transport.js"></script><script src="power.js"></script><script src="history.js"></script><script src="battles1.js"></script><script src="battles2.js"></script><script src="worldbattles.js"></script><script src="battleview.js" defer></script><script src="tour.js"></script><script src="rulers.js"></script><script src="greatpeople.js"></script><script src="sound.js"></script>
+<script src="icons.js"></script><script src="flags.js"></script><script src="scenes.js"></script><script src="content.js"></script><script src="world.js"></script><script src="transport.js"></script><script src="power.js"></script><script src="history.js"></script><script src="battles1.js"></script><script src="battles2.js"></script><script src="worldbattles.js"></script><script src="battleview.js" defer></script><script src="tour.js"></script><script src="rulers.js"></script><script src="greatpeople.js"></script><script src="sound.js"></script>
 <script src="engine.js"></script>
 <script src="mapart.js"></script>
 <script src="campaign.js"></script>
@@ -338,5 +340,6 @@ body.cv-open #layers,body.mode-start #layers{display:none}
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="view3d.js"></script>
 <script type="module" src="cityview.js"></script>
+<script type="module" src="stage.js"></script>
 </body>
 </html>
