@@ -144,7 +144,7 @@ const LAND_POL = /* glsl */`
   // towns: beaten earth or paving under the houses, ringed in the nation's colour
   vec4 ct = texelFetch(uCity, hc, 0); if (ct.r > 0. && up > .3) { vec2 o = vLoc - (ct.gb * 2. - 1.); float nn = texture2D(uNoise, vWp.xz / uR * .6).g, r = length(o) + (nn - .5) * .10, md = step(.5, ct.a), pl = step(.2, fract(ct.a * 2. + .01)), ed0 = smoothstep(0., .05, dg);
     vec3 ub = mix(vec3(.40, .32, .22), vec3(.27, .28, .29), md) * (.75 + .5 * nn); vec2 gd = abs(fract(o * 7.) - .5); ub = mix(ub, mix(vec3(.52, .43, .30), vec3(.12, .125, .135), md), (1. - smoothstep(.05, .10, min(gd.x, gd.y))) * (1. - uFar) * .8);
-    land = mix(land, ub, (1. - smoothstep(ct.r * .72, ct.r, r)) * .92 * ed0); float rg = 1. - smoothstep(.022 + px, .045 + px * 1.6, abs(length(o) - ct.r - .03)); land = mix(land, mix(pcl * 1.15 + .04, vec3(1., .62, .12), pl), rg * .9 * step(.3, pc.a) * ed0); }
+    land = mix(land, ub, (1. - smoothstep(ct.r * .72, ct.r, r)) * .92 * ed0); float rg = 1. - smoothstep(.022 + px, .045 + px * 1.6, abs(length(o) - ct.r - .03)); land = mix(land, mix(pcl * 1.15 + .04, vec3(1., .62, .12), pl), rg * (.55 + .35 * uFar) * step(.3, pc.a) * ed0); }
   // surf where the ground meets the sea
   if (vLake < .5) { float t1 = texture2D(uNoise, vWp.xz / uR * 1.1 + vec2(uTime * .02, 0.)).r, s1 = .28 + .22 * sin(uTime * .9 + t1 * 9.); float fo = smoothstep(-.75, -.1, up) * (1. - smoothstep(s1, s1 + .45, up)); land = mix(land, vec3(.86, .93, .95), fo * .75 * (.45 + .8 * t1)); }
   float cs = smoothstep(.50, .78, texture2D(uNoise, vWp.xz / uR * .0105 + vec2(uTime * .0011, uTime * .0004)).r); land *= 1. - .26 * cs; // cloud shadows drift over
@@ -185,7 +185,7 @@ void main(){ vec2 q = vW.xz / uR, m = vW.xz / uMap; float c = texture2D(uCoast, 
   col = mix(col, vec3(.30, .44, .56), fr * .55); vec3 H = normalize(uSun + V); float sp = pow(max(dot(N, H), 0.), 320.) * .30 * near + pow(max(dot(N, H), 0.), 40.) * .028; col += vec3(1., .90, .70) * sp * (1. - uNight);
   // long swells rolling in to the shore
   float wv = sin(c * 150. + uTime * .8 + n1.x * 5.); float surf = smoothstep(.80, 1., wv) * smoothstep(.150, .055, c) * (.3 + n2.x + .5); col = mix(col, vec3(.70, .85, .88), clamp(surf, 0., 1.) * .34);
-  float cs = smoothstep(.50, .78, texture2D(uNoise, q * .0105 + vec2(uTime * .0011, uTime * .0004)).r); col *= 1. - .22 * cs; col *= 1. - .82 * uNight;
+  float cs = smoothstep(.50, .78, texture2D(uNoise, q * .0105 + vec2(uTime * .0011, uTime * .0004)).r); col *= 1. - .22 * cs; col *= 1. - .72 * uNight;
   gl_FragColor = vec4(col, mix(.50, 1., smoothstep(.030, .115, c)));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

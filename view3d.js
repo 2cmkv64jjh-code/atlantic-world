@@ -32,7 +32,7 @@ function init() {
   labelBox = document.createElement('div'); labelBox.id = 'labels3d'; document.body.insertBefore(labelBox, glCanvas.nextSibling);
   renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   scene = new THREE.Scene();
   scene.background = new THREE.Color('#0d1b2c');
@@ -546,7 +546,7 @@ function updateBlades(time) { // the windmills turn slowly, the turbines faster
 // spreading with income per person. Colour follows the lamps: warm gas, orange sodium (1950s on), white LED (2010s on). An estimate, not a satellite record.
 function applyNight() {
   if (!hemi) return; const on = !!LAYERS.night;
-  hemi.intensity = on ? 0.34 : 1.1; hemi.color.set(on ? '#5d73a8' : '#d8e8ff'); sun.intensity = on ? 0.22 : 2.2; sun.color.set(on ? '#8fa8ff' : '#fff0d6');
+  hemi.intensity = on ? 1.5 : 1.1; hemi.color.set(on ? '#5a78c0' : '#d8e8ff'); sun.intensity = on ? 0.55 : 2.2; sun.color.set(on ? '#8fa8ff' : '#fff0d6');
   townU.uLit.value = on ? 1.6 : 0; scene.background.set(on ? '#03070e' : '#31526e'); scene.fog.color.set(on ? '#03070e' : '#31526e'); renderer.toneMappingExposure = on ? 1.25 : 1.05;
   document.body.classList.toggle('night3d', on);
 }
@@ -556,7 +556,7 @@ function litFactor(t, gpc) {
   const rich = 1 / (1 + Math.exp(-(Math.log10(Math.max(gpc, 100)) - 3.55) * 4)), spread = Math.min(1, (t - 1880) / 55);
   return gas + 1.25 * rich * spread;
 }
-function lampColor(t) { return t < 1880 ? [1, .62, .28] : t < 1950 ? [1, .78, .48] : t < 2010 ? [1, .66, .3] : [.95, .9, .82]; }
+function lampColor(t) { return t < 1880 ? [1, .62, .28] : t < 1950 ? [1, .78, .48] : t < 2010 ? [1, .66, .3] : [1, .86, .66]; }
 function updateNight(t) {
   if (!scene) return; const on = !!LAYERS.night;
   if (nightPts) nightPts.visible = on; if (!on) return;
@@ -572,9 +572,9 @@ function updateNight(t) {
     const n = Math.min(40, Math.floor(pk / 60 * L)); for (let k = 0; k < n; k++) { const a = rnd(c.k, k) * 6.283, d = R * (0.3 + rnd(c.k, k + 50) * (0.5 + 0.35 * lg));
       push(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, R * (0.45 + 0.3 * rnd(c.k, k + 9)) * (0.6 + L), 0.7); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(sz, 1));
-  if (!nightMat) nightMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uScale: { value: 500 } },
+  if (!nightMat) nightMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uScale: { value: 500 } },
     vertexShader: 'attribute float aS; attribute vec3 color; varying vec3 vC; uniform float uScale; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0); float d = -mv.z; gl_PointSize = clamp(aS * uScale / d * pow(clamp(d / 2500.0, 1.0, 4.0), 0.75), 2.0, 220.0); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying vec3 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float r2 = dot(d,d)*4.0; float a = exp(-r2*3.0)*0.55 + exp(-r2*22.0)*0.9; gl_FragColor = vec4(vC*a, a); }' });
+    fragmentShader: 'varying vec3 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float r2 = dot(d,d)*4.0; float a = exp(-r2*3.4)*0.20 + exp(-r2*30.0)*0.75; gl_FragColor = vec4(vC*a, a); }' });
   nightMat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   nightPts = new THREE.Points(g, nightMat); nightPts.frustumCulled = false; nightPts.renderOrder = 5; scene.add(nightPts); requestRender();
 }
@@ -585,7 +585,7 @@ function airportOf(C) { const real = typeof airportAt === 'function' ? airportAt
   if (real) { const [x, z] = projectLL(real.lon, real.lat), j = pickHex(x, z); // the real airport of that year (Croydon, then Heathrow; Le Bourget, Orly, then Charles de Gaulle…)
     const a = { x, z, g: TOP && j >= 0 && TER[j] >= 3 ? TOP[j] : (TOP && C.h >= 0 ? TOP[C.h] : 0), ang: (hashStr(real.name || C.n) % 180) * Math.PI / 180, name: real.name }; APT.set(key, a); return a; }
   const nb = neighbors(C.h).filter(j => TER[j] >= 3 && !CHEX[j]);
-  const j = nb.length ? nb[hs % nb.length] : C.h, x = C.x + (HX[j] - C.x) * 0.7, z = C.y + (HY[j] - C.y) * 0.7, g = TOP ? (j >= 0 ? TOP[j] : 0) : 0;
+  const j = nb.length ? nb[hs % nb.length] : C.h, x = C.x + (HX[j] - C.x) * 0.7, z = C.y + (HY[j] - C.y) * 0.7, g = groundAt(x, z);
   const a = { x, z, g, ang: (hs % 180) * Math.PI / 180 }; APT.set(key, a); return a; }
 let aptTop = false, aptYear = NaN, aptSig = '';
 function updateAirports(t) { if (TOP && !aptTop) { aptTop = true; APT.clear(); aptKey = ''; airKey = ''; } // heights are known once the terrain is built
@@ -615,7 +615,7 @@ function updatePower(t) {
   const key = on + ':' + yk + (TOP ? 'T' : ''); if (key === pwKey) return; pwKey = key; if (!on) { if (pwLines) pwLines.visible = false; return; }
   const n = {}, col = new THREE.Color(); for (const k in pwMeshes) n[k] = 0; pwEmit.length = 0;
   for (const e of POWER) { if (!pwOn(e, t)) continue; const k = PW_KIND[e[3]] || 'stack', m = pwMeshes[k]; if (n[k] >= 900) continue;
-    const [x, z] = projectLL(e[1], e[0]), j = pickHex(x, z), g = TOP && j >= 0 ? TOP[j] : 0, sz = R * 0.3 * Math.max(0.55, Math.min(1.7, 0.75 + 0.33 * Math.log10(Math.max(1, e[2]) / 300)));
+    const [x, z] = projectLL(e[1], e[0]), j = pickHex(x, z), g = groundAt(x, z), sz = R * 0.3 * Math.max(0.55, Math.min(1.7, 0.75 + 0.33 * Math.log10(Math.max(1, e[2]) / 300)));
     tmpM.compose(tmpP.set(x, g + 0.05, z), tmpQ.setFromAxisAngle(UPV, (hashStr(e[6]) % 360) * Math.PI / 180), tmpS.set(sz, sz, sz)); m.setMatrixAt(n[k], tmpM); m.setColorAt(n[k], col.set(PW_COL[e[3]] || '#999')); n[k]++;
     if (n.ring < 1200) { tmpM.compose(tmpP.set(x, g + 0.4, z), tmpQ, tmpS); pwMeshes.ring.setMatrixAt(n.ring++, tmpM); }
     if (k === 'tower' || k === 'nuke') pwEmit.push([x, g + sz * 2.2, z, sz]); }
@@ -624,7 +624,7 @@ function updatePower(t) {
   const lk = Math.floor(t / 5); if (lk !== pwLineKey || !pwLines) { pwLineKey = lk; pwLines = rebuild(pwLines, () => { const segs = [], big = CITIES.filter(c => cityPop(c, t) >= 50);
     for (const e of POWER) { if (!pwOn(e, t) || t < 1890) continue; const [x, z] = projectLL(e[1], e[0]); let best = null, bd = R * 9;
       for (const c of big) { const d = Math.hypot(c.x - x, c.y - z); if (d < bd) { bd = d; best = c; } }
-      if (best && bd > R * 0.4) { const j = pickHex(x, z), g = TOP && j >= 0 ? TOP[j] : 0, gc = TOP && best.h >= 0 ? TOP[best.h] : 0; segs.push([[x, g + R * 0.25, z, 0], [best.x, gc + R * 0.25, best.y, bd]]); } }
+      if (best && bd > R * 0.4) { const j = pickHex(x, z), g = groundAt(x, z), gc = TOP && best.h >= 0 ? TOP[best.h] : 0; segs.push([[x, g + R * 0.25, z, 0], [best.x, gc + R * 0.25, best.y, bd]]); } }
     return segs.length ? flowLines(segs, t < 1950 ? '#ffb45a' : '#ffd84d', R * 2.5, R * 3, 0.7) : null; }); }
   if (pwLines) pwLines.visible = on; }
 // ---------- battlefields: positions from OpenStreetMap (historic=battlefield) where tagged, each from its year, pulsing while recent ----------
@@ -636,7 +636,7 @@ function updateBattles(t, time) {
   btMesh.visible = btRing.visible = on;
   let n = 0, nr = 0; const sz = R * 0.26;
   BATTLES.forEach((b, i) => { const vis = on && t >= b[1]; if (!vis) return;
-    const [x, z] = projectLL(b[3], b[2]), j = pickHex(x, z), g = Math.max(0, TOP && j >= 0 ? TOP[j] : 0);
+    const [x, z] = projectLL(b[3], b[2]), j = pickHex(x, z), g = Math.max(0, groundAt(x, z));
     tmpM.compose(tmpP.set(x, g, z), tmpQ.identity(), tmpS.set(sz, sz, sz)); btMesh.setMatrixAt(n++, tmpM);
     const age = t - b[1]; if (age < 3) { const pulse = 1 + 0.35 * Math.sin(time * 4); tmpM.compose(tmpP.set(x, g + 0.3, z), tmpQ.identity(), tmpS.set(sz * 1.4 * pulse, 1, sz * 1.4 * pulse)); btRing.setMatrixAt(nr++, tmpM); } // recent: a pulsing ring
   });
@@ -652,7 +652,7 @@ function updatePuffs(t, time) {
         tmpM.compose(tmpP.set(x + ph * sz * 2.4, y + ph * sz * 4.2, z + Math.sin(ph * 5 + k) * sz * 0.25), tmpQ.identity(), tmpS.set(s, s * 0.8, s)); puffSteam.setMatrixAt(n++, tmpM); } } }
   puffSteam.count = n; puffSteam.instanceMatrix.needsUpdate = true;
   let ns = 0, nf = 0; if (LAYERS.battles && typeof BATTLES !== 'undefined' && dist < 6000) for (const b of BATTLES) { const age = t - b[1]; if (age < 0 || age >= 1.5 || ns >= 152) continue; // the year it is fought
-      const [x, z] = projectLL(b[3], b[2]), j = pickHex(x, z), g = Math.max(0, TOP && j >= 0 ? TOP[j] : 0), h = hashStr(b[0]);
+      const [x, z] = projectLL(b[3], b[2]), j = pickHex(x, z), g = Math.max(0, groundAt(x, z)), h = hashStr(b[0]);
       for (let k = 0; k < 8; k++) { const a = (h % 628) / 100 + k * 2.4, rr = R * (0.25 + (k % 3) * 0.18), ph = (time * 0.16 + k / 8) % 1, s = R * (0.1 + ph * 0.3) * (1 - ph * 0.4);
         tmpM.compose(tmpP.set(x + Math.cos(a) * rr + ph * R * 0.35, g + R * 0.1 + ph * R * 0.9, z + Math.sin(a) * rr), tmpQ.identity(), tmpS.set(s, s * 0.85, s)); puffSmoke.setMatrixAt(ns++, tmpM);
         if (k < 3 && nf < 40) { const fl = Math.sin(time * 9 + k * 2.1 + h) > 0.82 ? 1 : 0; if (fl) { const fs = R * 0.07; tmpM.compose(tmpP.set(x + Math.cos(a) * rr, g + R * 0.1, z + Math.sin(a) * rr), tmpQ.identity(), tmpS.set(fs, fs, fs)); puffFlash.setMatrixAt(nf++, tmpM); } } } } // cannon flashes
@@ -762,6 +762,7 @@ function frame(now) {
     if (dk !== depthKey) { depthKey = dk; camera.near = nr; camera.far = fr; camera.updateProjectionMatrix(); } }
   const sc = sun.shadow.camera; if (sc.right !== box) { sc.left = -box; sc.right = box; sc.top = box; sc.bottom = -box; sc.near = 1; sc.far = box * 4; sc.updateProjectionMatrix(); }
   scene.fog.near = dist * 1.4; scene.fog.far = dist * 4.5;
+  { const k = sun.target.position.x + ':' + sun.target.position.z + ':' + box; if (k !== shKey || ++shN > 5) { shKey = k; shN = 0; renderer.shadowMap.needsUpdate = true; } } // shadows are redrawn when the view moves, otherwise a few times a second
   tickTerrain(LAND, now / 1000, dist, !!LAYERS.night, sunDir.copy(sun.position).sub(sun.target.position));
   renderer.render(scene, camera);
   if (needs) { updateLabels(); needs = false; }
@@ -770,7 +771,7 @@ function resize3d() {
   const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (nightMat) nightMat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   [hlLine, selLine].forEach(l => l.material.resolution.set(w, h)); requestRender();
 }
-const sunDir = new THREE.Vector3();
+const sunDir = new THREE.Vector3(); let shKey = '', shN = 0;
 // where a ray from the camera meets the ground or the water: step along it, then halve the last step
 function landHit(ray) {
   const o = ray.origin, d = ray.direction; if (d.y > -1e-4) return null; let t = Math.max(0, (o.y - 160) / -d.y); const end = (o.y + 14) / -d.y, st = Math.max(1, (end - t) / 240); let last = t;

@@ -16,7 +16,7 @@ import { ShaderPass } from './vendor/jsm/postprocessing/ShaderPass.js';
 // ---------- shared state ----------
 let R3, scene, camera, controls, root, sky, skyScene, pmrem, envRT, sunL, moonL, hemi, stars;
 let overlay, canvas, raf = 0, active = false, last = 0, envTimer = 0;
-let city = null, year = 1900, tod = 0.36, season = 'today', autoTime = true, autoRot = true, lastInteract = 0;
+let city = null, year = 1900, tod = 0.40, season = '172' /* opens in midsummer light; the menu also has today's date */, autoTime = true, autoRot = true, lastInteract = 0;
 let systems = [], pick = [], built = null;
 const U = { uNight: { value: 0 }, uTime: { value: 0 }, uShop: { value: 1 }, uLight: { value: 1 }, uSett: { value: 0 } };
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z), C = h => new THREE.Color(h);
@@ -1096,10 +1096,10 @@ function planShapes(name, y, warp, fd, ll, Rc) {
 }
 // ---------- painted ground: meadow, ploughland with hedges, woods and dunes round the city; earth or paving under it ----------
 function groundMat(params, site, era, Rc) {
-  const m = new THREE.MeshStandardMaterial(Object.assign({ roughness: 1 }, params)), u = m.userData.u = { uNz: { value: makeNoise() }, uUrb: { value: null }, uHasU: { value: 0 }, uS: { value: 1 }, uRc: { value: Rc }, uDry: { value: site.desert ? 1 : 0 }, uCold: { value: site.lat > 58 ? 1 : 0 }, uEraG: { value: era } };
+  const m = new THREE.MeshStandardMaterial(Object.assign({ roughness: 1 }, params)), u = m.userData.u = { uNz: { value: makeNoise() }, uUrb: { value: null }, uHasU: { value: 0 }, uS: { value: 1 }, uRc: { value: Rc }, uRb: { value: Rc }, uDry: { value: site.desert ? 1 : 0 }, uCold: { value: site.lat > 58 ? 1 : 0 }, uEraG: { value: era } };
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, u); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGw = (modelMatrix * vec4(position, 1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D uNz, uUrb; uniform float uHasU, uS, uRc, uDry, uCold, uEraG; varying vec3 vGw; float gH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`).replace('#include <color_fragment>', `#include <color_fragment>
+uniform sampler2D uNz, uUrb; uniform float uHasU, uS, uRc, uRb, uDry, uCold, uEraG; varying vec3 vGw; float gH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`).replace('#include <color_fragment>', `#include <color_fragment>
 { vec2 p = vGw.xz; vec4 n1 = texture2D(uNz, p * .00031), n2 = texture2D(uNz, p * .0021 + .3), n3 = texture2D(uNz, p * .019 + .6), n4 = texture2D(uNz, p * .17); float d = length(p), dist = length(cameraPosition - vGw);
   vec3 b = diffuseColor.rgb; b *= .74 + .5 * n1.r; b *= .84 + .32 * n2.g; b *= .88 + .24 * n3.r; b *= .90 + .2 * n4.a;
   float urb = 0., park = 0.; if (uHasU > .5) { vec2 uv = (p + uS) / (2. * uS); if (uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) { vec4 t = texture2D(uUrb, uv); urb = t.r * (1. - smoothstep(uRc * 1.0, uRc * 1.28, d)); park = t.g; } }
@@ -1111,8 +1111,12 @@ uniform sampler2D uNz, uUrb; uniform float uHasU, uS, uRc, uDry, uCold, uEraG; v
     float farm = smoothstep(.40, .52, n1.g + (n2.b - .4) * .2) * (1. - .75 * uDry) * (1. - .5 * uCold); b = mix(b, crop, farm * country);
     float wood = smoothstep(.57, .66, n1.r + (n2.g - .5) * .30) * (1. - uDry); vec3 wc = mix(vec3(.055, .125, .045), vec3(.12, .21, .075), smoothstep(.35, .75, n4.g)) * (.75 + .5 * n3.g); b = mix(b, wc, wood * country * .95);
     float dune = sin(p.x * .021 + p.y * .034 + n2.r * 9.) * .5 + .5; b *= mix(1., .86 + .24 * dune, uDry * country); }
+  // the outer metropolis beyond the modelled streets: painted roofs, gardens and streets
+  float core = 1. - smoothstep(uRb * .94, uRb * 1.06, d); if (urb * (1. - core) > .01) { vec2 bl = floor(p / 520. + (n1.rg - .5) * .7); float a = floor(gH(bl) * 4.) * .39 + .2; vec2 q = mat2(cos(a), -sin(a), sin(a), cos(a)) * p, sz = vec2(74., 44.), f = q / sz, fr = fract(f); vec2 e2 = min(fr, 1. - fr) * sz; float st = 1. - smoothstep(2.6, 4.2, min(e2.x, e2.y));
+    vec2 lt = (fr * sz - 4.) / vec2(13.2, 18.), li = floor(lt), lf = fract(lt); float h = gH(li + floor(f) * 9.1), rf = step(.12, lf.x) * step(lf.x, .84) * step(.14 + .2 * h, lf.y) * step(lf.y, .82); vec3 roof = uDry > .5 ? mix(vec3(.62, .54, .42), vec3(.74, .68, .58), h) : uEraG < 2.5 ? mix(vec3(.30, .13, .09), vec3(.20, .19, .20), step(.6, h)) : mix(vec3(.33, .33, .35), vec3(.42, .24, .18), step(.68, h)); roof *= .75 + .5 * gH(li * 1.3 + bl); roof *= lf.y < .5 ? 1.12 : .82;
+    vec3 sub = mix(b * .85, roof, rf); sub = mix(sub, vec3(.09, .15, .06), smoothstep(.60, .70, n4.g) * (1. - rf) * (1. - uDry)); sub = mix(sub, vec3(.23, .23, .235), st * .9); b = mix(b, mix(sub, mix(b * .8, roof, .42), smoothstep(1400., 3600., dist) * .8), urb * (1. - core) * (1. - park)); }
   vec3 earth = uEraG < 1.5 ? vec3(.36, .28, .185) : uEraG < 2.5 ? vec3(.30, .275, .24) : vec3(.27, .275, .27); earth = mix(earth, vec3(.55, .44, .29), uDry * .6); earth *= .72 + .34 * n3.r + .22 * n4.a; float gr = smoothstep(.50, .62, n3.g) * .55 * (1. - uDry); earth = mix(earth, b * .9, gr);
-  b = mix(b, earth, urb * (1. - park) * .92); diffuseColor.rgb = b; }`); };
+  b = mix(b, earth, urb * core * (1. - park) * .92); diffuseColor.rgb = b; }`); };
   return m; }
 // sea and rivers: clear and pale at the edge, deep in the middle, two sets of ripples, foam along the shore
 function waterMaterial(site) {
@@ -1220,7 +1224,7 @@ function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
   { // the same footprint and the parks, softened, tell the ground where the town is; the coast, softened, tells the water where the shallows are
     const mk = document.createElement('canvas'); mk.width = mk.height = 1024; const q = mk.getContext('2d'), im = q.createImageData(1024, 1024), R2 = Rc * 1.9; for (let i = 0; i < 1024 * 1024; i++) { const x = (i % 1024 + .5) / 1024 * 2 * S - S, z = ((i >> 10) + .5) / 1024 * 2 * S - S; im.data[i * 4] = um[i * 4] > 128 && Math.hypot(x, z) < R2 ? 255 : 0; im.data[i * 4 + 1] = pkd[i * 4] > 200 ? 255 : 0; im.data[i * 4 + 3] = 255; } q.putImageData(im, 0, 0);
     const soft = (src, px, size) => { const o = document.createElement('canvas'); o.width = o.height = size; const w = o.getContext('2d'); w.filter = `blur(${px}px)`; w.drawImage(src, 0, 0, size, size); const t = new THREE.CanvasTexture(o); t.flipY = false; return t; };
-    const mu = landMesh.material.userData.u; mu.uUrb.value = soft(mk, 1.5, 1024); mu.uHasU.value = 1; mu.uS.value = S; mu.uRc.value = Rc; const wu = waterMat.userData.u; if (wu) { wu.uSh.value = soft(cv, Math.max(1, 9 / (2 * S) * 1024), 1024); wu.uHas.value = 1; wu.uS.value = S; } }
+    out.landMat = landMesh.material; const mu = landMesh.material.userData.u; mu.uUrb.value = soft(mk, 1.5, 1024); mu.uHasU.value = 1; mu.uS.value = S; mu.uRc.value = Rc; const wu = waterMat.userData.u; if (wu) { wu.uSh.value = soft(cv, Math.max(1, 9 / (2 * S) * 1024), 1024); wu.uHas.value = 1; wu.uS.value = S; } }
   out.inUrban = (x, z) => { const px = Math.floor((x + S) / (2 * S) * U), py = Math.floor((z + S) / (2 * S) * U); if (px < 0 || py < 0 || px >= U || py >= U) return false; return um[(py * U + px) * 4] > 128 && Math.hypot(x, z) < Rc * 1.9; };
   // --- derived site facts used elsewhere: main water direction, nearest river ---
   let wx = 0, wz = 0, nw = 0, tot = 0; for (let a = 0; a < 64; a++) for (let rr = 0.3; rr <= 1.8; rr += 0.25) { const x = Math.cos(a / 64 * 6.283) * Rc * rr, z = Math.sin(a / 64 * 6.283) * Rc * rr; tot++; if (out.isWater(x, z)) { wx += x; wz += z; nw++; } }
@@ -1590,6 +1594,7 @@ function build(c, y) {
   inst(roofG, M.roof, lists.roof, place);
   const mansG = new THREE.CylinderGeometry(0.62, 0.71, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0); // hipped mansard
   inst(mansG, M.roof, lists.mansard, place);
+  { const ds2 = lists.plate.filter(q => q[1] < 1).map(q => Math.hypot(q[0], q[2])).sort((a, b) => a - b); if (ds2.length > 20 && G0.landMat) G0.landMat.userData.u.uRb.value = ds2[Math.floor(ds2.length * .97)] + 25; } // how far the modelled streets reach
   inst(unitBox, M.plate, lists.plate, place, false);
   inst(unitBox, M.plate, lists.street, place, false);
   const tankG = merge([cyl(1.6, 1.6, 3.2, '#7a5a44', 0, 1.6), cone(1.9, 1.4, '#5a4434', 0, 4.8), cyl(0.15, 0.15, 1.6, '#3a3a3a', 1.2, 0), cyl(0.15, 0.15, 1.6, '#3a3a3a', -1.2, 0)]);
@@ -2260,7 +2265,7 @@ function init() {
     <div class="cv-yr"><b id="cv-year">1900</b><input id="cv-slider" type="range" min="1700" max="2060" step="1" aria-label="Year"></div>
     <span class="cv-sep cv-x"></span>
     <span class="cv-x" title="Time of day">☀</span><input class="cv-x" id="cv-tod" type="range" min="0" max="1" step="0.001" style="width:120px" aria-label="Time of day">
-    <select class="cv-x cv-season" id="cv-season" title="Season: the sun's height and the length of the day follow the city's latitude" aria-label="Season">${SEASONS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
+    <select class="cv-x cv-season" id="cv-season" title="Season: the sun's height and the length of the day follow the city's latitude" aria-label="Season">${SEASONS.map(([v, t]) => `<option value="${v}"${v === 172 ? ' selected' : ''}>${t}</option>`).join('')}</select>
     <label class="cv-chk cv-x"><input type="checkbox" id="cv-auto" checked> day cycle</label>
     <label class="cv-chk cv-x"><input type="checkbox" id="cv-rot" checked> orbit</label>
     <label class="cv-chk cv-x" title="Bloom glow on lights and windows"><input type="checkbox" id="cv-glow" checked> glow</label>
@@ -2271,14 +2276,14 @@ function init() {
   document.body.appendChild(overlay); canvas = overlay.querySelector('#cvc');
   if (PHONE) { overlay.classList.add('phone'); glowOn = false; overlay.querySelector('#cv-glow').checked = false; }
   R3 = new THREE.WebGLRenderer({ canvas, antialias: !PHONE, powerPreference: 'high-performance' });
-  R3.setPixelRatio(Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 2)); R3.shadowMap.enabled = true; R3.shadowMap.type = PHONE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  R3.setPixelRatio(Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 2)); R3.shadowMap.enabled = true; R3.shadowMap.autoUpdate = false; R3.shadowMap.type = PHONE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   R3.toneMapping = THREE.ACESFilmicToneMapping; R3.outputColorSpace = THREE.SRGBColorSpace;
   scene = new THREE.Scene(); scene.fog = new THREE.Fog('#b8c8d8', 1500, 9000);
   camera = new THREE.PerspectiveCamera(45, 1, 1, 30000);
   controls = new OrbitControls(camera, canvas); controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = 1.48; controls.minDistance = 8; controls.screenSpacePanning = false;
   controls.addEventListener('start', () => { lastInteract = performance.now(); autoRotPause = true; });
   controls.addEventListener('end', () => { lastInteract = performance.now(); autoRotPause = false; });
-  sky = new Sky(); sky.scale.setScalar(20000); scene.add(sky);
+  sky = new Sky(); sky.scale.setScalar(20000); sky.material.fragmentShader = sky.material.fragmentShader.replace(/gl_FragColor = vec4\( ?retColor, 1\.0 ?\);/, 'float hz = smoothstep(.0, .42, normalize(vWorldPosition - cameraPosition).y); gl_FragColor = vec4(retColor * mix(vec3(.74, .84, .96), vec3(.50, .66, .92), hz), 1.0);'); scene.add(sky);
   const su = sky.material.uniforms; su.turbidity.value = 3.2; su.rayleigh.value = 1.9; su.mieCoefficient.value = 0.004; su.mieDirectionalG.value = 0.8;
   skyScene = new THREE.Scene(); const sky2 = new Sky(); sky2.scale.setScalar(1000); skyScene.add(sky2); skyScene.userData.sky = sky2;
   pmrem = new THREE.PMREMGenerator(R3);
@@ -2314,7 +2319,7 @@ function init() {
 let cmpThen = null, LOCK = null;
 // phones and small tablets: a lighter renderer and a folded interface
 const PHONE = window.matchMedia('(max-width: 759px), (pointer: coarse) and (max-width: 1100px)').matches;
-function snap(y) { year = y; emitters = []; build(city, y); setGrade(y); controls.update(); sunUpdate(true); if (!composer) makeComposer(); bloom.enabled = glowOn; composer.render(); return canvas.toDataURL('image/jpeg', 0.88); }
+function snap(y) { year = y; emitters = []; build(city, y); setGrade(y); controls.update(); sunUpdate(true); if (!composer) makeComposer(); bloom.enabled = glowOn; R3.shadowMap.needsUpdate = true; composer.render(); return canvas.toDataURL('image/jpeg', 0.88); }
 function cmpFacts(a, b) {
   const pa = cityPop(city, a), pb = cityPop(city, b), out = [];
   if (pa > 0 && pb > 0) out.push(`<b>${fmtN(pa * 1000)}</b> people in ${a} → <b>${fmtN(pb * 1000)}</b> in ${b}` + (pa > 0 ? ` (${pb >= pa ? '+' : ''}${Math.round((pb / pa - 1) * 100)}%)` : ''));
@@ -2407,12 +2412,12 @@ const GradeShader = {
       col *= uTint; col = col * (1.0 - uLift) + uLift * vec3(0.92, 0.88, 0.8);
       vec2 d = vUv - 0.5; float v = 1.0 - uVig * smoothstep(0.25, 0.85, length(d * vec2(1.25, 1.0))); col *= v;
       col += (h(vUv * 913.0 + fract(uTime) * 37.0) - 0.5) * uGrain;
-      col += uFut * 0.025 * sin(vUv.y * 900.0) * smoothstep(0.3, 0.9, l);
+      col += uFut * vec3(-0.012, 0.004, 0.016) * (1.0 - l);
       gl_FragColor = vec4(col, c.a); }`
 };
 let grade = null;
 function setGrade(y) { if (!grade) return; const K = [ // year, sepia, saturation, tint, vignette, grain, lift
-    [1700, 0.16, 1.02, [1.08, 1.02, 0.92], 0.34, 0.03, 0.015], [1790, 0.15, 1.0, [1.07, 1.02, 0.93], 0.33, 0.03, 0.015], [1850, 0.18, 0.92, [1.05, 1.01, 0.94], 0.34, 0.035, 0.015],
+    [1700, 0.10, 1.06, [1.05, 1.015, 0.95], 0.32, 0.03, 0.015], [1790, 0.10, 1.04, [1.045, 1.015, 0.955], 0.32, 0.03, 0.015], [1850, 0.13, 0.98, [1.04, 1.01, 0.955], 0.34, 0.035, 0.015],
     [1900, 0.13, 0.92, [1.04, 1.01, 0.95], 0.32, 0.03, 0.01], [1935, 0.05, 1.0, [1.04, 1.0, 0.92], 0.3, 0.03, 0.01], [1965, 0.0, 1.08, [1.04, 1.0, 0.94], 0.26, 0.022, 0.0],
     [1995, 0.0, 1.0, [1.0, 1.0, 0.98], 0.2, 0.008, 0], [2025, 0.0, 1.02, [1.0, 1.0, 1.0], 0.18, 0, 0], [2060, 0.0, 1.06, [0.94, 1.01, 1.07], 0.22, 0, 0]];
   let a = K[0], b = K[K.length - 1]; for (let i = 0; i + 1 < K.length; i++) if (y >= K[i][0] && y <= K[i + 1][0]) { a = K[i]; b = K[i + 1]; break; }
@@ -2430,17 +2435,18 @@ function sunUpdate(force) {
   sunL.position.copy(dir).multiplyScalar(3000).add(controls.target); sunL.target.position.copy(controls.target); sunL.intensity = 2.8 * day; sunL.color.setHSL(0.09, 0.8, lerp(0.62, 0.95, smooth(0, 0.5, dir.y)));
   const sc = sunL.shadow.camera; if (Math.abs(sc.right - span) > span * 0.06) { sc.left = sc.bottom = -span; sc.right = sc.top = span; sc.near = 10; sc.far = 7000; sc.updateProjectionMatrix(); }
   moonL.position.set(-dir.x, Math.max(0.3, -dir.y), -dir.z).multiplyScalar(3000); moonL.intensity = 0.35 * night;
-  hemi.intensity = 0.25 + 0.8 * day; hemi.color.setHSL(0.6, 0.5, lerp(0.25, 0.85, day));
+  hemi.intensity = 0.25 + 0.62 * day; hemi.color.setHSL(0.6, 0.5, lerp(0.25, 0.85, day));
   stars.material.opacity = night * 0.9;
   const fogC = new THREE.Color().setHSL(0.57, lerp(0.25, 0.42, day), lerp(0.06, 0.74, day)); if (dir.y < 0.2 && dir.y > -0.1) fogC.lerp(C('#f0a070'), 0.35 * (1 - Math.abs(dir.y - 0.05) / 0.15));
   const haze = built && built.haze ? 0.4 : 0; if (haze) fogC.lerp(C('#9a8a70'), haze * day);
   scene.fog.color.copy(fogC); scene.fog.near = camD * (haze ? 0.5 : 1.05); scene.fog.far = Math.max(haze ? 4200 : 6500, camD * (haze ? 3.6 : 7));
-  R3.toneMappingExposure = lerp(0.9, 0.60, day) + night * 0.35;
+  R3.toneMappingExposure = lerp(0.9, 0.47, day) + night * 0.35;
   if (bloom) { const near = Math.min(1, camD / 900); bloom.strength = lerp(lerp(0.32, 0.6, near), 0.07, day) * (sky.visible && dir.y > -0.25 && dir.y < 0.2 ? 0.35 : 1); bloom.threshold = lerp(lerp(0.82, 0.62, near), 0.97, day); bloom.radius = lerp(0.45, 0.3, day); }
   scene.background = night > 0.6 ? new THREE.Color().setHSL(0.62, 0.45, 0.05 + 0.03 * (1 - night)) : null; sky.visible = night < 0.9;
   if (force || performance.now() - envTimer > 1500) { envTimer = performance.now(); const s2 = skyScene.userData.sky; s2.material.uniforms.sunPosition.value.copy(dir); s2.material.uniforms.turbidity.value = 3.2; s2.material.uniforms.rayleigh.value = 1.9;
-    if (envRT) envRT.dispose(); envRT = pmrem.fromScene(skyScene, 0, 1, 2000); scene.environment = envRT.texture; scene.environmentIntensity = 0.15 + 0.85 * day; }
+    if (envRT) envRT.dispose(); envRT = pmrem.fromScene(skyScene, 0, 1, 2000); scene.environment = envRT.texture; scene.environmentIntensity = 0.15 + 0.62 * day; }
 }
+let shTick = 0;
 function frame(now) {
   if (!active) return; raf = requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; const t = now / 1000; U.uTime.value = t;
@@ -2448,7 +2454,7 @@ function frame(now) {
   sunUpdate(false);
   controls.autoRotate = autoRot && !autoRotPause && now - lastInteract > 4000; controls.autoRotateSpeed = 0.35; controls.update(); streetStep(dt);
   for (const s of systems) s.update(dt, t);
-  if (!composer) makeComposer(); bloom.enabled = glowOn; if (grade) grade.uniforms.uTime.value = t; composer.render();
+  if (!composer) makeComposer(); bloom.enabled = glowOn; if (grade) grade.uniforms.uTime.value = t; if (++shTick % 3 === 0 || shTick < 4) R3.shadowMap.needsUpdate = true; composer.render();
 }
 function clickPick(e) {
   const rct = canvas.getBoundingClientRect(), m = new THREE.Vector2((e.clientX - rct.left) / rct.width * 2 - 1, -((e.clientY - rct.top) / rct.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(m, camera);
