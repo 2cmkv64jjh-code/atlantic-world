@@ -179,11 +179,11 @@ let nmMesh = null, nmKey = '', nmList = [], nmCv = null, nmTex = null, nmRev = -
 function nmGlyph(ch, it) { const k = (it ? '/' : '') + ch; let v = nmCell.get(k); if (v !== undefined) return v; const n = nmCell.size; if (n >= 128) return -1; nmCell.set(k, n); const g = nmCv.getContext('2d'), x = n % 16 * NC, y = Math.floor(n / 16) * NC;
   g.save(); g.beginPath(); g.rect(x, y, NC, NC); g.clip(); g.font = `${it ? 'italic 600' : 700} ${NF}px Cinzel, Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter'; g.shadowColor = '#0f0'; g.shadowBlur = 7; g.strokeStyle = '#0f0'; g.lineWidth = NF * .12; g.strokeText(ch, x + NC / 2, y + NC / 2); g.shadowBlur = 0; g.shadowColor = 'transparent'; g.fillStyle = '#f00'; g.fillText(ch, x + NC / 2, y + NC / 2); g.restore(); nmTex.needsUpdate = true; return n; }
 function updateNames() {
-  const on = window.NAMES && view.lens === 'political', key = on ? snapIndex(view.year) + ':' + view.ovVer + ':' + Math.floor(view.year / 5) + ':' + NAMES.rev : ''; if (key === nmKey) return; nmKey = key;
-  if (nmMesh) { scene.remove(nmMesh); nmMesh.geometry.dispose(); nmMesh = null; } nmList = []; if (!on) return;
+  const on = window.NAMES && view.lens === 'political'; if (on) nmList = NAMES.layout(snapIndex(view.year), view.year); const key = on ? NAMES.key + ':' + NAMES.rev : ''; if (key === nmKey) return; nmKey = key;
+  if (nmMesh) { scene.remove(nmMesh); nmMesh.geometry.dispose(); nmMesh = null; } if (!on) { nmList = []; return; }
   if (!nmCv) { nmCv = document.createElement('canvas'); nmCv.width = 2048; nmCv.height = 1024; nmTex = new THREE.CanvasTexture(nmCv); nmTex.anisotropy = 8; nmTex.colorSpace = THREE.NoColorSpace; }
   if (nmRev !== NAMES.rev) { nmRev = NAMES.rev; nmCell.clear(); const g = nmCv.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, 2048, 1024); }
-  nmList = NAMES.layout(snapIndex(view.year), view.year); const P = [], U = [], S = [], I = []; let nv = 0;
+  const P = [], U = [], S = [], I = []; let nv = 0;
   for (const o of nmList) { const h = o.size * NC / NF / 2, q = Math.max(2, Math.min(8, Math.ceil(h * 2 / (R * 1.1)))), up = 2.5 + o.size * .02; for (const [ch, X, Z, a] of o.G) { if (ch === ' ') continue; const n = nmGlyph(ch, o.nat); if (n < 0) continue; const c = Math.cos(a), s = Math.sin(a), u0 = n % 16 / 16, v0 = 1 - (Math.floor(n / 16) + 1) / 8;
       for (let j = 0; j <= q; j++) for (let i = 0; i <= q; i++) { const lx = (i / q * 2 - 1) * h, lz = (j / q * 2 - 1) * h, x = X + c * lx - s * lz, z = Z + s * lx + c * lz; P.push(x, Math.max(0, groundC(x, z)) + up, z); U.push(u0 + (i / q * .98 + .01) / 16, v0 + ((1 - j / q) * .98 + .01) / 8); S.push(o.size, o.nat ? 1 : 0); }
       for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const k = nv + j * (q + 1) + i; I.push(k, k + q + 1, k + 1, k + 1, k + q + 1, k + q + 2); } nv += (q + 1) * (q + 1); } }
