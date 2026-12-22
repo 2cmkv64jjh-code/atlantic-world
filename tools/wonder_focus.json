@@ -1,0 +1,322 @@
+{
+"afsluitdijk": [
+0.06,
+0.1
+],
+"amalienborg": [
+0,
+0.1
+],
+"apollo": [
+0.1,
+0.12
+],
+"aswan": [
+0.0,
+0.1
+],
+"bellas_artes": [
+0.05,
+0.13
+],
+"bosphorus": [
+0.12,
+0.18
+],
+"brandenburg": [
+0.04,
+0.14
+],
+"british_museum.1": [
+0.0,
+0.12
+],
+"british_museum.2": [
+-0.0,
+0.12
+],
+"british_museum.3": [
+0.0,
+0.12
+],
+"brooklyn": [
+0.02,
+0.2
+],
+"capitol.1": [
+0.06,
+0.04
+],
+"capitol.2": [
+0.06,
+0.04
+],
+"capitol.3": [
+0.06,
+0.16
+],
+"capitol.4": [
+0.06,
+0.16
+],
+"cern.1": [
+0,
+0
+],
+"cern.2": [
+0,
+0
+],
+"cern.3": [
+0,
+0
+],
+"chehelsotoun": [
+0.02,
+0.16
+],
+"chunnel": [
+0.02,
+0.12
+],
+"cn_tower": [
+-0.1,
+0.11
+],
+"cologne": [
+0.2,
+0.2
+],
+"concorde": [
+0.02,
+0.02
+],
+"cpr": [
+0.0,
+0.16
+],
+"cristoredentor": [
+0,
+0
+],
+"crystal_palace": [
+0.0,
+0.13
+],
+"delta_works": [
+0.02,
+0.12
+],
+"dolmabahce": [
+0.03,
+0.06
+],
+"eiffel.1": [
+0.16,
+0.09
+],
+"eiffel.2": [
+0.16,
+0.09
+],
+"empire_state.1": [
+0.14,
+0.07
+],
+"empire_state.2": [
+0.14,
+0.07
+],
+"encyclopedie": [
+0,
+0
+],
+"erie": [
+-0.04,
+0.1
+],
+"fasilghebbi": [
+0.08,
+0.16
+],
+"galleria": [
+0,
+0
+],
+"golden_gate": [
+0.02,
+0.12
+],
+"gota": [
+-0.04,
+0.1
+],
+"grandpalace": [
+0.02,
+0.14
+],
+"great_belt": [
+0.0,
+0.16
+],
+"guggenheim": [
+0.02,
+0.1
+],
+"harbourbridge": [
+0.02,
+0.18
+],
+"hoover": [
+0.03,
+0.04
+],
+"hwaseong": [
+0,
+0.06
+],
+"itaipu": [
+0,
+0.08
+],
+"iter": [
+0,
+0
+],
+"jantarmantar": [
+0.02,
+0.14
+],
+"kiel": [
+0.1,
+0.14
+],
+"lhc": [
+0,
+0
+],
+"liberty": [
+-0.22,
+0.07
+],
+"lmr": [
+0.02,
+0.2
+],
+"maria_pia": [
+0.0,
+0.2
+],
+"mexico_cathedral": [
+0.08,
+0.13
+],
+"mole": [
+0.16,
+0.09
+],
+"moonbase": [
+0.1,
+0.02
+],
+"moscow_metro": [
+0,
+0
+],
+"muhammadali": [
+0.08,
+0.34
+],
+"operahouse": [
+0.16,
+0.05
+],
+"oresund": [
+0.02,
+0.17
+],
+"panama": [
+-0.02,
+0.12
+],
+"peterhof": [
+-0.0,
+0.26
+],
+"ponte25": [
+0.0,
+0.16
+],
+"royal_palace_madrid": [
+0.0,
+0.12
+],
+"schonbrunn": [
+0.0,
+0.1
+],
+"seaway": [
+-0.02,
+0.12
+],
+"skytree": [
+0.2,
+0.11
+],
+"step": [
+0.06,
+0.12
+],
+"stpauls": [
+0.1,
+0.16
+],
+"suez": [
+0.02,
+0.06
+],
+"teatroamazonas": [
+0.05,
+0.13
+],
+"teatrocolon": [
+0.04,
+0.14
+],
+"threegorges": [
+0,
+0.04
+],
+"todaiji": [
+0.06,
+0.14
+],
+"transcon": [
+0.0,
+0.16
+],
+"transsib": [
+0.0,
+0.16
+],
+"un_hq": [
+0.06,
+0.2
+],
+"vienna_opera": [
+0.06,
+0.14
+],
+"vittoriano": [
+0.02,
+0.13
+],
+"winter_palace": [
+0.02,
+0.16
+],
+"yuanmingyuan": [
+-0.0,
+0.1
+]
+}

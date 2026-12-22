@@ -1,6 +1,10 @@
 <!doctype html><meta charset="utf-8"><script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script><script>window.NO_WPIC=1;window.NO_STAGE=1</script><script src="../flags.js"></script><script src="../scenes.js"></script><body style="margin:0;background:#222"><canvas id="c"></canvas><script type="module">
 // Draws one of the game's 3D pictures at any size and hands it over as an image (see art.py).
-import { _t } from '../stage.js';
+import { _t } from '../stage.js'; import { W as SCENES } from './wonder_scenes.js'; import { LIST } from './wonder_list.js';
+{ const L = _t.lab(); L.sun.shadow.mapSize.set(4096, 4096); }
 window.shot = (d, W, H, ss, q) => { const L = _t.lab(), s = new _t.Stage(L, _t.stageQ(d)); _t.compose(s); if (d.cam) s.cam(...d.cam); if (d.tall) { const C = s.C, k = Math.tan(C[6] * Math.PI / 360) * 2.4 * d.tall / (W / H); C[6] = Math.atan(k) * 360 / Math.PI; C[4] += (d.up || 0); } if (d.inside !== undefined) s.inside = d.inside; s.ss = ss; const c = document.getElementById('c'); c.width = W; c.height = H; s.shoot(c, W, H); return c.toDataURL('image/webp', q); };
+// the wonders have scenes of their own (wonder_scenes.js); beside the picture comes the point it may be cut round
+window.WONDER_KEYS = Object.keys(LIST);
+window.shotWonder = (key, W, H, ss, q) => { const o = LIST[key], L = _t.lab(), s = new _t.Stage(L, _t.stageQ({ k: 'wonder', v: o.id || key.split('.')[0], y: o.y, cc: o.cc, pal: o.pal, seed: o.seed || 7 })); _t.SCN.wonder(s); s.ss = ss; const c = document.getElementById('c'); c.width = W; c.height = H; s.shoot(c, W, H); return [c.toDataURL('image/webp', q), s.focus || [0, 0]]; };
 document.title = 'ready';
 </script>

@@ -2,7 +2,7 @@
 """Renders the pictures the title screen, the choice of nation and the guided flight show at once, with the game's own stage.js.
 
     python3 -m http.server 8765 &          # in the repo root
-    python3 tools/art.py title|nations|tour [name ...]
+    python3 tools/art.py title|nations|tour|wonders [name ...]
 
 They are kept in art/ as WebP: the same pictures the game would draw itself, made here in good time and at a high quality.
 """
@@ -30,7 +30,55 @@ async def render(jobs, chrome='/usr/bin/google-chrome'):
             print(name, len(raw) // 1024, 'KB', flush=True)
         await b.close()
 
+async def wonders(only, chrome='/usr/bin/google-chrome', w=1080, h=600):
+    """one picture for every look of every wonder, and all of them small on one sheet"""
+    from PIL import Image
+    import io
+    side = os.path.join(OUT, '..', 'tools', 'wonder_focus.json')
+    focus = json.load(open(side)) if os.path.exists(side) else {}
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=chrome, args=GL)
+        pg = await b.new_page()
+        pg.on('pageerror', lambda e: print('error', str(e)[:300]))
+        pg.set_default_timeout(200000)
+        await pg.goto('http://localhost:8765/tools/art.html')
+        await pg.wait_for_function("document.title==='ready'")
+        keys = await pg.evaluate('WONDER_KEYS')
+        for k in keys:
+            if only and not any(o == k or o == k.split('.')[0] for o in only):
+                continue
+            u, f = await pg.evaluate('([k,w,h])=>shotWonder(k,w,h,2,.80)', [k, w, h])
+            raw = base64.b64decode(u.split(',', 1)[1])
+            open(os.path.join(OUT, 'w_' + k.replace('.', '_') + '.webp'), 'wb').write(raw)
+            focus[k] = [round(v, 2) for v in f]
+            print(k, len(raw) // 1024, 'KB', flush=True)
+        await b.close()
+    json.dump(focus, open(side, 'w'), indent=0, sort_keys=True)
+    # the small ones: 240 by 160, nine across, one for each wonder (its best known look)
+    best = {'capitol': 4, 'british_museum': 3, 'cern': 3, 'eiffel': 1, 'empire_state': 1}
+    ids = list(dict.fromkeys(k.split('.')[0] for k in keys))
+    tw, th, n = 240, 160, 9
+    sheet = Image.new('RGB', (tw * n, th * ((len(ids) + n - 1) // n)))
+    for i, d in enumerate(ids):
+        k = d + ('.%d' % best[d] if d in best else '')
+        m = Image.open(os.path.join(OUT, 'w_' + k.replace('.', '_') + '.webp')).convert('RGB')
+        cw = round(m.height * tw / th)
+        x = min(max(round(m.width * (.5 + focus[k][0] / 2) - cw / 2), 0), m.width - cw)
+        sheet.paste(m.crop((x, 0, x + cw, m.height)).resize((tw, th), Image.LANCZOS), (i % n * tw, i // n * th))
+    sheet.save(os.path.join(OUT, 'wonders.webp'), quality=80, method=6)
+    print('wonders.webp', os.path.getsize(os.path.join(OUT, 'wonders.webp')) // 1024, 'KB')
+    # what the game needs to know of them, kept in wonders3d.js
+    js = os.path.join(ROOT, 'wonders3d.js')
+    t = open(js).read()
+    a = t.index("const WART = '")
+    z = t.index("';", a) + 2
+    line = ' '.join('%s:%g:%g' % (k, *focus[k]) for k in keys)
+    open(js, 'w').write(t[:a] + "const WART = '" + line + "';" + t[z:])
+
 if __name__ == '__main__':
+    if sys.argv[1] == 'wonders':
+        asyncio.run(wonders(sys.argv[2:]))
+        sys.exit()
     from art_list import JOBS
     what, only = sys.argv[1], sys.argv[2:]
     asyncio.run(render([j for j in JOBS[what] if not only or any(o in j[0] for o in only)]))
