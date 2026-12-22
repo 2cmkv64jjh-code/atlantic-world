@@ -6,7 +6,7 @@ import { MapControls } from './vendor/jsm/controls/MapControls.js';
 import { LineSegments2 } from './vendor/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from './vendor/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from './vendor/jsm/lines/LineMaterial.js';
-import { buildTerrain, paintTerrain, paintBorders, paintTowns, paintFarms, tickTerrain, SEA } from './terrain3d.js';
+import { buildTerrain, paintTerrain, paintBorders, paintHighlight, paintTowns, paintFarms, tickTerrain, SEA } from './terrain3d.js';
 import { Flock, townGeos, townMat, townU, wayMat, wayMesh, wayU, vehicles, ships, works } from './mapkit.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
 import { wonderGeo, wonderMat, wonderU } from './wonders3d.js';
@@ -16,7 +16,7 @@ let TW = null, WK = null; let renderer, scene, camera, controls, glCanvas, label
 let TOP, LAND; // LAND: the terrain; TOP: ground (or water) level at each hex centre
 let sun, skyFog = new THREE.Color();
 let zoomTo = null, labelPrev = new Set(), depthKey = '';
-let hlLine, selLine, hemi, nightPts = null, nightKey = '', nightMat = null;
+let selLine, hemi, nightPts = null, nightKey = '', nightMat = null;
 let keys = {}, active = false, raf = 0, t0 = performance.now();
 const tmpM = new THREE.Matrix4(), tmpC = new THREE.Color(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3(), tmpY = new THREE.Vector3(0, 1, 0);
 
@@ -58,7 +58,6 @@ function init() {
   { const G_ = townGeos(), mat = townMat(); TW = {}; for (const k in G_) TW[k] = new Flock(scene, G_[k], mat, { roof: true }); } // the buildings of the towns
   buildShips(); buildTransport(); buildImprovements(); applyNight();
   const lm = (w, c) => { const m = new LineMaterial({ linewidth: w, vertexColors: !c, color: c || 0xffffff, worldUnits: false, transparent: true, depthTest: true }); return m; };
-  hlLine = new LineSegments2(new LineSegmentsGeometry(), lm(3.2, 0xffe08a)); hlLine.renderOrder = 4; scene.add(hlLine);
   selLine = new LineSegments2(new LineSegmentsGeometry(), lm(3.5, 0xffffff)); selLine.renderOrder = 5; scene.add(selLine);
   // cities & wonders
   buildWonders();
@@ -101,7 +100,7 @@ function outline(set, lift) {
   const g = new LineSegmentsGeometry(); if (pos.length) g.setPositions(pos); return g;
 }
 function updateHL() {
-  if (view.highlight !== kHL) { kHL = view.highlight; hlLine.geometry.dispose(); hlLine.geometry = outline(kHL || [], 1.6); hlLine.visible = !!(kHL && kHL.length); }
+  if (view.highlight !== kHL) { kHL = view.highlight; paintHighlight(LAND, kHL); } // drawn on the ground by the terrain's shader
   if (view.sel !== kSel) { kSel = view.sel; selLine.geometry.dispose(); selLine.geometry = outline(kSel != null ? [kSel] : [], 2.2); selLine.visible = kSel != null; }
 }
 // Towns are laid out street by street on a small grid, in the building style of the region and the age: a church, mosque, temple or pagoda at the heart,
@@ -332,7 +331,8 @@ function buildShips() {
 function ensureLanes() {
   if (lanePaths) return; lanePaths = [];
   for (const [a, b, y0, y1, k, canal] of LANES.concat(typeof SEA_LANES !== 'undefined' ? SEA_LANES : [])) { const p = waterPath(a, b, canal); if (!p || p.length < 4) continue; // a sixth item marks a lane through a ship canal (Suez, Panama)
-    const pts = p.map(i => [HX[i], HY[i]]), cum = [0], jump = [false]; for (let i = 1; i < pts.length; i++) { const dd = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]), jp = dd > HW * 4; jump.push(jp); cum.push(cum[i - 1] + (jp ? HW : dd)); } // a step across the map edge counts as one hex
+    const runs = [[]]; for (const i of p) { const c = runs[runs.length - 1], q = [HX[i], HY[i]], l = c[c.length - 1]; if (l && Math.hypot(q[0] - l[0], q[1] - l[1]) > HW * 4) runs.push([q]); else c.push(q); } // each stretch between the map's edges drawn as an easy curve
+    const pts = runs.flatMap(c => { for (let it = 0; it < 2 && c.length > 2; it++) { const q = [c[0]]; for (let k = 0; k < c.length - 1; k++) { const [x0, z0] = c[k], [x1, z1] = c[k + 1]; q.push([x0 * .75 + x1 * .25, z0 * .75 + z1 * .25], [x0 * .25 + x1 * .75, z0 * .25 + z1 * .75]); } q.push(c[c.length - 1]); c = q; } return window.MapGL && MapGL.unshore ? c.map(q => MapGL.unshore(q[0], q[1])) : c; }), cum = [0], jump = [false]; for (let i = 1; i < pts.length; i++) { const dd = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]), jp = dd > HW * 4; jump.push(jp); cum.push(cum[i - 1] + (jp ? HW : dd)); } // a step across the map edge counts as one hex
     lanePaths.push({ pts, cum, jump, len: cum[cum.length - 1], y0, y1, k, a, b, seed: lanePaths.length * 0.37 }); }
 }
 function updateShips(time) {
@@ -377,6 +377,7 @@ function smoothPath(hexes, side = 0) {
   for (let it = 0; it < 2; it++) { const q = [pts[0]]; for (let k = 0; k < pts.length - 1; k++) { const [x0, z0] = pts[k], [x1, z1] = pts[k + 1]; q.push([x0 * .75 + x1 * .25, z0 * .75 + z1 * .25], [x0 * .25 + x1 * .75, z0 * .25 + z1 * .75]); } q.push(pts[pts.length - 1]); pts = q; }
   if (side) pts = pts.map((p, k) => { const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * side, p[1] + dx / l * side]; });
   { const q = [pts[0]]; for (let k = 1; k < pts.length; k++) { const [x0, z0] = pts[k - 1], [x1, z1] = pts[k], n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / (R * .3))); for (let m = 1; m <= n; m++) q.push([x0 + (x1 - x0) * m / n, z0 + (z1 - z0) * m / n]); } pts = q; }
+  if (window.MapGL && MapGL.unshore) pts = pts.map(([x, z]) => MapGL.unshore(x, z)); // the lines keep to the land where the shore wanders
   const P = pathObj(pts.map(([x, z]) => [x, z, 0])); liftPath(P); return P;
 }
 function liftPath(P) { if (!TOP || P.lifted) return; for (const p of P.pts) { const w = R * .1, x = p[0], z = p[1]; p[2] = Math.max(groundAt(x, z), groundAt(x - w, z - w), groundAt(x + w, z + w), groundAt(x - w, z + w), groundAt(x + w, z - w), -0.9) + 0.7; } P.lifted = true; }
@@ -805,7 +806,7 @@ function frame(now) {
 }
 function resize3d() {
   const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (nightMat) nightMat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
-  [hlLine, selLine].forEach(l => l.material.resolution.set(w, h)); requestRender();
+  selLine.material.resolution.set(w, h); requestRender();
 }
 const sunDir = new THREE.Vector3(); let shKey = '', shN = 0;
 // where a ray from the camera meets the ground or the water: step along it, then halve the last step
@@ -874,7 +875,7 @@ function glide(x, z, dist, ms, turn = 0) { if (!active) return Promise.resolve()
   return new Promise(res => { (function st(now) { const u = Math.min(1, (now - s0) / ms), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2, lift = Math.sin(Math.PI * u) * Math.max(0, Math.min(1, t0.distanceTo(t1) / 4000)) * 0.6;
     controls.target.lerpVectors(t0, t1, e); const d = Math.exp(Math.log(d0) * (1 - e) + Math.log(dist) * e) * (1 + lift), dir = dir0.clone().lerp(dir1, e).normalize();
     camera.position.copy(controls.target).addScaledVector(dir, d); controls.update(); needs = true; if (u < 1 && active) requestAnimationFrame(st); else res(); })(performance.now()); }); }
-window.V3 = { stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }), enter, exit, update, sync, flyTo, intro, glide, ride, get center() { return active ? [controls.target.x, controls.target.z] : null; }, get riding() { return follow ? follow.kind : null; }, _ride: () => follow && [follow.pos.toArray(), controls.target.toArray(), camera.position.distanceTo(controls.target)], get active() { return active; }, _lanes: () => (ensureLanes(), lanePaths.map(l => l.pts.length)), _look: (x, z, d) => { controls.target.set(x, 0, z); camera.position.set(x - d * .3, d * .8, z + d * .6); controls.update(); needs = true; }, _rails: () => (ensureRails(), railPaths.length), _wp: (a, b) => { const p = waterPath(a, b); return p ? p.length : null; }, _cam: () => [camera.position.toArray(), controls.target.toArray()], _perf: (n = 60) => { const t0 = performance.now(); for (let k = 0; k < n; k++) { updateShips(k * .05); updateTransport(k * .05); } return { ms: (performance.now() - t0) / n, trains: trainMesh.count + hsrMesh.count, cars: carMesh.count + truckMesh.count + wagonMesh.count, planes: planeMesh.count + propMesh.count, ships: [shipSail, shipSteam, shipBox].reduce((a, m) => a + m.count, 0) }; } };
+window.V3 = { stats: () => ({ land: LAND && LAND.ms, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }), enter, exit, update, sync, flyTo, intro, glide, ride, get center() { return active ? [controls.target.x, controls.target.z] : null; }, get riding() { return follow ? follow.kind : null; }, _ride: () => follow && [follow.pos.toArray(), controls.target.toArray(), camera.position.distanceTo(controls.target)], get active() { return active; }, _lanes: () => (ensureLanes(), lanePaths.map(l => l.pts.length)), _look: (x, z, d) => { controls.target.set(x, 0, z); camera.position.set(x - d * .3, d * .8, z + d * .6); controls.update(); needs = true; }, _rails: () => (ensureRails(), railPaths.length), _wp: (a, b) => { const p = waterPath(a, b); return p ? p.length : null; }, _cam: () => [camera.position.toArray(), controls.target.toArray()], _perf: (n = 60) => { const t0 = performance.now(); for (let k = 0; k < n; k++) { updateShips(k * .05); updateTransport(k * .05); } return { ms: (performance.now() - t0) / n, trains: trainMesh.count + hsrMesh.count, cars: carMesh.count + truckMesh.count + wagonMesh.count, planes: planeMesh.count + propMesh.count, ships: [shipSail, shipSteam, shipBox].reduce((a, m) => a + m.count, 0) }; } };
 // WebGL can be missing (blocked graphics drivers, old devices): then the game stays on its 2D map and the 3D button is switched off
 const HAS_GL = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } })();
 window.HAS_GL = HAS_GL;
