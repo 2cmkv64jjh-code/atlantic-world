@@ -6,24 +6,21 @@ import { MapControls } from './vendor/jsm/controls/MapControls.js';
 import { LineSegments2 } from './vendor/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from './vendor/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from './vendor/jsm/lines/LineMaterial.js';
-import { buildTerrain, paintTerrain, paintBorders, paintTowns, tickTerrain, SEA } from './terrain3d.js';
+import { buildTerrain, paintTerrain, paintBorders, paintTowns, paintFarms, tickTerrain, SEA } from './terrain3d.js';
+import { Flock, townGeos, townMat, townU, wayMat, wayMesh, wayU, vehicles, ships, works } from './mapkit.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
+import { wonderGeo, wonderMat, wonderU } from './wonders3d.js';
 
 const FOV = 38;
-let roofMeshes = null; let renderer, scene, camera, controls, glCanvas, labelBox;
+let TW = null, WK = null; let renderer, scene, camera, controls, glCanvas, labelBox;
 let TOP, LAND; // LAND: the terrain; TOP: ground (or water) level at each hex centre
-let cityMesh, wonderMesh, sun, skyFog = new THREE.Color();
+let sun, skyFog = new THREE.Color();
 let zoomTo = null, labelPrev = new Set(), depthKey = '';
 let hlLine, selLine, hemi, nightPts = null, nightKey = '', nightMat = null;
 let keys = {}, active = false, raf = 0, t0 = performance.now();
 const tmpM = new THREE.Matrix4(), tmpC = new THREE.Color(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3(), tmpY = new THREE.Vector3(0, 1, 0);
 
-// walls with rows of windows, lit after dark on the night layer
-const townU = { uLit: { value: 0 } };
-function townMaterial() { const m = new THREE.MeshStandardMaterial({ roughness: .62, metalness: .05 });
-  m.onBeforeCompile = s => { s.uniforms.uLit = townU.uLit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vB, vS; varying vec3 vNo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vB = position * vS; vNo = normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit; varying vec3 vB, vS; varying vec3 vNo; float wl = 0.;').replace('#include <color_fragment>', '#include <color_fragment>\n{ float u = abs(vNo.x) > .5 ? vB.z : vB.x; vec2 g = vec2(u / .62, vB.y / .85), f = abs(fract(g) - .5), w = fwidth(g); float k = (1. - smoothstep(.24, .24 + w.x, f.x)) * (1. - smoothstep(.27, .27 + w.y, f.y)) * step(abs(vNo.y), .5) * step(.5, vB.y) * (1. - smoothstep(.35, .9, max(w.x, w.y))); wl = k * step(.35, fract(sin(dot(floor(g), vec2(12.99, 78.2)) + vS.y) * 43758.5)); diffuseColor.rgb *= mix(1., .42, k); diffuseColor.rgb *= .78 + .22 * smoothstep(0., 3., vB.y); }')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1., .72, .36) * wl * uLit;'); }; return m; }
+const gyC = new Map(), groundC = (x, z) => { const k = Math.round(x * 3) * 131072 + Math.round(z * 3); let v = gyC.get(k); if (v === undefined) { if (gyC.size > 300000) gyC.clear(); gyC.set(k, v = groundAt(x, z)); } return v; }; // heights already looked up: towns and villages ask for the same spots again and again
 const groundAt = (x, z) => LAND ? LAND.surfaceAt(x, z) : 0;
 
 function init() {
@@ -57,20 +54,14 @@ function init() {
     const mk = (arr, op) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#bfe3ff', transparent: true, opacity: op, depthWrite: false })); l.renderOrder = 2; scene.add(l); };
     mk(thin, 0.10); mk(bold, 0.22); }
 
-  LAND = buildTerrain(scene); TOP = new Float32Array(N); for (let i = 0; i < N; i++) TOP[i] = TER[i] === 0 ? SEA : groundAt(HX[i], HY[i]);
+  LAND = buildTerrain(scene, { wayMat, wayMesh }); TOP = new Float32Array(N); for (let i = 0; i < N; i++) TOP[i] = TER[i] === 0 ? SEA : groundAt(HX[i], HY[i]);
+  { const G_ = townGeos(), mat = townMat(); TW = {}; for (const k in G_) TW[k] = new Flock(scene, G_[k], mat, { roof: true }); } // the buildings of the towns
   buildShips(); buildTransport(); buildImprovements(); applyNight();
   const lm = (w, c) => { const m = new LineMaterial({ linewidth: w, vertexColors: !c, color: c || 0xffffff, worldUnits: false, transparent: true, depthTest: true }); return m; };
   hlLine = new LineSegments2(new LineSegmentsGeometry(), lm(3.2, 0xffe08a)); hlLine.renderOrder = 4; scene.add(hlLine);
   selLine = new LineSegments2(new LineSegmentsGeometry(), lm(3.5, 0xffffff)); selLine.renderOrder = 5; scene.add(selLine);
   // cities & wonders
-  const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
-  cityMesh = new THREE.InstancedMesh(box, townMaterial(), 26000); cityMesh.castShadow = true; cityMesh.receiveShadow = true; cityMesh.count = 0; scene.add(cityMesh);
-  // roofs for the world map's city models, by region (gable, dome, tiered pyramid, thatched cone)
-  const gab = new THREE.BufferGeometry(); gab.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, .5, .5, 0, .5, .5, 1, 0, -.5, 0, .5, .5, 1, 0, -.5, 1, 0, .5, 0, -.5, -.5, 0, -.5, -.5, 1, 0, .5, 0, -.5, -.5, 1, 0, .5, 1, 0, -.5, 0, -.5, -.5, 0, .5, -.5, 1, 0, .5, 0, .5, .5, 0, -.5, .5, 1, 0], 3)); gab.computeVertexNormals();
-  const dome = new THREE.SphereGeometry(.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), pyr = new THREE.ConeGeometry(.75, 1, 4); pyr.rotateY(Math.PI / 4); pyr.translate(0, .5, 0); const thatch = new THREE.ConeGeometry(.6, 1, 8); thatch.translate(0, .5, 0);
-  roofMeshes = [gab, dome, pyr, thatch].map(g => { const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 0.8 }), 26000); m.castShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; });
-  const ob = new THREE.ConeGeometry(4.5, 1, 4); ob.translate(0, 0.5, 0);
-  wonderMesh = new THREE.InstancedMesh(ob, new THREE.MeshStandardMaterial({ color: '#ffcf4d', emissive: '#7a5200', emissiveIntensity: 0.6, metalness: 0.6, roughness: 0.3 }), 60); wonderMesh.castShadow = true; wonderMesh.count = 0; scene.add(wonderMesh);
+  buildWonders();
 
   // picking
   let down = null;
@@ -113,37 +104,76 @@ function updateHL() {
   if (view.highlight !== kHL) { kHL = view.highlight; hlLine.geometry.dispose(); hlLine.geometry = outline(kHL || [], 1.6); hlLine.visible = !!(kHL && kHL.length); }
   if (view.sel !== kSel) { kSel = view.sel; selLine.geometry.dispose(); selLine.geometry = outline(kSel != null ? [kSel] : [], 2.2); selLine.visible = kSel != null; }
 }
+// Towns are laid out street by street on a small grid, in the building style of the region and the age: a church, mosque, temple or pagoda at the heart,
+// close blocks round it, houses and trees further out, city walls in the early years, mills in the industrial towns, towers from the 1900s on, a harbour where there is water.
+const TSTY = {
+  north: { sky: 0.5, w: ['#e8dcc4', '#d9c8a6', '#b86a4c', '#efe7d4', '#a65e44', '#cdb894'], r: ['#8a4634', '#6e4438', '#5a5f66', '#9c5238'], h: ['gab', 'gab', 'hip'], m: 'church', mr: ['#59615f', '#4f6a60'] },
+  med: { sky: 0.42, w: ['#f0dfba', '#e8c894', '#f4e8cc', '#e2b488', '#efd9b0'], r: ['#b8593a', '#c46a44', '#a84f34'], h: ['hip', 'gab', 'hip', 'flat'], m: 'basil', mr: ['#b8593a', '#a86a4a'] },
+  na: { sky: 1.2, w: ['#ebe2ce', '#b56a4a', '#d8c8a8', '#a5573c', '#f0ece0'], r: ['#5a4a42', '#6b5548', '#4a5058', '#7a4a3a'], h: ['gab', 'gab', 'hip'], m: 'church', mr: ['#4a5058'] },
+  latam: { sky: 0.85, w: ['#f2e2bc', '#e8b98a', '#d98a66', '#f4ead2', '#8fbab4', '#e6a89c'], r: ['#b8593a', '#c46a44'], h: ['hip', 'flat', 'gab'], m: 'basil', mr: ['#b8593a', '#c9a050'] },
+  ortho: { sky: 0.55, w: ['#ead9b4', '#d9b98c', '#efe6cf', '#b9c8b0', '#c99a78'], r: ['#4f7a68', '#7a4a3a', '#5f7a5a', '#8a5a44'], h: ['gab', 'hip', 'gab'], m: 'onion', mr: ['#4f8a6a', '#3f6f8f'] },
+  islam: { sky: 0.7, w: ['#e8d4a8', '#dcc398', '#f0e2c2', '#d2b888', '#e6cba0'], r: ['#e2cfa4', '#d8c292', '#e8d8b4'], h: ['flat', 'flat', 'flat'], m: 'mosque', mr: ['#6fa9b4', '#8a9aa0', '#5f9a8a'], arid: 1 },
+  south: { sky: 0.7, w: ['#f0dfba', '#e6c490', '#e2a878', '#f2e8d0', '#c9d8c4'], r: ['#b5623f', '#a8553a', '#e8dcc0'], h: ['flat', 'hip', 'flat'], m: 'shikhara', mr: ['#dcc08c', '#e6d2aa', '#d9b07a'] },
+  east: { sky: 1.25, w: ['#efe6d2', '#e2d4b6', '#a3704c', '#d8cab0'], r: ['#4f555c', '#5c636a', '#454a50', '#6b7278'], h: ['tier', 'tier', 'gab'], m: 'pagoda', mr: ['#4a5560', '#3f6f5f', '#8a4434'] },
+  africa: { sky: 0.5, w: ['#c98f5a', '#b87c4a', '#d8a870', '#c08452'], r: ['#b5954e', '#9c7f44', '#c4a45c'], h: ['hut', 'hut', 'flat'], m: 'palace', mr: ['#a8623c'], arid: 1 } };
+const PITCH = 3.5, HOUSES = ['gab', 'hip', 'flat', 'tier', 'hut', 'tree', 'wall', 'slab', 'block'], townAngle = c => (c.k * 7 + 3) % 16; let smoke = [], ports = [];
 function updateCities() {
-  const t = view.year, key = (window.cityStyle ? 'r' : '') + Math.round(t) + ':' + (view.playerHexes ? view.playerHexes.length : 0) + ':' + (state ? Object.keys(state.wonders).length : 0) + ':' + snapIndex(t) + ':' + view.ovVer;
+  let nw = 0; for (const w of WONDERS) if (wonderOwner(w, view.year) && !(w.until && view.year >= w.until)) nw++;
+  const t = view.year, key = (window.cityStyle ? 'r' : '') + Math.round(t / 3) + ':' + nw + ':' + (t < 1812) + (t < 1850) + (t < 1905) + (t < 1925) + (t < 1950) + ':' + (view.playerHexes ? view.playerHexes.length : 0) + ':' + (state ? Object.keys(state.wonders).length : 0) + ':' + snapIndex(t) + ':' + view.ovVer;
   if (key === kCities) return; kCities = key;
-  const si = snapIndex(t), era = Math.max(0, Math.min(1, (t - 1800) / 200));
-  const stone = new THREE.Color('#d9c29a').lerp(new THREE.Color('#c9d6e6'), era), glass = new THREE.Color('#8fb3d9');
-  // regional look before steel and glass: wall colour, roof kind (0 gable, 1 dome, 2 tiered pyramid, 3 thatch, -1 flat) and roof colour; the main building gets the region's landmark roof
-  const STY = { north: ['#cbb89c', 0, '#6b5a50', 0], med: ['#ead9b5', 0, '#b5583a', 0], na: ['#d6c3a2', 0, '#6f5a4a', 0], latam: ['#ecdcbc', 0, '#b5583a', 1], ortho: ['#e2d6c0', 0, '#5f7a6a', 1],
-    islam: ['#e6d3ad', -1, '#7fb3b8', 1], south: ['#e4cba2', -1, '#f2ece0', 1], east: ['#d8cfc0', 2, '#4a4f55', 2], africa: ['#b98a5a', 3, '#8a7a50', 3] };
-  const old = Math.max(0, Math.min(1, (1975 - t) / 75)), rc = [0, 0, 0, 0], tmpW = new THREE.Color(), tmpR = new THREE.Color(), CAP = 26000, towns = [];
-  const rnd = (i, s) => { const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); };
-  let n = 0;
-  for (const c of CITIES) { const popK = cityPop(c, t); if (popK < 1) continue; const h = c.h, cx = HX[h] + (c.x - HX[h]) * .25, cz = HY[h] + (c.y - HY[h]) * .25, lg = Math.log10(popK + 1), size = Math.min(.74, .20 + lg * .135);
-    towns.push({ h, x: cx, z: cz, size, modern: t >= 1925, mine: !!(view.playerHexSet && view.playerHexSet.has(h)) });
-    const st = window.cityStyle ? STY[window.cityStyle(c)] || STY.med : STY.med, Hmax = 4 + lg * lg * (t > 1880 ? 3.4 : 1.6), houses = Math.round(Math.min(46, 3 + lg * lg * 2.9)), high = t < 1905 ? 0 : Math.round(Math.max(0, lg - 1.7) * (t < 1950 ? 2.2 : t < 1990 ? 4 : 6));
-    for (let k = 0; k < houses && n < CAP; k++) { const a = k * 2.399 + c.k, rr = k === 0 ? 0 : R * size * .92 * Math.sqrt((k + .4) / houses), px = cx + Math.cos(a) * rr, pz = cz + Math.sin(a) * rr, y = groundAt(px, pz); if (k && y < SEA + .8) continue;
-      const main = k === 0, tower = k < high, q = rnd(c.k, k), w = tower ? R * (.075 + .03 * q) : main ? R * .12 : R * (.055 + .035 * q), d = tower ? w * (.8 + .4 * rnd(c.k, k + 60)) : main ? w * 1.5 : w * (1.1 + .5 * q);
-      const hh = tower ? Hmax * (k === 0 ? 1 : .38 + .55 * q) : main ? Math.min(Hmax * .5, R * .17) + 1.5 : R * (.05 + .035 * q + (t > 1900 ? .035 : 0) * lg / 3), yaw = tower && t > 1925 ? (c.k % 5) * .3 : (rnd(c.k, k + 20) * 4 | 0) * Math.PI / 2 + c.k * .7;
-      tmpM.compose(tmpP.set(px, y - .6, pz), tmpQ.setFromAxisAngle(tmpY, yaw), tmpS.set(w, hh + .6, d)); cityMesh.setMatrixAt(n, tmpM);
-      if (tower && t > 1955) tmpC.set(['#9fb9cf', '#c3ccd4', '#8fa9bd', '#d8d2c4', '#7f98b0'][(q * 97 | 0) % 5]); else tmpC.copy(stone).lerp(tmpW.setStyle(st[0]), old); cityMesh.setColorAt(n, tmpC.offsetHSL(0, 0, (q - .5) * .12)); n++;
-      const kind = tower ? -1 : main ? (old > .1 ? st[3] : st[1]) : old > .1 || k % 3 ? st[1] : -1;
-      if (kind >= 0 && rc[kind] < CAP) { const m = roofMeshes[kind], sp = main && kind === 0 && t < 1950, rh = kind === 1 ? w * 1.1 : kind === 0 ? w * .55 : w * .8;
-        tmpM.compose(tmpP.set(px, y + hh, pz), tmpQ, tmpS.set(kind === 1 ? w : w * 1.12, rh, kind === 1 ? w : d * 1.08)); m.setMatrixAt(rc[kind], tmpM); m.setColorAt(rc[kind]++, tmpR.setStyle(st[2]).offsetHSL(0, 0, (q - .5) * .1));
-        if (sp && lg > .9 && n < CAP && rc[2] < CAP) { const ux = px + Math.sin(yaw) * d * .5, uz = pz + Math.cos(yaw) * d * .5, th = hh * 1.7; tmpM.compose(tmpP.set(ux, y, uz), tmpQ, tmpS.set(w * .5, th, w * .5)); cityMesh.setMatrixAt(n, tmpM); cityMesh.setColorAt(n++, tmpC); tmpM.compose(tmpP.set(ux, y + th, uz), tmpQ, tmpS.set(w * .5, hh * 1.1, w * .5)); roofMeshes[2].setMatrixAt(rc[2], tmpM); roofMeshes[2].setColorAt(rc[2]++, tmpR.set('#59615f')); } } } // a church with its spire
-  }
-  paintTowns(LAND, towns);
-  roofMeshes.forEach((m, i) => { m.count = rc[i]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
-  cityMesh.count = n; [cityMesh].forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
-  let w = 0; for (const wd of WONDERS) { if (!wonderOwner(wd, t)) continue; const [x, y] = wonderXY(wd), h = pickHex(x, y);
-    tmpM.compose(tmpP.set(x, groundAt(x, y), y), tmpQ.identity(), tmpS.set(1, 26, 1)); wonderMesh.setMatrixAt(w++, tmpM); }
-  wonderMesh.count = w; wonderMesh.instanceMatrix.needsUpdate = true;
+  const cache = new Map(), col = s => { let v = cache.get(s); if (!v) cache.set(s, v = new THREE.Color(s)); return v; }, jit = new THREE.Color(), jr = new THREE.Color(), towns = [], rnd = (i, s) => { const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); };
+  placeWonders(t); const room = {}; for (const u of wSpots) (room[u.h] = room[u.h] || []).push(u); for (const k in TW) TW[k].begin(); smoke = []; ports = [];
+  const modernise = Math.max(0, Math.min(1, (t - 1925) / 70)), GLASS = ['#b9d2e4', '#dfe5ea', '#9cc0d6', '#ece8de', '#c9b48e', '#a8d0cc', '#f2f2ee', '#8fb0cc'], STONE = ['#d9cbae', '#c9b592', '#b89a78', '#e2d8c4'];
+  for (const c of CITIES) { const popK = cityPop(c, t); if (popK < 1) continue; const free = room[c.h], h = c.h, cx = HX[h] + (c.x - HX[h]) * .25, cz = HY[h] + (c.y - HY[h]) * .25, lg = Math.log10(popK + 1), size = Math.min(.74, .20 + lg * .135), rr = R * size, mine = !!(view.playerHexSet && view.playerHexSet.has(h));
+    const reg = window.cityStyle ? window.cityStyle(c) : 'med', st = TSTY[reg] || TSTY.med, ai = townAngle(c), th = ai * .0981748, ca = Math.cos(th), sa = Math.sin(th); towns.push({ h, x: cx, z: cz, size, modern: t >= 1925, mine, ang: ai, arid: !!st.arid && t < 1960 });
+    const put = (k, gx, gz, sx, sy, sz, wc, rc, turn = 0, v = 0) => { const x = cx + PITCH * (ca * gx + sa * gz), z = cz + PITCH * (-sa * gx + ca * gz), y = groundC(x, z); if (y < SEA + .8 || free && free.some(u => Math.hypot(x - u.x, z - u.z) < u.rad * .92 + 1.4)) return null; TW[k].add(x, y - .25, z, th + turn, sx, sy + .25, sz, jit.copy(col(wc)).multiplyScalar(1 + v * 2.4), jr.copy(col(rc)).multiplyScalar(1 + v * 2)); return [x, y, z]; };
+    const tk = (st.sky || 1) * (t < 1985 && (reg === 'east' || reg === 'islam') ? .45 : 1), Hmax = 4 + lg * lg * (t > 1880 ? 2.7 : 1.6) * (.45 + .55 * tk), high = t < 1905 ? 0 : Math.round(Math.max(0, lg - 1.7) * (t < 1950 ? 2.2 : t < 1990 ? 5 : 8) * tk), ind = (c.d || []).some(d => (d[0] === 'INDUSTRY' || d[0] === 'MOTOR' || d[0] === 'MINING') && d[1] <= t) && t >= 1790 && t < 1990, cap = (c.d || []).some(d => d[0] === 'GOV' && d[1] <= t);
+    const m = Math.ceil(rr / PITCH), cells = []; for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) { const d = Math.hypot(i, j) * PITCH; if (d < rr * (.86 + .16 * rnd(c.k + i * 31, j + 5))) cells.push([i, j, d + rnd(c.k + i, j * 7) * 1.4]); } cells.sort((a, b) => a[2] - b[2]);
+    // the heart of the town: its great church, mosque, temple or palace
+    const ms = Math.min(5.6, 2.6 + lg * .8), main = lg > .75 ? cap && lg > 1.6 && c.k % 2 ? 'palace' : st.m : null; let taken = 0;
+    if (main) { const far = high > 2 ? 1 + Math.ceil(m * .45) : 0, a = (c.k % 4) * Math.PI / 2 + .78; put(main, Math.round(Math.cos(a) * far), Math.round(Math.sin(a) * far), ms, ms * (main === 'church' ? 1.55 : main === 'pagoda' ? 1.5 : main === 'shikhara' ? 1.35 : main === 'palace' ? .95 : 1.12), ms, main === 'mosque' || main === 'basil' ? '#efe6d2' : reg === 'east' ? '#b5442f' : reg === 'ortho' ? '#f2ecdc' : st.w[c.k % st.w.length], st.mr[c.k % st.mr.length], (c.k % 4) * Math.PI / 2); taken = far * 100 + c.k % 4; if (lg > 2.3 && t < 1960) { const b = a + 2.1, q = Math.ceil(m * .55); put(st.m, Math.round(Math.cos(b) * q), Math.round(Math.sin(b) * q), ms * .66, ms * .9, ms * .66, st.w[(c.k + 1) % st.w.length], st.mr[(c.k + 1) % st.mr.length], Math.PI / 2); } }
+    const fx = main ? Math.round(Math.cos((c.k % 4) * Math.PI / 2 + .78) * (high > 2 ? 1 + Math.ceil(m * .45) : 0)) : 99, fz = main ? Math.round(Math.sin((c.k % 4) * Math.PI / 2 + .78) * (high > 2 ? 1 + Math.ceil(m * .45) : 0)) : 99, clear = ms > 3.6 ? 1.05 : .5; let up = 0;
+    for (let q = 0; q < cells.length; q++) { const [i, j, d] = cells[q], e = c.k * 53 + i * 131 + j * 17, h1 = rnd(e, 1), h2 = rnd(e, 2), h3 = rnd(e, 3), u = d / rr; if (Math.hypot(i - fx, j - fz) < clear) continue;
+      if (up < high && (up < 2 || h1 < .64)) { up++; const w = 2.2 + 1.1 * h1, hh = Hmax * (up === 1 ? 1 : .36 + .56 * h2 * (1.1 - u)); const kind = t < 1950 ? 'step' : h3 < .62 ? 'tower' : h3 < .74 ? 'taper' : h3 < .86 ? 'step' : 'slab'; put(kind, i, j, kind === 'slab' ? w * .9 : w, hh, kind === 'slab' ? w * 1.2 : w * (.8 + .3 * h2), t < 1950 ? STONE[(h1 * 97 | 0) % 4] : GLASS[(h1 * 97 | 0) % 8], '#6b7278', (h2 * 4 | 0) * Math.PI / 2, (h3 - .5) * .1); continue; }
+      if (h1 < .06 + (t > 1880 ? .05 : 0) && u > .2) { put('wall', i, j, 2.9, .10, 2.9, '#5f8a3f', '#5f8a3f'); for (let k = 0; k < 3; k++) { const a = k * 2.1 + h2 * 6; put('tree', i + Math.cos(a) * .25, j + Math.sin(a) * .25, 1.5, 1.9 + h3, 1.5, ['#4f7d38', '#6a9444', '#3f6f34'][k], '#000', a); } continue; } // a green square
+      if (h2 > .97 - (1 - u) * .05 && u < .9) continue; const tn = (h2 * 4 | 0) * Math.PI / 2, wc = st.w[(h3 * 89 | 0) % st.w.length], rc = st.r[(h1 * 71 | 0) % st.r.length], v = (h2 - .5) * .09;
+      if (t >= 1955 && lg > 2.2 && u > .45 && h3 < (reg === 'ortho' || reg === 'east' ? .36 : .14)) { put('slab', i, j, 1.75, 4.2 + 4.5 * h1 + lg * .7, 2.4, ['#d9d4c8', '#c9ccd0', '#d8c9b0', '#b9c2c6'][(h1 * 37 | 0) % 4], '#8a8f94', tn, v); continue; }
+      if (t >= 1840 && lg > 1.9 && u < .30 + lg * .07 && reg !== 'africa' || t >= 1960 && u < .4) { const nw = modernise > .3 && h3 < modernise * .6; put(nw ? 'flat' : 'block', i, j, 2.7, 2.7 + 1.6 * h1 + (t > 1900 ? lg * .45 : 0), 2.7, nw ? ['#d9d6cc', '#c9b89a', '#b9c2c6', '#e6dcc8'][(h2 * 53 | 0) % 4] : wc, nw ? '#9a9a94' : rc, tn, v); continue; }
+      const kind = h3 < modernise * (reg === 'africa' || reg === 'east' || reg === 'south' ? .75 : .2) ? 'flat' : st.h[(h2 * 61 | 0) % st.h.length], big = 1 - .22 * u, two = u < .55 || h1 > .5;
+      put(kind, i + (h1 - .5) * .12, j + (h2 - .5) * .12, (kind === 'gab' ? 2.5 : 2.2) * big, (kind === 'flat' ? 1.5 : 2.0) + .7 * h1 + (two ? .5 : 0), 2.0 * big, wc, kind === 'flat' && !st.arid && reg !== 'south' ? '#a49a88' : rc, tn, v);
+      if (u > .55 && h1 < .5 && reg !== 'islam') put('tree', i + .42, j + .36, 1.2 + h3 * .6, 1.5 + h2 * .7, 1.2 + h3 * .6, ['#5a8a3f', '#4a7a38', '#719a48'][(h2 * 31 | 0) % 3], '#000'); }
+    // walls of the early towns
+    if (t < 1812 && lg > 1.45 && reg !== 'na' && reg !== 'latam' && reg !== 'africa') { const n = Math.max(10, Math.round(rr * .8)), q = rr / PITCH * 1.02, wc = reg === 'islam' || reg === 'south' ? '#d8bf92' : reg === 'east' ? '#a8a296' : '#c3b698'; for (let k = 0; k < n; k++) { const a0 = k / n * 6.2832, a1 = (k + 1) / n * 6.2832, am = (a0 + a1) / 2; if (k % Math.round(n / 4) !== 0) put('wall', Math.cos(am) * q, Math.sin(am) * q, .8, 1.25, 2 * q * PITCH * Math.sin(Math.PI / n) * 1.04, wc, wc, -am); put('wall', Math.cos(a0) * q, Math.sin(a0) * q, 1.35, 2.0, 1.35, wc, wc, -a0); } }
+    if (ind) for (let k = 0; k < (lg > 2.4 ? 3 : 2); k++) { const a = c.k * 1.7 + k * 2.2, q = rr / PITCH * (.80 + .12 * (k % 2)), p = put('mill', Math.cos(a) * q, Math.sin(a) * q, 3.3, 4.4, 3.3, ['#a8553a', '#9a5a44', '#b07a5a'][k % 3], '#5a5f66', (k + c.k) % 4 * Math.PI / 2); if (p) { const tn = th + (k + c.k) % 4 * Math.PI / 2; smoke.push([p[0] + 3.3 * (.62 * Math.cos(tn) - .55 * Math.sin(tn)), p[1] + 4.7, p[2] + 3.3 * (-.62 * Math.sin(tn) - .55 * Math.cos(tn)), 1]); } }
+    if ((c.d || []).some(d => d[0] === 'PORT' && d[1] <= t)) { let best = null; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.2832; for (let q = rr * .7; q < R * 1.5; q += 1.4) { const x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q; if (groundAt(x, z) < SEA + .25) { if ((!best || q < best[0]) && !(free && free.some(u => Math.hypot(x - u.x, z - u.z) < u.rad + 5))) best = [q, a, x, z]; break; } } } if (best) ports.push([best[2] - Math.cos(best[1]) * 1.5, best[3] - Math.sin(best[1]) * 1.5, -best[1], lg, c.k]); } }
+  for (const k in TW) TW[k].end(); paintTowns(LAND, towns); placePorts(t);
 }
+
+// ---------- wonders: the model of each stands beside its town, or alone where it was built; from far off a gold medallion marks it ----------
+const WWET = new Set(['liberty', 'operahouse', 'oresund', 'great_belt', 'delta_works', 'afsluitdijk', 'golden_gate', 'ponte25', 'bosphorus', 'harbourbridge', 'brooklyn', 'dolmabahce', 'cristoredentor']), wNight = { value: 0 }, wTime = { value: 0 };
+const WSIZE = { encyclopedie: .5, moscow_metro: .55, brandenburg: .75, concorde: .75, teatroamazonas: .8, bellas_artes: .85, lmr: .9, liberty: .7, apollo: .9 }, WTALL = { eiffel: 1.35, empire_state: 1.6, cn_tower: 1.75, skytree: 1.75, liberty: .8, apollo: 1.2, cologne: 1.0, mole: 1.0 }; // the small ones stay small, the famous towers stand over the roofs
+let wGroup, wPins, wMatl, wSpots = [], wpool = [];
+function buildWonders() {
+  wGroup = new THREE.Group(); scene.add(wGroup); wMatl = wonderMat(null, { u: { uWNight: wNight, uWT: wTime } });
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(26, 22, 4, 32, 32, 28); gr.addColorStop(0, '#fff3c4'); gr.addColorStop(.45, '#eac15a'); gr.addColorStop(1, '#a8761c');
+  g.beginPath(); g.arc(32, 32, 28, 0, 7); g.fillStyle = '#0d1524'; g.fill(); g.beginPath(); g.arc(32, 32, 24, 0, 7); g.fillStyle = gr; g.fill(); if (window.drawIcon) drawIcon(g, 'wonder', 32, 32, 32, '#2a1a06');
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); wPins = new THREE.Points(pg, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 17 * Math.min(2, window.devicePixelRatio || 1), sizeAttenuation: false, transparent: true, depthWrite: false, depthTest: false, alphaTest: .05, fog: false, toneMapped: false })); wPins.material.map.colorSpace = THREE.SRGBColorSpace; wPins.frustumCulled = false; wPins.renderOrder = 7; scene.add(wPins);
+}
+function placeWonders(t) {
+  const by = {}, TAU = Math.PI * 2; wSpots = [];
+  for (const w of WONDERS) { if (!wonderOwner(w, t) || (w.until && t >= w.until)) continue; const o = wonderGeo(w.id, t); if (!o) continue; const mv = (w.site || []).filter(m => t >= m[0]).pop(), [x, z] = wonderXY(w), h = pickHex(x, z); if (h >= 0) (by[h] = by[h] || []).push([w, o, x, z]); }
+  for (const hs in by) { const h = +hs, c = CHEX[h] && cityPop(CHEX[h], t) >= 1 ? CHEX[h] : null, cx = HX[h] + (c ? (c.x - HX[h]) * .25 : 0), cz = HY[h] + (c ? (c.y - HY[h]) * .25 : 0), L = by[h], used = [];
+    L.forEach(([w, o, x, z], k) => { const W = R * (c ? L.length > 3 ? .56 : .70 : o.w > 185 ? 1.05 : .72), sc = Math.min(W * (WSIZE[w.id] || 1) / o.w, R * (WTALL[w.id] || 1.05) / o.h), rad = o.w * sc / 2, wet = WWET.has(w.id), a0 = c ? Math.atan2(z - c.y, x - c.x) : 0; let best = null, bs = -1e9;
+      for (let q = 0; q < 26; q++) { const a = q / 24 * TAU, rr = c ? R * (q > 23 ? .80 : .66) : q ? R * (q > 23 ? .5 : .3) : 0, px = cx + Math.cos(a) * rr, pz = cz + Math.sin(a) * rr, g = [groundC(px, pz), groundC(px + rad * .7, pz), groundC(px - rad * .7, pz), groundC(px, pz + rad * .5), groundC(px, pz - rad * .5)], sea = g.filter(v => v < SEA + .3).length; let v = wet ? (sea > 1 ? 1.4 : 0) : -2.2 * sea;
+        for (const u of used) v -= 5 * Math.max(0, 1 - Math.hypot(px - u.x, pz - u.z) / ((u.rad + rad) * 1.02)); v += (c ? .55 : .1) * Math.sin(a) + (c && Math.hypot(x - c.x, z - c.y) > .5 ? .35 * Math.cos(a - a0) : 0) - (sea && wet ? 0 : .35 * (Math.max(...g) - Math.min(...g))) - (q > 23 ? .2 : 0) - (c ? 0 : rr / R * .6);
+        if (v > bs) { bs = v; const lv = sea > 1 ? SEA + .35 : Math.max(SEA + .35, g.reduce((m, e) => m + e, 0) / 5 + .25, g[0] - .6); best = { w, o, h, x: px, z: pz, y: lv, s: sc, rad, top: o.h * sc, ry: (Math.cos(a) > .2 ? -.38 : .38) }; } }
+      used.push(best); wSpots.push(best); }); }
+  while (wGroup.children.length > wSpots.length) wGroup.remove(wGroup.children[wGroup.children.length - 1]); const pp = [];
+  wSpots.forEach((u, i) => { let m = wGroup.children[i]; if (!m) { m = new THREE.Mesh(u.o.geo, wMatl); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = true; wGroup.add(m); } m.geometry = u.o.geo; m.matrix.compose(tmpP.set(u.x, u.y, u.z), tmpQ.setFromAxisAngle(tmpY, u.ry), tmpS.setScalar(u.s)); m.matrixWorld.copy(m.matrix); m.userData.u = u; pp.push(u.x, u.y + u.top + 5, u.z); });
+  wPins.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); wPins.geometry.attributes.position.needsUpdate = true;
+}
+const WNEAR = 1250; // closer than this the models speak for themselves
+function tickWonders(time, dist) { wGroup.visible = dist < 3200; wPins.visible = dist >= WNEAR && dist < 7500 && !document.body.classList.contains('titled'); wTime.value = time; wNight.value = LAYERS.night ? 1 : 0; wonderU.uFlood.value = Math.max(.1, Math.min(1, (view.year - 1880) / 55)); }
 
 // ---------- labels ----------
 const pool = [];
@@ -157,6 +187,7 @@ const GOV_END = { 'Kokand': 1876, 'Jodhpur': 1949, 'Karlsruhe': 1945, 'Sibiu': 1
 function cityTag(c, t) { const f0 = cityFirst(c); if (f0 > 1700 && t >= f0 && t - f0 < 15) return 'New city · ' + (c.f || f0); const has = new Set((c.d || []).filter(d => d[1] <= t && !(d[0] === 'GOV' && t >= (GOV_END[c.n] || 1e9))).map(d => d[0])); for (const [k, n] of SPEC) if (has.has(k)) return k === 'FINANCE' ? (has.has('GOV') ? 'Finance capital' : 'Finance city') : k === 'PHARMA' ? (t < 1950 ? 'Chemical city' : t < 1980 ? 'Pharma city' : n) : n; return ''; }   // the word for that industry in that year
 function cityGrowth(c, t) { const a = cityPop(c, Math.max(1700, t - 10)), b = cityPop(c, t); return a > 0 && t - 10 >= 1700 ? (Math.pow(b / a, 1 / 10) - 1) * 100 : null; }
 window.cityTag = cityTag; window.cityGrowth = cityGrowth;
+const inkC = new Map(), inkOn = c => { let v = inkC.get(c); if (!v) { const k = new THREE.Color(c); inkC.set(c, v = k.r * .3 + k.g * .59 + k.b * .11 > .52 ? '#1a2233' : '#fff'); } return v; }; // dark figures on a pale nation colour
 const uiRects = { t: 0, w: 0, r: [] }; // interface boxes, measured at most every 300 ms
 function updateLabels() {
   const t = view.year, si = snapIndex(t), list = [];
@@ -183,7 +214,7 @@ function updateLabels() {
     if (isNaN(bx)) continue; placed.push([bx, by, bw, bt]); shown.add(c);
     let el = pool[k]; if (!el) { el = document.createElement('div'); el.className = 'l3'; el.innerHTML = '<i></i><b></b><span></span><em></em><u></u>'; labelBox.appendChild(el); pool[k] = el; }
     const pp = polAt(si, c.h); el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`;
-    const col = pp >= 0 ? pcolor(pp) : '#888'; el.style.setProperty('--oc', col);
+    const col = pp >= 0 ? pcolor(pp) : '#888'; el.style.setProperty('--oc', col); el.style.setProperty('--ot', inkOn(col));
     el.children[0].textContent = fmtN(p * 1000); el.children[1].textContent = nm.toUpperCase(); el.children[2].textContent = '';
     el.children[3].textContent = gr == null ? '' : (gr >= 0 ? '+' : '') + gr.toFixed(1) + '%'; el.children[3].className = gr != null && gr < 0 ? 'dn' : '';
     el.children[4].textContent = tag; el.children[4].style.display = tag ? '' : 'none'; el.classList.toggle('newc', tag.startsWith('New city'));
@@ -202,6 +233,13 @@ function updateLabels() {
       el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`; el.children[1].textContent = txt; el.title = `${b[0]}, ${b[1]}: ${b[4]}`; el.classList.toggle('fresh', t - b[1] < 3);
       el.onclick = () => { if (window.openBattle) openBattle(b[0]); }; kb++; } }
   for (let j = kb; j < bpool.length; j++) bpool[j].style.display = 'none';
+  // the names of the wonders, once their models can be seen
+  let kw = 0; if (dist < WNEAR) for (const u of wSpots) { if (kw >= 16) break; tmpP.set(u.x, u.y + u.top + 2.5, u.z).project(camera); if (tmpP.z > 1 || Math.abs(tmpP.x) > 1.02 || Math.abs(tmpP.y) > 1.02) continue;
+    const bw = u.w.n.length * 5.9 + 26, sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, bx = sx - bw / 2; let by = NaN; tmpP.set(u.x, u.y, u.z + u.rad * .8).project(camera); const lo = (1 - tmpP.y) / 2 * H;
+    for (const y0 of [sy - 17, lo + 4, sy - 36]) { if (y0 < hudB || ui.some(r => bx < r[2] && bx + bw > r[0] && y0 < r[3] && y0 + 15 > r[1])) continue; if (placed.some(q => bx < q[0] + q[2] && bx + bw > q[0] && y0 < q[1] + 17 && y0 + 15 > q[1] - q[3])) continue; by = y0; break; }
+    if (isNaN(by)) continue; placed.push([bx, by, bw, 0]); let el = wpool[kw]; if (!el) { el = document.createElement('div'); el.className = 'l3 lwd'; el.innerHTML = '<i></i><b></b>'; if (window.icon) el.firstChild.innerHTML = icon('wonder'); labelBox.appendChild(el); wpool[kw] = el; }
+    el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`; el.children[1].textContent = u.w.n; el.onclick = () => { view.sel = u.h; showWonder(u.w); requestRender(); }; kw++; }
+  for (let j = kw; j < wpool.length; j++) wpool[j].style.display = 'none';
 }
 const bpool = [];
 
@@ -216,17 +254,7 @@ const LANES = [['London', 'New York', 1700, 2060, 3], ['Liverpool', 'New York', 
   ['Hamburg', 'New York', 1840, 2060, 2], ['Naples', 'New York', 1880, 1960, 2], ['Rotterdam', 'New York', 1960, 2060, 2], ['Liverpool', 'Halifax', 1840, 2060, 2], ['Liverpool', 'Boston', 1840, 2060, 1],
   ['Lisbon', 'London', 1700, 2060, 1], ['St. Petersburg', 'London', 1720, 2060, 2], ['Copenhagen', 'Gdansk', 1700, 2060, 1], ['Marseille', 'Alexandria', 1700, 2060, 2],
   ['Genoa', 'Istanbul', 1700, 2060, 1], ['Odesa', 'Istanbul', 1800, 2060, 2], ['Barcelona', 'Havana', 1780, 1900, 1], ['Glasgow', 'New York', 1800, 1960, 1]];
-let shipSail, shipSteam, shipBox, lanePaths = null;
-function shipGeoms() {
-  const part = (g, x, y, z, col) => { g.translate(x, y, z); const n = g.attributes.position.count, c = new Float32Array(n * 3), cc = new THREE.Color(col); for (let i = 0; i < n; i++) c.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g; };
-  const hull = (l, w, h, col) => part(new THREE.BoxGeometry(l, h, w), 0, h / 2, 0, col);
-  const sail = mergeGeometries([hull(1, .32, .16, '#5a3e26'), part(new THREE.BoxGeometry(.03, .7, .5), -.2, .5, 0, '#efe6cf'), part(new THREE.BoxGeometry(.03, .85, .55), .15, .58, 0, '#f4ecd8'), part(new THREE.BoxGeometry(.03, .45, .3), .42, .38, 0, '#efe6cf')]);
-  const steam = mergeGeometries([hull(1, .26, .16, '#2b2f36'), part(new THREE.BoxGeometry(.5, .12, .2), -.05, .22, 0, '#e8e2d4'), part(new THREE.CylinderGeometry(.06, .06, .3, 8), 0, .38, 0, '#b3352b')]);
-  const cbox = [hull(1.3, .3, .14, '#2f4b6e')]; const cols = ['#c0392b', '#2e86c1', '#d68910', '#1e8449', '#7d3c98'];
-  for (let k = 0; k < 5; k++) cbox.push(part(new THREE.BoxGeometry(.18, .12, .24), -.4 + k * .2, .2, 0, cols[k]));
-  cbox.push(part(new THREE.BoxGeometry(.14, .24, .26), .55, .26, 0, '#f2f2f2'));
-  return [sail, steam, mergeGeometries(cbox)];
-}
+let shipSail, shipSteam, shipBox, shipTank, lanePaths = null;
 // On the world map the sea wraps: a ship leaving the east edge (169 W, in the Bering Strait and mid-Pacific) enters at the west edge.
 function seaNeighbors(i) {
   if (!G.world) return neighbors(i);
@@ -260,8 +288,10 @@ function waterPath1(a, b, sea) { // breadth-first over open sea between the sea 
   return null;
 }
 function buildShips() {
-  const [g1, g2, g3] = shipGeoms(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), n = 400;
-  [shipSail, shipSteam, shipBox] = [g1, g2, g3].map(g => { const m = new THREE.InstancedMesh(g, mat, n); m.count = 0; m.castShadow = true; m.frustumCulled = false; scene.add(m); return m; });
+  const G_ = ships(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 }), n = 400;
+  [shipSail, shipSteam, shipBox, shipTank] = [G_.sail, G_.steam, G_.box, G_.tanker].map(g => { const m = new THREE.InstancedMesh(g, mat, n); m.count = 0; m.castShadow = true; m.frustumCulled = false; scene.add(m); return m; });
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); for (const s of [-1, 1]) for (let k = 0; k < 26; k++) { const u = k / 26, a = (1 - u) * .5; g.strokeStyle = `rgba(255,255,255,${a.toFixed(3)})`; g.lineWidth = 2 + u * 5; g.beginPath(); g.moveTo(124 - u * 120, 32 + s * (5 + u * 22)); g.lineTo(124 - (u + .04) * 120, 32 + s * (5 + (u + .04) * 22)); g.stroke(); } { const gr = g.createLinearGradient(128, 0, 0, 0); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(4, 27, 122, 10); }
+  const wg = new THREE.PlaneGeometry(1.9, .62).rotateX(-Math.PI / 2).translate(-.62, 0, 0), tx = new THREE.CanvasTexture(c); wakeMesh = new THREE.InstancedMesh(wg, new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: .55, depthWrite: false }), n); wakeMesh.count = 0; wakeMesh.frustumCulled = false; wakeMesh.renderOrder = 3; scene.add(wakeMesh);
 }
 function ensureLanes() {
   if (lanePaths) return; lanePaths = [];
@@ -271,9 +301,9 @@ function ensureLanes() {
 }
 function updateShips(time) {
   if (!shipSail) return; ensureLanes();
-  const t = view.year, mesh = t < 1860 ? shipSail : t < 1965 ? shipSteam : shipBox, zs = Math.max(0.5, Math.min(1, camera.position.distanceTo(controls.target) / 3000)), size = R * (t < 1860 ? 1.1 : t < 1965 ? 1.3 : 1.5) * zs, speed = R * (t < 1860 ? 0.9 : t < 1965 ? 1.6 : 2.2);
+  const t = view.year, mesh = t < 1860 ? shipSail : t < 1965 ? shipSteam : shipBox, zs = Math.max(0.36, Math.min(1, camera.position.distanceTo(controls.target) / 3000)), size = R * (t < 1860 ? 1.1 : t < 1965 ? 1.3 : 1.5) * zs, speed = R * (t < 1860 ? 0.9 : t < 1965 ? 1.6 : 2.2);
   [shipSail, shipSteam, shipBox].forEach(m => { if (m !== mesh) m.count = 0; });
-  let n = 0;
+  let n = 0, nt = 0, nw = 0;
   for (const L of lanePaths) { if (t < L.y0 || t > L.y1) continue;
     const kk = Math.max(1, Math.round(L.k * (t < 1830 ? 1 : t < 1900 ? 1.5 : t < 1960 ? 2 : 2.5)));
     for (let s = 0; s < kk && n < 400; s++) { const back = s % 2 === 1; let d = ((time * speed / L.len + L.seed + s / kk) % 1) * L.len; if (back) d = L.len - d;
@@ -281,9 +311,9 @@ function updateShips(time) {
       if (L.jump[i]) continue; // between the two edges of the map
       const [x0, z0] = L.pts[i - 1], [x1, z1] = L.pts[i], u = (d - L.cum[i - 1]) / Math.max(1e-6, L.cum[i] - L.cum[i - 1]), x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u;
       const ang = Math.atan2(-(z1 - z0), x1 - x0) + (back ? Math.PI : 0);
-      tmpM.compose(tmpP.set(x, -1.4 + Math.sin(time * 1.7 + s) * 0.15, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), tmpS.set(size, size, size)); mesh.setMatrixAt(n++, tmpM);
+      tmpM.compose(tmpP.set(x, SEA - size * .014 + Math.sin(time * 1.7 + s) * 0.10, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), tmpS.set(size, size, size)); if (t >= 1890 && (s * 7 + L.k + (L.seed * 100 | 0)) % 4 === 1) shipTank.setMatrixAt(nt++, tmpM); else mesh.setMatrixAt(n++, tmpM); tmpP.y = SEA + .16; tmpM.compose(tmpP, tmpQ, tmpS); wakeMesh.setMatrixAt(nw++, tmpM);
       if (s === 0 && follow && follow.kind === 'sea' && follow.L === L) { follow.pos.set(x, 0, z); follow.has = true; } } }
-  mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
+  mesh.count = n; mesh.instanceMatrix.needsUpdate = true; shipTank.count = nt; shipTank.instanceMatrix.needsUpdate = true; wakeMesh.count = nw; wakeMesh.instanceMatrix.needsUpdate = true;
 }
 
 // ---------- railways, roads and airliners (data in transport.js) ----------
@@ -317,38 +347,20 @@ function liftPath(P) { if (!TOP || P.lifted) return; for (const p of P.pts) { co
 function pathObj(pts) { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, cum, len: cum[cum.length - 1] }; }
 function along(P, d) { let lo = 1, hi = P.cum.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (P.cum[m] < d) lo = m + 1; else hi = m; } const i = Math.max(1, lo), a = P.pts[i - 1], b = P.pts[i], u = (d - P.cum[i - 1]) / Math.max(1e-6, P.cum[i] - P.cum[i - 1]);
   return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * u, Math.atan2(-(b[1] - a[1]), b[0] - a[0])]; }
+let VH_ = null, wakeMesh = null;
 function buildTransport() {
-  const part = (g, x, y, z, col) => { g.translate(x, y, z); const n = g.attributes.position.count, c = new Float32Array(n * 3), cc = new THREE.Color(col); for (let i = 0; i < n; i++) c.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); if (g.attributes.uv) g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
-  const B = (w, h, d, x, y, z, c) => part(new THREE.BoxGeometry(w, h, d), x, y, z, c), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 });
-  // a locomotive and three coaches (white parts take the era's livery from the instance colour)
-  trainMesh = new THREE.InstancedMesh(mergeGeometries([B(.3, .2, .15, .5, .1, 0, '#ffffff'), B(.1, .12, .1, .62, .24, 0, '#333333'), B(.28, .18, .15, .17, .09, 0, '#ffffff'), B(.28, .18, .15, -.13, .09, 0, '#ffffff'), B(.28, .18, .15, -.43, .09, 0, '#ffffff'),
-    B(.02, .04, .155, .17, .14, 0, '#e8d9a8'), B(.02, .04, .155, -.13, .14, 0, '#e8d9a8'), B(.02, .04, .155, -.43, .14, 0, '#e8d9a8')]), mat, 700);
-  hsrMesh = new THREE.InstancedMesh(mergeGeometries([part(new THREE.CylinderGeometry(.075, .075, 1.3, 8).rotateZ(Math.PI / 2), 0, .08, 0, '#f4f6f8'), part(new THREE.ConeGeometry(.075, .25, 8).rotateZ(-Math.PI / 2), .77, .08, 0, '#f4f6f8'),
-    B(1.3, .025, .152, 0, .1, 0, '#c0392b')]), mat, 200);
-  wagonMesh = new THREE.InstancedMesh(mergeGeometries([B(.2, .06, .1, 0, .06, 0, '#6b4a2e'), part(new THREE.CylinderGeometry(.055, .055, .2, 8, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), 0, .09, 0, '#efe6d2'), B(.08, .06, .05, .2, .05, 0, '#3b2b1d')]), mat, 600);
-  carMesh = new THREE.InstancedMesh(mergeGeometries([B(.16, .05, .08, 0, .04, 0, '#ffffff'), B(.08, .04, .07, -.01, .085, 0, '#cfd8e3')]), mat, 3200);
-  truckMesh = new THREE.InstancedMesh(mergeGeometries([B(.07, .08, .09, .13, .06, 0, '#ffffff'), B(.22, .09, .09, -.04, .065, 0, '#e9e9e9')]), mat, 1400);
-  planeMesh = new THREE.InstancedMesh(mergeGeometries([part(new THREE.CylinderGeometry(.05, .06, 1, 8).rotateZ(Math.PI / 2), 0, 0, 0, '#f2f4f6'), B(.24, .02, .9, -.02, 0, 0, '#dfe3e8'), B(.12, .02, .32, -.42, .02, 0, '#dfe3e8'), B(.1, .2, .02, -.44, .1, 0, '#c0392b')]), mat, 400);
-  propMesh = new THREE.InstancedMesh(mergeGeometries([part(new THREE.CylinderGeometry(.045, .04, .7, 8).rotateZ(Math.PI / 2), 0, 0, 0, '#c9c3b5'), B(.14, .015, .8, .05, .02, 0, '#b8b0a0'), B(.1, .015, .26, -.3, .03, 0, '#b8b0a0'), B(.08, .14, .015, -.32, .08, 0, '#8b2a1e')]), mat, 200);
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .08 }); VH_ = vehicles(); const inst = (g, n) => new THREE.InstancedMesh(g, mat, n);
+  trainMesh = inst(VH_.steam, 700); hsrMesh = inst(VH_.hsr, 200); wagonMesh = inst(VH_.wagon, 600); carMesh = inst(VH_.car, 3200); truckMesh = inst(VH_.truck, 1400); planeMesh = inst(VH_.jet, 400); propMesh = inst(VH_.prop, 200);
   [trainMesh, hsrMesh, wagonMesh, carMesh, truckMesh, planeMesh, propMesh].forEach(m => { m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); });
-  const pal = ['#c0392b', '#2e86c1', '#f4f4f4', '#1f2a36', '#d4ac0d', '#7f8c8d', '#117864', '#e67e22', '#6c3483', '#b3b6b7'];
-  for (let k = 0; k < carMesh.count || k < 1600; k++) carMesh.setColorAt(k, tmpC.set(pal[(k * 7) % pal.length]));
-  for (let k = 0; k < 700; k++) truckMesh.setColorAt(k, tmpC.set(['#d35400', '#2c3e50', '#f4f4f4', '#1a5276', '#922b21'][k % 5]));
 }
+const CARS = ['#c0392b', '#2e86c1', '#f4f4f4', '#1f2a36', '#d4ac0d', '#7f8c8d', '#117864', '#e67e22', '#6c3483', '#b3b6b7'].map(c => new THREE.Color(c)), LORRY = ['#d35400', '#2c3e50', '#f4f4f4', '#1a5276', '#922b21'].map(c => new THREE.Color(c)), LINER = ['#f4f6f8', '#eef2f6', '#f8f4ec', '#e6ecf2'].map(c => new THREE.Color(c));
 function ensureRails() {
   if (railPaths) { if (TOP && !railPaths.lifted) { railPaths.concat(roadPaths).forEach(liftPath); railPaths.lifted = true; } return; } railPaths = []; roadPaths = [];
   for (const [a, b, y0, kind] of RAILS) { const p = routePath(a, b); if (p && p.length > 1) railPaths.push({ ...smoothPath(p, kind === 'hsr' ? R * .16 : 0), y0, y00: y0, hsr: kind === 'hsr', a, b }); }
   for (const [a, b, y0, y1, kind] of ROADW) { const p = routePath(a, b); if (p && p.length > 1) roadPaths.push({ ...smoothPath(p, kind === 'motorway' ? -R * .34 : -R * .24), y0, y00: y0, y1, kind, a, b }); }
 }
-// rails and roads laid on the ground as thin ribbons
-function ribbon(list) { // list of [path, width, colour]
-  const pos = [], col = [], c = new THREE.Color();
-  for (const [P, w, color] of list) { c.set(color); const p = P.pts;
-    for (let k = 1; k < p.length; k++) { const [x0, z0, y0] = p[k - 1], [x1, z1, y1] = p[k], dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, nx = -dz / l * w / 2, nz = dx / l * w / 2;
-      pos.push(x0 + nx, y0, z0 + nz, x1 + nx, y1, z1 + nz, x0 - nx, y0, z0 - nz, x1 + nx, y1, z1 + nz, x1 - nx, y1, z1 - nz, x0 - nx, y0, z0 - nz); for (let q = 0; q < 6; q++) col.push(c.r, c.g, c.b); } }
-  if (!pos.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); { const nn = new Float32Array(pos.length); for (let k = 1; k < nn.length; k += 3) nn[k] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); }
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -40 })); m.receiveShadow = true; return m;
-}
+// rails and roads are ribbons on the ground; see mapkit.js for their surfaces
+let wayM = null; const ribbon = list => wayMesh(list.map(([P, w, kind, x]) => ({ pts: P.pts, w, kind, x })), wayM || (wayM = wayMat()));
 const roadOn = (r, t) => t >= r.y0 && (!r.y1 || t <= r.y1);
 let netKey0 = '', airY0 = null;
 const airOpen = k => airY0 ? airY0[k] : AIR[k][2];
@@ -362,11 +374,11 @@ function retime() { // routes follow the campaign's own dates (inventions ahead 
     if (c.kind === 'motorway') roadPaths.push({ ...smoothPath(p, -R * .34), y0: c.y, y00: c.y, kind: 'motorway', a: c.a, b: c.b, ck: key }); else railPaths.push({ ...smoothPath(p, c.kind === 'hsr' ? R * .16 : 0), y0: c.y, y00: c.y, hsr: c.kind === 'hsr', a: c.a, b: c.b, ck: key }); }
   for (const r of railPaths) r.y0 = netOpenByName(r.a, r.b, r.y00, r.hsr ? 'hsr' : 'rail'); airY0 = AIR.map(([a, b, y0]) => netOpenByName(a, b, y0, y0 >= 1958 ? 'jet' : 'air')); for (const r of roadPaths) r.y0 = netOpenByName(r.a, r.b, r.y00, r.kind); }
 function updateGround(t) {
-  ensureRails(); retime(); const ra = railPaths.filter(r => LAYERS.rail && t >= r.y0), ro = roadPaths.filter(r => LAYERS.road && roadOn(r, t)), key = ra.length + ':' + ro.map(r => r.kind[0]).join('') + ':' + (t >= 1920);
+  ensureRails(); retime(); const ra = railPaths.filter(r => LAYERS.rail && t >= r.y0), ro = roadPaths.filter(r => LAYERS.road && roadOn(r, t)), key = ra.length + ':' + ro.map(r => r.kind[0]).join('') + ':' + (t >= 1920) + (t >= 1950);
   if (key === groundKey) return; groundKey = key;
-  for (const o of [railRib, roadRib]) if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
-  railRib = ribbon(ra.map(r => [r, R * (r.hsr ? .17 : .13), r.hsr ? '#d5dae1' : t < 1900 ? '#6b5540' : '#5a534e']));
-  roadRib = ribbon(ro.map(r => [r, R * (r.kind === 'motorway' ? .3 : r.kind === 'road' ? .16 : .12), r.kind === 'motorway' ? '#5d6066' : r.kind === 'road' ? (t < 1920 ? '#a08a68' : '#7f8288') : (t < 1920 ? '#b89a6a' : '#8f8a80')]));
+  for (const o of [railRib, roadRib]) if (o) { scene.remove(o); o.geometry.dispose(); }
+  railRib = ribbon(ra.map(r => [r, R * (r.hsr ? .080 : .068), r.hsr ? 1 : 0])); roadRib = ribbon(ro.map(r => [r, R * (r.kind === 'motorway' ? .15 : r.kind === 'road' ? .085 : .07), r.kind === 'motorway' ? 4 : t < 1920 || r.kind === 'trail' && t < 1950 ? 2 : 3]));
+  if (railRib) railRib.renderOrder = 1.2;
   [railRib, roadRib].forEach(o => o && scene.add(o)); requestRender();
 }
 function updateRailLines(t) {
@@ -471,75 +483,59 @@ window.siteEntries = () => { if (!siteHex) placeSites(); return siteHex; };
 const spanOf = s => typeof siteSpan === 'function' ? siteSpan(s) : [s[4], s[5]];
 function siteAt(i, t) { if (!siteHex) placeSites(); const v = siteHex.get(i); if (!v) return null; const [kind, name] = v.s, [y0, y1] = spanOf(v.s); return t >= y0 && (!y1 || t <= y1) ? { kind, name, y0, y1, txt: KIND_TXT[kind] } : { kind, name, y0, y1, txt: KIND_TXT[kind], off: true }; }
 window.siteAt = siteAt;
+const WU = .42; // size of one model unit of mapkit's works on the map
 function buildImprovements() {
   placeSites();
   const part = (g, x, y, z, col) => { g.translate(x, y, z); const n = g.attributes.position.count, c = new Float32Array(n * 3), cc = new THREE.Color(col); for (let i = 0; i < n; i++) c.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); if (g.attributes.uv) g.deleteAttribute('uv'); if (g.index) g = g.toNonIndexed(); return g; };
-  const box = (w, h, d, x, y, z, c) => part(new THREE.BoxGeometry(w, h, d), x, y, z, c), cyl = (r1, r2, h, s, x, y, z, c) => part(new THREE.CylinderGeometry(r1, r2, h, s), x, y, z, c);
-  const lean = (g, ax, a) => { g.applyMatrix4(new THREE.Matrix4().makeRotationAxis(ax, a)); return g; };
-  const r = R, G_ = {
-    field: mergeGeometries([box(.46 * r, .04, .3 * r, 0, .02, 0, '#ffffff')]),
-    windmill: mergeGeometries([cyl(.07 * r, .1 * r, .34 * r, 8, 0, .17 * r, 0, '#cbb894'), part(new THREE.ConeGeometry(.085 * r, .1 * r, 8), 0, .39 * r, 0, '#6b4a33')]),
-    barn: mergeGeometries([box(.18 * r, .1 * r, .12 * r, 0, .05 * r, 0, '#9b2f24'), lean(box(.13 * r, .015 * r, .13 * r, 0, 0, 0, '#4a3a33'), new THREE.Vector3(1, 0, 0), 0).translate(0, .115 * r, 0), cyl(.045 * r, .045 * r, .22 * r, 10, .15 * r, .11 * r, 0, '#c9ccd0'), part(new THREE.SphereGeometry(.045 * r, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), .15 * r, .22 * r, 0, '#aab0b6')]),
-    pivot: mergeGeometries([cyl(.4 * r, .4 * r, .03, 24, 0, .02, 0, '#5f9a3c'), cyl(.04 * r, .04 * r, .05, 8, 0, .04, 0, '#c9ccd0'), box(.38 * r, .015 * r, .015 * r, .19 * r, .05 * r, 0, '#d9dde2')]),
-    coal: mergeGeometries([lean(box(.02 * r, .36 * r, .02 * r, 0, 0, 0, '#2b2b2b'), new THREE.Vector3(0, 0, 1), .32).translate(-.05 * r, .17 * r, 0), lean(box(.02 * r, .36 * r, .02 * r, 0, 0, 0, '#2b2b2b'), new THREE.Vector3(0, 0, 1), -.32).translate(.05 * r, .17 * r, 0),
-      cyl(.05 * r, .05 * r, .02 * r, 10, 0, .34 * r, 0, '#3a3a3a'), box(.16 * r, .1 * r, .12 * r, .1 * r, .05 * r, .06 * r, '#6e4b3a'), part(new THREE.ConeGeometry(.2 * r, .16 * r, 7), -.2 * r, .08 * r, -.14 * r, '#262626')]),
-    iron: mergeGeometries([part(new THREE.ConeGeometry(.26 * r, .12 * r, 8), 0, .06 * r, 0, '#9a4a2a'), part(new THREE.ConeGeometry(.15 * r, .1 * r, 8), .05 * r, .17 * r, .02 * r, '#7c3a22'), box(.1 * r, .08 * r, .08 * r, .26 * r, .04 * r, .1 * r, '#5b5b5b')]),
-    derrick: mergeGeometries([part(new THREE.ConeGeometry(.07 * r, .42 * r, 4, 1, true), 0, .21 * r, 0, '#3d3a36'), box(.03 * r, .03 * r, .03 * r, 0, .43 * r, 0, '#3d3a36'), cyl(.07 * r, .07 * r, .1 * r, 12, .18 * r, .05 * r, .08 * r, '#d8d2c4')]),
-    rig: mergeGeometries([...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => cyl(.015 * r, .015 * r, .5 * r, 6, a * .1 * r, -.08 * r, b * .1 * r, '#c9b26a')), box(.3 * r, .04 * r, .3 * r, 0, .18 * r, 0, '#d5d7da'),
-      box(.12 * r, .08 * r, .1 * r, -.07 * r, .24 * r, .05 * r, '#e0a83a'), part(new THREE.ConeGeometry(.04 * r, .26 * r, 4, 1, true), .06 * r, .33 * r, -.05 * r, '#8a8f96'), lean(cyl(.008 * r, .008 * r, .22 * r, 4, 0, 0, 0, '#9aa0a6'), new THREE.Vector3(0, 0, 1), -.7).translate(.2 * r, .26 * r, 0)]),
-    tower: mergeGeometries([cyl(.012 * r, .022 * r, .8 * r, 8, 0, .4 * r, 0, '#f3f5f7'), box(.07 * r, .035 * r, .035 * r, -.015 * r, .8 * r, 0, '#f3f5f7')]),
-    otower: mergeGeometries([cyl(.03 * r, .03 * r, .14 * r, 8, 0, -.03 * r, 0, '#f2c230'), cyl(.012 * r, .02 * r, .76 * r, 8, 0, .42 * r, 0, '#f3f5f7'), box(.07 * r, .035 * r, .035 * r, -.015 * r, .8 * r, 0, '#f3f5f7')]),
-    solar: mergeGeometries([...[-.2, -.07, .06, .19].map(z => lean(box(.46 * r, .01 * r, .09 * r, 0, 0, 0, '#1f3e6e'), new THREE.Vector3(1, 0, 0), -.45).translate(0, .05 * r, z * r))]),
-    csp: mergeGeometries([cyl(.025 * r, .035 * r, .5 * r, 8, 0, .25 * r, 0, '#d9d9d9'), cyl(.05 * r, .05 * r, .06 * r, 10, 0, .5 * r, 0, '#ffd36b'), ...Array.from({ length: 14 }, (_, k) => { const a = k / 14 * Math.PI * 2; return lean(box(.06 * r, .006 * r, .04 * r, 0, 0, 0, '#9fc3e6'), new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)), .35).translate(Math.cos(a) * .3 * r, .02 * r, Math.sin(a) * .3 * r); })]),
-  };
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, metalness: .05, flatShading: true });
-  for (const [k, g] of Object.entries(G_)) { const m = new THREE.InstancedMesh(g, mat, k === 'field' ? 9000 : k === 'barn' || k === 'pivot' || k === 'windmill' ? 1200 : 400); m.count = 0; m.castShadow = k !== 'field' && k !== 'pivot' && k !== 'solar'; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); impMeshes[k] = m; }
-  // turning parts: a windmill's four sails and a turbine's three blades, both facing the prevailing westerly wind
-  const sailG = mergeGeometries([0, 1, 2, 3].map(k => lean(box(.035 * r, .3 * r, .006 * r, 0, .15 * r, 0, '#eee3c7'), new THREE.Vector3(0, 0, 1), k * Math.PI / 2)));
+  const box = (w, h, d, x, y, z, c) => part(new THREE.BoxGeometry(w, h, d), x, y, z, c), cyl = (r1, r2, h, s, x, y, z, c) => part(new THREE.CylinderGeometry(r1, r2, h, s), x, y, z, c), lean = (g, ax, a) => { g.applyMatrix4(new THREE.Matrix4().makeRotationAxis(ax, a)); return g; }, r = R;
+  const W_ = works(WU), G_ = { windmill: W_.windmill, farm: W_.farm, barn: W_.barn, coal: W_.coal, iron: W_.iron, derrick: W_.derrick, pump: W_.pump, rig: W_.rig, portA: W_.portA, portB: W_.portB, portC: W_.portC, aeroA: W_.aeroA, aeroB: W_.aeroB,
+    tower: mergeGeometries([cyl(.010 * r, .022 * r, .8 * r, 10, 0, .4 * r, 0, '#f3f5f7'), box(.07 * r, .035 * r, .035 * r, -.015 * r, .8 * r, 0, '#f3f5f7')]),
+    otower: mergeGeometries([cyl(.03 * r, .03 * r, .14 * r, 10, 0, -.03 * r, 0, '#f2c230'), cyl(.010 * r, .02 * r, .76 * r, 10, 0, .42 * r, 0, '#f3f5f7'), box(.07 * r, .035 * r, .035 * r, -.015 * r, .8 * r, 0, '#f3f5f7')]),
+    solar: mergeGeometries([-.30, -.21, -.12, -.03, .06, .15, .24].flatMap(z => [-.16, 0, .16].flatMap(x => [lean(box(.15 * r, .006 * r, .055 * r, 0, 0, 0, '#17305c'), new THREE.Vector3(1, 0, 0), .45).translate(x * r, .035 * r, z * r), lean(box(.146 * r, .007 * r, .003 * r, 0, 0, 0, '#9fb4cc'), new THREE.Vector3(1, 0, 0), .45).translate(x * r, .0355 * r, z * r)]))),
+    csp: mergeGeometries([cyl(.022 * r, .035 * r, .5 * r, 10, 0, .25 * r, 0, '#d9d9d9'), cyl(.05 * r, .05 * r, .06 * r, 12, 0, .5 * r, 0, '#ffe9a0'), ...[.16, .24, .32, .40].flatMap((q, i) => Array.from({ length: 10 + i * 5 }, (_, k) => { const a = (k + i * .5) / (10 + i * 5) * Math.PI * 2; return lean(box(.045 * r, .004 * r, .032 * r, 0, 0, 0, '#a9cdec'), new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)), .35).translate(Math.cos(a) * q * r, .02 * r, Math.sin(a) * q * r); }))]) };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: .04 }); WK = {}; for (const k in G_) WK[k] = new Flock(scene, G_[k], mat, { shadow: k !== 'solar' });
+  for (const k of ['gab', 'hip', 'flat', 'tier', 'hut', 'church', 'mosque', 'onion', 'pagoda', 'shikhara', 'basil', 'tree']) WK['v_' + k] = new Flock(scene, TW[k].geo, TW[k].mat, { roof: true }); // villages
+  // turning parts: a windmill's four sails and a turbine's three blades
+  const sailG = mergeGeometries([0, 1, 2, 3].flatMap(k => [lean(box(.012 * r, .3 * r, .008 * r, 0, .15 * r, 0, '#6b4a33'), new THREE.Vector3(0, 0, 1), k * Math.PI / 2), lean(box(.05 * r, .24 * r, .004 * r, .030 * r, .175 * r, 0, '#f2e9d2'), new THREE.Vector3(0, 0, 1), k * Math.PI / 2)]));
   const bladeG = mergeGeometries([0, 1, 2].map(k => lean(box(.018 * r, .38 * r, .006 * r, 0, .19 * r, 0, '#ffffff'), new THREE.Vector3(0, 0, 1), k * Math.PI * 2 / 3)));
-  sailMesh = new THREE.InstancedMesh(sailG, mat, 1200); bladeMesh = new THREE.InstancedMesh(bladeG, mat, 800);
+  sailMesh = new THREE.InstancedMesh(sailG, mat, 2400); bladeMesh = new THREE.InstancedMesh(bladeG, mat, 800); impMeshes = { on: 1 };
   [sailMesh, bladeMesh].forEach(m => { m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); });
 }
+let landShow = true;
 function updateImprovements(t) {
-  if (!impMeshes.field) return;
-  const show = view.lens === 'political' || view.lens === 'terrain', key = Math.floor(t / 5) + ':' + show + ':' + view.ovVer + ':' + (typeof siteSpanKey === 'function' ? siteSpanKey() : '');
-  Object.values(impMeshes).forEach(m => m.visible = show); sailMesh.visible = bladeMesh.visible = show;
-  if (key === kImp) return; kImp = key; if (!show) return;
-  const rnd = (i, s) => { const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); };
-  const cnt = {}; for (const k in impMeshes) cnt[k] = 0; blades = []; sails = [];
-  const put = (k, x, y, z, yaw = 0, s = 1, col) => { if (y > -1) y = groundAt(x, z); const m = impMeshes[k]; if (cnt[k] >= m.instanceMatrix.count) return; tmpM.compose(tmpP.set(x, y, z), tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), tmpS.set(s, s, s)); m.setMatrixAt(cnt[k], tmpM); if (col) m.setColorAt(cnt[k], tmpC.setStyle(col)); cnt[k]++; };
-  const FIELD = t < 1880 ? ['#b8a45a', '#7d8c45', '#9b7b4d', '#c7b46a'] : t < 1950 ? ['#c9b057', '#6f9440', '#a88a4f', '#d4c070'] : ['#d6bd5a', '#5f9a3c', '#b39252', '#88b04b'];
-  const used = new Set();
-  // farmland: ring 1 and 2 around each city, more of it for bigger places
-  for (const c of CITIES) { const pk = cityPop(c, t); if (pk < 4) continue;
-    const want = Math.min(16, Math.round(Math.log10(pk) * (t < 1850 ? 3 : 4.5))); let got = 0;
-    const ring = [...neighbors(c.h)], seen = new Set([c.h, ...ring]); for (const j of neighbors(c.h)) for (const q of neighbors(j)) if (!seen.has(q)) { seen.add(q); ring.push(q); }
-    const am = c.x < projectLL(-30, 50)[0], plains = am && (() => { const [lx, ly] = [c.x, c.y], [ax] = projectLL(-105, 40), [bx] = projectLL(-95, 40); return lx > ax && lx < bx; })();
-    for (const i of ring) { if (got >= want) break; if ((TER[i] !== 3 && TER[i] !== 4) || CHEX[i] || used.has(i) || (siteHex && siteHex.has(i))) continue; used.add(i); got++;
-      const top = TOP[i], yaw = rnd(i, 7) * Math.PI;
-      if (plains && t >= 1960 && rnd(i, 3) < .7) { put('pivot', HX[i], top, HY[i], 0, 1, rnd(i, 5) < .5 ? '#6aa443' : '#8fb04e'); continue; }
-      const big = t >= 1950 ? 1 : 0; for (let q = 0; q < (big ? 2 : 4); q++) { const ox = ((q & 1) - .5) * R * (big ? .02 : .5), oz = (((q >> 1) & 1) - .5) * R * (big ? .62 : .34) + (big ? (q - .5) * R * .62 : 0);
-        const ca = Math.cos(yaw), sa = Math.sin(yaw); put('field', HX[i] + ox * ca - oz * sa, top, HY[i] + ox * sa + oz * ca, yaw, big ? 1.7 : 1, FIELD[(q + Math.floor(rnd(i, 1) * 4)) % 4]); }
-      if (!am && t < 1920 && got % 4 === 1) { const x = HX[i] + R * .32, z = HY[i] - R * .1; put('windmill', x, top, z, 0, 1, '#ffffff'); sails.push([x, groundAt(x, z) + .37 * R, z - .1 * R, rnd(i, 9)]); }
-      if (am && t >= 1880 && got % 3 === 1) put('barn', HX[i] - R * .3, top, HY[i] + R * .2, yaw, 1, '#ffffff'); } }
+  if (!impMeshes.on) return;
+  const show = landShow = view.lens === 'political' || view.lens === 'terrain', key = Math.floor(t / 5) + ':' + show + ':' + view.ovVer + ':' + (typeof siteSpanKey === 'function' ? siteSpanKey() : '') + (window.cityStyle ? 'r' : '');
+  sailMesh.visible = bladeMesh.visible = show; if (key === kImp) return; kImp = key; if (!show) return;
+  const rnd = (i, s) => { const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); }, tilled = paintFarms(LAND, Math.floor(t / 5) * 5, window.cityStyle), REG = ['med', 'north', 'med', 'na', 'latam', 'ortho', 'islam', 'south', 'east', 'africa'], cache = new Map(), col = s => { let v = cache.get(s); if (!v) cache.set(s, v = new THREE.Color(s)); return v; };
+  for (const k in WK) if (!/^(port|aero)/.test(k)) WK[k].begin(); blades = []; sails = [];
+  const put = (k, x, z, yaw = 0, s = 1, y) => { WK[k].add(x, y === undefined ? groundC(x, z) - .05 : y, z, yaw, s, s, s); };
+  // the countryside: farmsteads, windmills, barns with their silos, and villages of the region's own houses
+  for (let i = 0; i < N; i++) { const a = tilled[i]; if (a < .22 || CHEX[i] || (siteHex && siteHex.has(i))) continue; const reg = REG[LAND.freg[i]] || 'med', q = rnd(i, 41); if (TER[i] === 12) continue;
+    const at = (n, d) => { const an = rnd(i, n) * 6.283, rr = R * d; return [HX[i] + Math.cos(an) * rr, HY[i] + Math.sin(an) * rr]; }, am = reg === 'na' || reg === 'latam' && t > 1880;
+    if (q < a * (am ? .10 : .34)) { const [x, z] = at(42, .34), st = TSTY[reg], n = 4 + (rnd(i, 43) * 5 | 0), y0 = groundC(x, z); if (y0 < SEA + .9) continue; const chief = st.m === 'palace' ? null : st.m;
+      if (chief && rnd(i, 44) < .62) { const c0 = groundC(x, z); WK['v_' + chief].add(x, c0 - .2, z, rnd(i, 45) * 6.28, 1.9, chief === 'church' ? 3.4 : 2.7, 1.9, col(st.w[i % st.w.length]), col(st.mr[i % st.mr.length])); }
+      for (let k = 0; k < n; k++) { const b = k / n * 6.283 + rnd(i, k + 50), d = 2.9 + 2.2 * rnd(i, k + 60), hx = x + Math.cos(b) * d, hz = z + Math.sin(b) * d, y = groundC(hx, hz); if (y < SEA + .8) continue; const kind = st.h[k % st.h.length]; WK['v_' + kind].add(hx, y - .2, hz, b + 1.57, 1.8, 1.55 + .5 * rnd(i, k + 70), 1.5, col(st.w[(i + k) % st.w.length]), col(st.r[(i + k * 3) % st.r.length])); if (k % 2) WK.v_tree.add(hx + 1.6, y - .1, hz + .8, k, 1.3, 1.7, 1.3, col('#5a8a3f'), col('#000')); } }
+    else if (am && t >= 1850 && q < .34 * a + .1) { const [x, z] = at(46, .5); put('barn', x, z, rnd(i, 47) * 6.28, .72); } else if (q > .72 && q < .72 + a * .22 && reg !== 'africa') { const [x, z] = at(46, .5); put('farm', x, z, rnd(i, 47) * 6.28, .62); }
+    if (t < 1925 && !am && reg !== 'east' && reg !== 'africa' && reg !== 'south' && rnd(i, 48) < a * .12) { const [x, z] = at(49, .58), y = groundC(x, z); put('windmill', x, z, 0, .85); sails.push([x, y + 15.6 * WU * .85, z + 3.5 * WU * .85, rnd(i, 9), .26]); } }
   // real sites
-  for (const [i, { s, k }] of siteHex) { const [kind] = s, [y0, y1] = spanOf(s); if (t < y0 || (y1 && t > y1)) continue; const top = TER[i] <= 1 ? -1.5 : TOP[i], yaw = rnd(i, 2) * Math.PI * 2;
-    if (kind === 'coal') put('coal', HX[i], top, HY[i], yaw, 1.3, '#ffffff');
-    else if (kind === 'iron') put('iron', HX[i], top, HY[i], yaw, 1.3, '#ffffff');
-    else if (kind === 'oil') for (let q = 0; q < 3; q++) put('derrick', HX[i] + (rnd(i, q) - .5) * R * .9, top, HY[i] + (rnd(i, q + 5) - .5) * R * .9, yaw, 1.1, '#ffffff');
-    else if (kind === 'rig') put('rig', HX[i], top, HY[i], yaw, 1.4, '#ffffff');
-    else if (kind === 'solar') { if (/Andasol|Gemasolar|Ivanpah/.test(s[1])) put('csp', HX[i], top, HY[i], 0, 1.4, '#ffffff'); else for (let q = 0; q < 3; q++) put('solar', HX[i] + (q - 1) * R * .05, top, HY[i] + (q - 1) * R * .5, 0, 1, '#ffffff'); }
-    else { const off = kind === 'owind', n = off ? 5 : 4; for (let q = 0; q < n; q++) { const a = q / n * Math.PI * 2 + rnd(i, 4), d = q ? R * .5 : 0, x = HX[i] + Math.cos(a) * d, z = HY[i] + Math.sin(a) * d;
-      put(off ? 'otower' : 'tower', x, top, z, 0, 1, '#ffffff'); blades.push([x, groundAt(x, z) + .8 * R, z - .035 * R, rnd(i, q + 11)]); } } }
-  for (const k in impMeshes) { const m = impMeshes[k]; m.count = cnt[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  for (const [i, { s, k }] of siteHex) { const [kind] = s, [y0, y1] = spanOf(s); if (t < y0 || (y1 && t > y1)) continue; const yaw = rnd(i, 2) * Math.PI * 2, x = HX[i], z = HY[i];
+    if (kind === 'coal') { put('coal', x, z, yaw, 1.25); if (t < 1990) WK.v_gab.add(x + 9, groundC(x + 9, z + 4) - .1, z + 4, .4, 5, 1.6, 1.5, col('#a8553a'), col('#5a5f66')); }
+    else if (kind === 'iron') put('iron', x, z, yaw, 1.15);
+    else if (kind === 'oil') for (let q = 0; q < 6; q++) put(t < 1932 ? 'derrick' : 'pump', x + (rnd(i, q) - .5) * R * 1.2, z + (rnd(i, q + 5) - .5) * R * 1.1, yaw, .75);
+    else if (kind === 'rig') put('rig', x, z, yaw, 1.05, SEA);
+    else if (kind === 'solar') { if (/Andasol|Gemasolar|Ivanpah/.test(s[1])) put('csp', x, z, 0, 1.1); else for (const [ox, oz] of [[-.32, -.28], [.34, -.24], [0, .34]]) put('solar', x + ox * R, z + oz * R, 0, .85); }
+    else { const off = kind === 'owind', n = off ? 7 : 6; for (let q = 0; q < n; q++) { const a = q / (n - 1) * Math.PI * 2 + rnd(i, 4), d = q ? R * .56 : 0, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d, y = off ? SEA : groundC(tx, tz); put(off ? 'otower' : 'tower', tx, tz, 0, .46, y); blades.push([tx, y + .8 * R * .46, tz + .03 * R * .46, rnd(i, q + 11), .46]); } } }
+  for (const k in WK) if (!/^(port|aero)/.test(k)) WK[k].end();
   requestRender();
 }
+// harbours: wooden jetties and sailing ships, then stone quays with steam cranes, then container gantries
+function placePorts(t) { if (!WK) return; for (const k of ['portA', 'portB', 'portC']) WK[k].begin(); const k = t < 1850 ? 'portA' : t < 1962 ? 'portB' : 'portC'; for (const [x, z, yaw, lg] of ports) { const s = .50 + lg * .15; WK[k].add(x, SEA + .15, z, yaw, s, s, s); } for (const k of ['portA', 'portB', 'portC']) WK[k].end(); }
 const spinQ = new THREE.Quaternion(), zAx = new THREE.Vector3(0, 0, 1);
 function updateBlades(time) { // the windmills turn slowly, the turbines faster
   if (!sailMesh || !sailMesh.visible) return;
-  sails.forEach(([x, y, z, ph], k) => { spinQ.setFromAxisAngle(zAx, time * .9 + ph * 6); tmpM.compose(tmpP.set(x, y, z), spinQ, tmpS.set(1, 1, 1)); sailMesh.setMatrixAt(k, tmpM); });
-  blades.forEach(([x, y, z, ph], k) => { spinQ.setFromAxisAngle(zAx, time * 2.2 + ph * 6); tmpM.compose(tmpP.set(x, y, z), spinQ, tmpS.set(1, 1, 1)); bladeMesh.setMatrixAt(k, tmpM); });
-  sailMesh.count = sails.length; bladeMesh.count = blades.length; sailMesh.instanceMatrix.needsUpdate = bladeMesh.instanceMatrix.needsUpdate = true;
+  sails.forEach(([x, y, z, ph, s], k) => { if (k >= 2400) return; spinQ.setFromAxisAngle(zAx, time * .9 + ph * 6); tmpM.compose(tmpP.set(x, y, z), spinQ, tmpS.setScalar(s)); sailMesh.setMatrixAt(k, tmpM); });
+  blades.forEach(([x, y, z, ph, s], k) => { if (k >= 800) return; spinQ.setFromAxisAngle(zAx, time * 2.2 + ph * 6); tmpM.compose(tmpP.set(x, y, z), spinQ, tmpS.setScalar(s)); bladeMesh.setMatrixAt(k, tmpM); });
+  sailMesh.count = Math.min(2400, sails.length); bladeMesh.count = Math.min(800, blades.length); sailMesh.instanceMatrix.needsUpdate = bladeMesh.instanceMatrix.needsUpdate = true;
 }
 // ---------- night: city lights from real populations and incomes ----------
 // Brightness = city size × how lit a city of that income was in that year: oil lamps and gas before 1880, then electric light
@@ -547,7 +543,7 @@ function updateBlades(time) { // the windmills turn slowly, the turbines faster
 function applyNight() {
   if (!hemi) return; const on = !!LAYERS.night;
   hemi.intensity = on ? 1.5 : 1.1; hemi.color.set(on ? '#5a78c0' : '#d8e8ff'); sun.intensity = on ? 0.55 : 2.2; sun.color.set(on ? '#8fa8ff' : '#fff0d6');
-  townU.uLit.value = on ? 1.6 : 0; scene.background.set(on ? '#03070e' : '#31526e'); scene.fog.color.set(on ? '#03070e' : '#31526e'); renderer.toneMappingExposure = on ? 1.25 : 1.05;
+  townU.uLit.value = on ? 1.05 : 0; wayU.uNt.value = on ? 1 : 0; scene.background.set(on ? '#03070e' : '#31526e'); scene.fog.color.set(on ? '#03070e' : '#31526e'); renderer.toneMappingExposure = on ? 1.25 : 1.05;
   document.body.classList.toggle('night3d', on);
 }
 function litFactor(t, gpc) {
@@ -590,12 +586,10 @@ function airportOf(C) { const real = typeof airportAt === 'function' ? airportAt
 let aptTop = false, aptYear = NaN, aptSig = '';
 function updateAirports(t) { if (TOP && !aptTop) { aptTop = true; APT.clear(); aptKey = ''; airKey = ''; } // heights are known once the terrain is built
   const yi = Math.floor(t); if (yi !== aptYear) { aptYear = yi; aptSig = typeof airportEraSig === 'function' ? airportEraSig(t) : ''; } // a city's airport can move with the years
-  if (!aptMesh) { const run = new THREE.BoxGeometry(R * 1.3, 0.25, R * 0.15), run2 = new THREE.BoxGeometry(R * 0.85, 0.24, R * 0.12).rotateY(0.9).translate(R * 0.15, 0, -R * 0.12), apron = new THREE.BoxGeometry(R * 0.36, 0.3, R * 0.24).translate(-R * 0.1, 0, R * 0.24); // two runways and an apron, in light concrete
-    aptMesh = new THREE.InstancedMesh(mergeGeometries([run, run2, apron]), new THREE.MeshStandardMaterial({ color: '#c4c8cc', roughness: 0.85 }), 300); aptMesh.receiveShadow = true; aptMesh.frustumCulled = false; scene.add(aptMesh); }
+  aptMesh = WK.aeroB;
   const open = []; AIR.forEach(([a, b], k) => { if (t >= airOpen(k)) for (const n of [a, b]) if (!open.includes(n)) open.push(n); });
-  const key = open.join('|') + (TOP ? 'T' : '') + aptSig; aptMesh.visible = !!LAYERS.air && open.length > 0; if (key === aptKey) return; aptKey = key; let n = 0;
-  for (const name of open) { const C = cityByName(name); if (!C || n >= 300) continue; const ap = airportOf(C); tmpM.compose(tmpP.set(ap.x, ap.g + 0.15, ap.z), tmpQ.setFromAxisAngle(UPV, ap.ang), tmpS.set(1, 1, 1)); aptMesh.setMatrixAt(n++, tmpM); }
-  aptMesh.count = n; aptMesh.instanceMatrix.needsUpdate = true; }
+  const key = open.join('|') + (TOP ? 'T' : '') + aptSig + (t < 1948); if (key === aptKey) return; aptKey = key; let n = 0; WK.aeroA.begin(); WK.aeroB.begin(); const ak = t < 1948 ? 'aeroA' : 'aeroB';
+  for (const name of open) { const C = cityByName(name); if (!C || n >= 300) continue; const ap = airportOf(C); n++; WK[ak].add(ap.x, Math.max(groundAt(ap.x, ap.z), SEA + .4) + .06, ap.z, ap.ang, 1, 1, 1); } WK.aeroA.end(); WK.aeroB.end(); }
 // ---------- power stations (WRI Global Power Plant Database + landmark stations) and schematic links to the cities they serve ----------
 const PW_KIND = { C: 'tower', N: 'nuke', G: 'stack', O: 'stack', B: 'stack', H: 'dam', W: 'wind', S: 'solar' };
 const PW_COL = { C: '#55575c', N: '#eceae4', G: '#b8bcc2', O: '#8a6d4a', B: '#7d8f4a', H: '#a7b0b6', W: '#f4f4f4', S: '#22334f' };
@@ -642,15 +636,16 @@ function updateBattles(t, time) {
   });
   btMesh.count = n; btRing.count = nr; btMesh.instanceMatrix.needsUpdate = true; btRing.instanceMatrix.needsUpdate = true; }
 // ---------- steam over cooling towers and smoke over a battle being fought: soft puffs that rise, swell and thin out ----------
-const pwEmit = []; let puffSteam = null, puffSmoke = null, puffFlash = null;
+const pwEmit = []; let puffSteam = null, puffSmoke = null, puffFlash = null, puffMill = null;
 function updatePuffs(t, time) {
   if (!puffSteam) { const geo = new THREE.IcosahedronGeometry(1, 1), mk = (c, o, n) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false }), n); m.count = 0; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); return m; };
-    puffSteam = mk('#f4f6f8', 0.5, 480); puffSmoke = mk('#4a4744', 0.55, 160); puffFlash = mk('#ffb347', 0.95, 40); }
+    puffSteam = mk('#f4f6f8', 0.5, 480); puffSmoke = mk('#4a4744', 0.55, 160); puffFlash = mk('#ffb347', 0.95, 40); puffMill = mk('#6a655f', 0.34, 480); }
   const dist = camera.position.distanceTo(controls.target), cx = controls.target.x, cz = controls.target.z, night = LAYERS.night ? 0.45 : 1; puffSteam.material.opacity = 0.5 * night;
   let n = 0; if (LAYERS.power && dist < 4200) { const reach = dist * 1.3; for (const [x, y, z, sz] of pwEmit) { if (n >= 476 || Math.abs(x - cx) > reach || Math.abs(z - cz) > reach) continue;
       for (let k = 0; k < 4; k++) { const ph = (time * 0.11 + k / 4 + (x * 0.013 + z * 0.007) % 1) % 1, s = sz * (0.45 + ph * 1.5) * (1 - ph * ph * 0.55); // rise, swell, then thin away
         tmpM.compose(tmpP.set(x + ph * sz * 2.4, y + ph * sz * 4.2, z + Math.sin(ph * 5 + k) * sz * 0.25), tmpQ.identity(), tmpS.set(s, s * 0.8, s)); puffSteam.setMatrixAt(n++, tmpM); } } }
   puffSteam.count = n; puffSteam.instanceMatrix.needsUpdate = true;
+  { let m = 0; if (dist < 1500 && landShow) { const reach = dist * 1.2 + 80; for (const [x, y, z, sz] of smoke) { if (m >= 474 || Math.abs(x - cx) > reach || Math.abs(z - cz) > reach) continue; for (let k = 0; k < 6; k++) { const ph = (time * .10 + k / 6 + (x * .013 + z * .007) % 1 + 1) % 1, s = sz * (.22 + ph * 1.15) * (1 - ph * ph * .55); tmpM.compose(tmpP.set(x + ph * sz * 4.6, y + ph * sz * 4.6 - ph * ph * 1.4, z + Math.sin(ph * 5 + k) * .3), tmpQ.identity(), tmpS.set(s, s * .85, s)); puffMill.setMatrixAt(m++, tmpM); } } } puffMill.count = m; puffMill.instanceMatrix.needsUpdate = true; if (m) n = 1; }
   let ns = 0, nf = 0; if (LAYERS.battles && typeof BATTLES !== 'undefined' && dist < 6000) for (const b of BATTLES) { const age = t - b[1]; if (age < 0 || age >= 1.5 || ns >= 152) continue; // the year it is fought
       const [x, z] = projectLL(b[3], b[2]), j = pickHex(x, z), g = Math.max(0, groundAt(x, z)), h = hashStr(b[0]);
       for (let k = 0; k < 8; k++) { const a = (h % 628) / 100 + k * 2.4, rr = R * (0.25 + (k % 3) * 0.18), ph = (time * 0.16 + k / 8) % 1, s = R * (0.1 + ph * 0.3) * (1 - ph * 0.4);
@@ -664,31 +659,31 @@ window.powerCounts = t => { if (typeof POWER === 'undefined') return { n: 0, gw:
 function updateTransport(time) {
   if (!trainMesh) return; const t = view.year; updateBattles(t, time); updatePuffs(t, time); if (railPaths) retime(); updateRailLines(t); updateRouteLines(t); for (const m of flowMats) m.uniforms.uT.value = time;
   const dist = camera.position.distanceTo(controls.target), near = dist < 4500; // small traffic is only drawn when close enough to see it
-  trainMesh.visible = hsrMesh.visible = !!LAYERS.rail; if (aptMesh) aptMesh.visible = !!LAYERS.air; [wagonMesh, carMesh, truckMesh].forEach(m => m.visible = !!LAYERS.road && near); planeMesh.visible = propMesh.visible = !!LAYERS.air;
-  [shipSail, shipSteam, shipBox].forEach(m => m && (m.visible = !!LAYERS.sea));
-  const Y = new THREE.Vector3(0, 1, 0), size = R * 1.0, tsz = R * Math.max(.4, Math.min(.85, dist / 3600)); // trains shrink as you come closer
+  trainMesh.visible = hsrMesh.visible = !!LAYERS.rail; [wagonMesh, carMesh, truckMesh].forEach(m => m.visible = !!LAYERS.road && near); planeMesh.visible = propMesh.visible = !!LAYERS.air;
+  [shipSail, shipSteam, shipBox, shipTank, wakeMesh].forEach(m => m && (m.visible = !!LAYERS.sea)); if (wakeMesh) wakeMesh.visible = wakeMesh.visible && dist < 3600; { const g = t < 1950 ? VH_.steam : t < 1985 ? VH_.diesel : VH_.emu; if (trainMesh.geometry !== g) trainMesh.geometry = g; const c = t < 1928 ? VH_.oldcar : VH_.car; if (carMesh.geometry !== c) carMesh.geometry = c; const p = t < 1934 ? VH_.biplane : VH_.prop; if (propMesh.geometry !== p) propMesh.geometry = p; } const cullR = dist < 2400 ? dist * 1.5 + 220 : 1e9, tgx = controls.target.x, tgz = controls.target.z, seen = (x, z) => Math.abs(x - tgx) < cullR && Math.abs(z - tgz) < cullR;
+  const Y = new THREE.Vector3(0, 1, 0), size = R * Math.max(.33, Math.min(1, dist / 2600)), tsz = R * Math.max(.26, Math.min(.85, dist / 3600)), uw = wayU.uW.value; // trains and cars shrink with their tracks as you come closer
   // trains: steam (dark), then diesel and electric liveries, then high-speed trains on their own lines
-  const liv = t < 1950 ? ['#4a4d57', '#7a3528', '#35624a'] : t < 1985 ? ['#8a2b22', '#2a5d8f', '#4c5b2f', '#b8860b'] : ['#c9ccd2', '#1f5fa8', '#b03a2e', '#e8e8e8'];
+  const liv = t < 1950 ? ['#a8342a', '#2f6e4c', '#9a6a36', '#7a2f3a'] : t < 1985 ? ['#8a2b22', '#2a5d8f', '#4c5b2f', '#b8860b'] : ['#c9ccd2', '#1f5fa8', '#b03a2e', '#e8e8e8'];
   let n = 0, h = 0;
   for (const [k, r] of railPaths.entries()) { if (t < r.y0 || !LAYERS.rail) continue;
     const per = r.hsr ? 3 : t < 1870 ? 1 : t < 1920 ? 2 : 3, sp = R * (r.hsr ? 4.2 : t < 1900 ? .8 : t < 1960 ? 1.3 : 2);
     for (let q = 0; q < per; q++) { const back = (k + q) % 2, u = (time * sp / r.len + k * .29 + q / per) % 1, d = (back ? 1 - u : u) * r.len, [x, z, y, ang] = along(r, d);
-      if (q === 0 && follow && follow.kind === 'rail' && follow.r === r) { follow.pos.set(x, y, z); follow.has = true; }
+      if (q === 0 && follow && follow.kind === 'rail' && follow.r === r) { follow.pos.set(x, y, z); follow.has = true; } if (!seen(x, z)) continue;
       tmpM.compose(tmpP.set(x, y + .25, z), tmpQ.setFromAxisAngle(Y, ang + (back ? Math.PI : 0)), tmpS.set(tsz, tsz, tsz));
-      if (r.hsr) { if (h < 200) hsrMesh.setMatrixAt(h++, tmpM); } else if (n < 700) { trainMesh.setMatrixAt(n, tmpM); trainMesh.setColorAt(n, tmpC.set(liv[(k + q) % liv.length])); n++; } } }
-  trainMesh.count = n; hsrMesh.count = h; trainMesh.instanceMatrix.needsUpdate = hsrMesh.instanceMatrix.needsUpdate = true; if (trainMesh.instanceColor) trainMesh.instanceColor.needsUpdate = true;
+      if (r.hsr) { if (h < 200) { hsrMesh.setColorAt(h, LINER[k % 4]); hsrMesh.setMatrixAt(h++, tmpM); } } else if (n < 700) { trainMesh.setMatrixAt(n, tmpM); trainMesh.setColorAt(n, tmpC.set(liv[(k + q) % liv.length])); n++; } } }
+  trainMesh.count = n; hsrMesh.count = h; trainMesh.instanceMatrix.needsUpdate = hsrMesh.instanceMatrix.needsUpdate = true; if (hsrMesh.instanceColor) hsrMesh.instanceColor.needsUpdate = true; if (trainMesh.instanceColor) trainMesh.instanceColor.needsUpdate = true;
   // road traffic: wagons and coaches, then cars and lorries; motorways busiest
   let w = 0, c = 0, tr = 0;
   if (LAYERS.road && near) for (const [k, r] of roadPaths.entries()) { if (!roadOn(r, t)) continue;
     const motor = t >= 1910 && r.kind !== 'trail' || t >= 1930, cars = !motor ? 0 : r.kind === 'motorway' ? (t >= 1980 ? 7 : 4) : t >= 1950 ? 3 : 2, trucks = !motor ? 0 : r.kind === 'motorway' ? (t >= 1980 ? 3 : 2) : 1, wag = motor ? 0 : t < 1800 ? 1 : 2;
     const sp = R * (motor ? (r.kind === 'motorway' ? 2.6 : 1.6) : .35), tot = cars + trucks + wag;
-    for (let q = 0; q < tot; q++) { const back = q % 2, u = (time * sp * (1 + (q % 3) * .08) / r.len + k * .41 + q / tot) % 1, d = (back ? 1 - u : u) * r.len, [x, z, y, ang] = along(r, d), a = ang + (back ? Math.PI : 0), lane = R * (r.kind === 'motorway' ? .07 : .035);
+    for (let q = 0; q < tot; q++) { const back = q % 2, u = (time * sp * (1 + (q % 3) * .08) / r.len + k * .41 + q / tot) % 1, d = (back ? 1 - u : u) * r.len, [x, z, y, ang] = along(r, d), a = ang + (back ? Math.PI : 0), lane = R * uw * (r.kind === 'motorway' ? .15 * (q % 3 ? .31 : .70) : (r.kind === 'road' ? .085 : .07) * .45);
       tmpM.compose(tmpP.set(x + Math.sin(a) * lane, y + .2, z + Math.cos(a) * lane), tmpQ.setFromAxisAngle(Y, a), tmpS.set(size, size, size));
       if (follow && follow.kind === 'road' && follow.r === r && q === (cars ? wag + trucks : 0)) { follow.pos.set(x + Math.sin(a) * lane, y, z + Math.cos(a) * lane); follow.has = true; follow.veh = cars ? 'car' : 'wagon'; }
-      if (q < wag) { if (w < 600) wagonMesh.setMatrixAt(w++, tmpM); } else if (q < wag + trucks) { if (tr < 1400) truckMesh.setMatrixAt(tr++, tmpM); } else if (c < 3200) carMesh.setMatrixAt(c++, tmpM); } }
-  wagonMesh.count = w; carMesh.count = c; truckMesh.count = tr; [wagonMesh, carMesh, truckMesh].forEach(m => m.instanceMatrix.needsUpdate = true);
+      if (!seen(x, z)) continue; if (q < wag) { if (w < 600) wagonMesh.setMatrixAt(w++, tmpM); } else if (q < wag + trucks) { if (tr < 1400) { truckMesh.setColorAt(tr, LORRY[(k + q) % 5]); truckMesh.setMatrixAt(tr++, tmpM); } } else if (c < 3200) { carMesh.setColorAt(c, CARS[(k * 3 + q * 7) % 10]); carMesh.setMatrixAt(c++, tmpM); } } }
+  wagonMesh.count = w; carMesh.count = c; truckMesh.count = tr; [wagonMesh, carMesh, truckMesh].forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
   // aircraft: biplanes and propeller airliners, then jets; more of them every decade
-  const zf = Math.max(0.22, Math.min(1, dist / 3600)); // aircraft shrink as you zoom in, so they never swamp the map
+  const zf = Math.max(0.14, Math.min(1, dist / 3600)); // aircraft shrink as you zoom in, so they never swamp the map
   let m = 0, pr = 0; const jet = t >= 1958, perR = t < 1958 ? 1 : t < 1980 ? 2 : t < 2000 ? 3 : 4;
   updateAirports(t); updatePower(t);
   if (LAYERS.air) for (const [k, [a, b, y0]] of AIR.entries()) { if (t < airOpen(k)) continue; const C1 = cityByName(a), C2 = cityByName(b); if (!C1 || !C2) continue; const A = airportOf(C1), B = airportOf(C2);
@@ -763,7 +758,11 @@ function frame(now) {
   const sc = sun.shadow.camera; if (sc.right !== box) { sc.left = -box; sc.right = box; sc.top = box; sc.bottom = -box; sc.near = 1; sc.far = box * 4; sc.updateProjectionMatrix(); }
   scene.fog.near = dist * 1.4; scene.fog.far = dist * 4.5;
   { const k = sun.target.position.x + ':' + sun.target.position.z + ':' + box; if (k !== shKey || ++shN > 5) { shKey = k; shN = 0; renderer.shadowMap.needsUpdate = true; } } // shadows are redrawn when the view moves, otherwise a few times a second
-  tickTerrain(LAND, now / 1000, dist, !!LAYERS.night, sunDir.copy(sun.position).sub(sun.target.position));
+  wayU.uW.value = Math.max(.42, Math.min(1.3, .32 + dist / 3700)); wayU.uT.value = now / 1000 % 3600;
+  if (TW) { const nh = dist < 3300, sh = dist < 1700; for (const k in TW) { const hs = HOUSES.includes(k), tow = k === 'tower' || k === 'step' || k === 'taper' || k === 'slab'; TW[k].show(tow ? dist < 7500 : hs ? nh : dist < 4300); TW[k].cast(tow ? dist < 4300 : sh || !hs && dist < 2600); }
+    for (const k in WK) { const v = k[0] === 'v' && k[1] === '_', big = /tower|rig|solar|csp|coal|iron|pump|derrick/.test(k); WK[k].show(k.startsWith('port') ? dist < 4600 : k.startsWith('aero') ? !!LAYERS.air && dist < 4600 : landShow && dist < (v ? 1900 : big ? 5200 : 2500)); if (k !== 'solar') WK[k].cast(dist < 1700 || big && dist < 3000); } if (sailMesh) sailMesh.visible = landShow && dist < 2500; }
+  if (!LAYERS.night) { const h = Math.max(0, Math.min(1, (dist - 500) / 4500)), q = 1 - (1 - h) * (1 - h); scene.background.set('#9dbacb').lerp(tmpC.set('#31526e'), q); scene.fog.color.copy(scene.background); townU.uSky.value.set('#bcd4e6'); }
+  tickWonders(now / 1000, dist); tickTerrain(LAND, now / 1000, dist, !!LAYERS.night, sunDir.copy(sun.position).sub(sun.target.position));
   renderer.render(scene, camera);
   if (needs) { updateLabels(); needs = false; }
 }
@@ -782,12 +781,16 @@ function landHit(ray) {
 function pick(e) {
   const r = glCanvas.getBoundingClientRect(), m = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   const rc = new THREE.Raycaster(); rc.setFromCamera(m, camera);
-  const hit = rc.intersectObjects([cityMesh, wonderMesh], false)[0], g = landHit(rc.ray), first = hit && (!g || hit.distance < g[2] + R * .3);
+  // a wonder: its medallion from far off, its model close to
+  { let bw = null, bd = 13; if (wPins.visible) for (const u of wSpots) { tmpP.set(u.x, u.y + u.top + 5, u.z).project(camera); if (tmpP.z > 1) continue; const d = Math.hypot((tmpP.x - m.x) * r.width / 2, (tmpP.y - m.y) * r.height / 2); if (d < bd) { bd = d; bw = u; } }
+    if (!bw && camera.position.distanceTo(controls.target) < WNEAR * 1.3) { const near = wGroup.children.filter(o => rc.ray.distanceToPoint(tmpP.set(o.userData.u.x, o.userData.u.y + o.userData.u.top / 2, o.userData.u.z)) < o.userData.u.rad + o.userData.u.top * .6), h = rc.intersectObjects(near, false)[0]; if (h) bw = h.object.userData.u; }
+    if (bw) { view.sel = bw.h; showWonder(bw.w); update(); return; } }
+  const hit = camera.position.distanceTo(controls.target) < 2600 ? rc.intersectObjects(Object.values(TW).flatMap(f => f.meshes()), false)[0] : null, g = landHit(rc.ray), first = hit && (!g || hit.distance < g[2] + R * .3);
   const hx = first ? pickHex(hit.point.x, hit.point.z) : g ? pickHex(g[0], g[1]) : -1;
   if (hx < 0 || (!first && TER[hx] === 0)) return;
   const w = WONDERS.find(wd => wonderOwner(wd, view.year) && pickHex(...wonderXY(wd)) === hx);
   view.sel = hx;
-  if (first && hit.object === wonderMesh && w) showWonder(w); else if (CHEX[hx] && cityPop(CHEX[hx], view.year) > 0) showCity(CHEX[hx]); else showHex(hx);
+  if (w && !(CHEX[hx] && cityPop(CHEX[hx], view.year) > 0)) showWonder(w); else if (CHEX[hx] && cityPop(CHEX[hx], view.year) > 0) showCity(CHEX[hx]); else showHex(hx);
   update();
 }
 
@@ -834,7 +837,7 @@ function glide(x, z, dist, ms, turn = 0) { if (!active) return Promise.resolve()
   return new Promise(res => { (function st(now) { const u = Math.min(1, (now - s0) / ms), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2, lift = Math.sin(Math.PI * u) * Math.max(0, Math.min(1, t0.distanceTo(t1) / 4000)) * 0.6;
     controls.target.lerpVectors(t0, t1, e); const d = Math.exp(Math.log(d0) * (1 - e) + Math.log(dist) * e) * (1 + lift), dir = dir0.clone().lerp(dir1, e).normalize();
     camera.position.copy(controls.target).addScaledVector(dir, d); controls.update(); needs = true; if (u < 1 && active) requestAnimationFrame(st); else res(); })(performance.now()); }); }
-window.V3 = { enter, exit, update, sync, flyTo, intro, glide, ride, get center() { return active ? [controls.target.x, controls.target.z] : null; }, get riding() { return follow ? follow.kind : null; }, _ride: () => follow && [follow.pos.toArray(), controls.target.toArray(), camera.position.distanceTo(controls.target)], get active() { return active; }, _lanes: () => (ensureLanes(), lanePaths.map(l => l.pts.length)), _look: (x, z, d) => { controls.target.set(x, 0, z); camera.position.set(x - d * .3, d * .8, z + d * .6); controls.update(); needs = true; }, _rails: () => (ensureRails(), railPaths.length), _wp: (a, b) => { const p = waterPath(a, b); return p ? p.length : null; }, _cam: () => [camera.position.toArray(), controls.target.toArray()], _perf: (n = 60) => { const t0 = performance.now(); for (let k = 0; k < n; k++) { updateShips(k * .05); updateTransport(k * .05); } return { ms: (performance.now() - t0) / n, trains: trainMesh.count + hsrMesh.count, cars: carMesh.count + truckMesh.count + wagonMesh.count, planes: planeMesh.count + propMesh.count, ships: [shipSail, shipSteam, shipBox].reduce((a, m) => a + m.count, 0) }; } };
+window.V3 = { stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }), enter, exit, update, sync, flyTo, intro, glide, ride, get center() { return active ? [controls.target.x, controls.target.z] : null; }, get riding() { return follow ? follow.kind : null; }, _ride: () => follow && [follow.pos.toArray(), controls.target.toArray(), camera.position.distanceTo(controls.target)], get active() { return active; }, _lanes: () => (ensureLanes(), lanePaths.map(l => l.pts.length)), _look: (x, z, d) => { controls.target.set(x, 0, z); camera.position.set(x - d * .3, d * .8, z + d * .6); controls.update(); needs = true; }, _rails: () => (ensureRails(), railPaths.length), _wp: (a, b) => { const p = waterPath(a, b); return p ? p.length : null; }, _cam: () => [camera.position.toArray(), controls.target.toArray()], _perf: (n = 60) => { const t0 = performance.now(); for (let k = 0; k < n; k++) { updateShips(k * .05); updateTransport(k * .05); } return { ms: (performance.now() - t0) / n, trains: trainMesh.count + hsrMesh.count, cars: carMesh.count + truckMesh.count + wagonMesh.count, planes: planeMesh.count + propMesh.count, ships: [shipSail, shipSteam, shipBox].reduce((a, m) => a + m.count, 0) }; } };
 // WebGL can be missing (blocked graphics drivers, old devices): then the game stays on its 2D map and the 3D button is switched off
 const HAS_GL = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } })();
 window.HAS_GL = HAS_GL;

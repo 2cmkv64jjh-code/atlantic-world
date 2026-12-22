@@ -488,9 +488,9 @@ function renderBase() {
 }
 let drawPending = false;
 // the map's look ages with the year: engraved sepia in the 1700s, ink-and-colour atlas in the 1800s, clean modern cartography, a cool projected-future tint after 2025
-function eraStyle(y) { const sep = Math.max(0, Math.min(0.55, (1880 - y) / 330)), fut = Math.max(0, Math.min(1, (y - 2025) / 30));
+function eraStyle(y) { const sep = Math.max(0, Math.min(0.15, (1850 - y) / 1000)), fut = Math.max(0, Math.min(1, (y - 2025) / 30));
   const b = document.body.style; b.setProperty('--map-filter', `sepia(${sep.toFixed(3)}) saturate(${(1 - sep * 0.35 + fut * 0.1).toFixed(3)}) contrast(${(1 + fut * 0.06).toFixed(3)})`);
-  b.setProperty('--vig', (0.08 + sep * 0.55).toFixed(3)); b.setProperty('--fut', (fut * 0.5).toFixed(3)); }
+  b.setProperty('--vig', (0.08 + sep * 0.8).toFixed(3)); b.setProperty('--fut', (fut * 0.5).toFixed(3)); }
 function draw() { eraStyle(view.year); if (view.is3D && window.V3) { V3.update(); return; } if (drawPending) return; drawPending = true; requestAnimationFrame(() => { drawPending = false; drawNow(); }); }
 function drawNow() {
   if (!G) return; if (view.is3D && window.V3) { V3.update(); return; }
