@@ -22,7 +22,7 @@ const ridge = v => { const r = 1 - Math.abs(2 * v - 1); return r * r; };
 function peaks(x, z) { // 0..1 ridged relief in world units
   const s = 1 / R; let h = ridge(vn(x * s * .55 + 7, z * s * .55 + 3)) * .55; h += ridge(vn(x * s * 1.25 + 31, z * s * 1.25 + 17)) * .3 * (.4 + h); h += vn(x * s * 3.1, z * s * 3.1) * .15; return Math.min(1, h * 1.25); }
 let noiseTex = null;
-function makeNoise() { // tileable: R soft clouds, G finer clouds, B ridges, A speckle
+export function makeNoise() { // tileable: R soft clouds, G finer clouds, B ridges, A speckle
   if (noiseTex) return noiseTex; const n = 256, d = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / n, v = y / n; let a = 0, b = 0, c = 0, w = .5;
     for (let o = 0, f = 4; o < 5; o++, f *= 2, w *= .5) { a += vn(u * f, v * f, f) * w; b += vn(u * f * 2 + 40, v * f * 2 + 9, f * 2) * w; if (o < 4) c += ridge(vn(u * f + 90, v * f + 60, f)) * w; }
