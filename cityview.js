@@ -54,7 +54,7 @@ function detail(m) { const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, rr
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uNz; uniform float uSett, uSnow, uAut; varying vec3 vDw, vDn;').replace('#include <color_fragment>', `#include <color_fragment>
 { vec3 n = normalize(vDn), p = vDw; float up = abs(n.y), dz = length(cameraPosition - p), nr = 1. - smoothstep(25., 160., dz); vec3 c = diffuseColor.rgb; float gn = c.g - max(c.r, c.b), hi = max(c.r, max(c.g, c.b));
   vec2 q = up > .92 ? p.xz : vec2(abs(n.x) > abs(n.z) ? p.z : p.x, p.y); vec4 a = texture2D(uNz, q * .013), b = texture2D(uNz, q * .11 + .4), e = texture2D(uNz, q * .9); if (gn > .025) c *= vec3(1.06, .97, .80); c *= .84 + .30 * a.g; c *= mix(1., .82 + .36 * b.g, .4 + .6 * nr);
-  if (gn > .025) { if (up < .92 || p.y > 1.4) { vec2 lp = vec2(p.x * .8 + p.z * .6, p.y + p.z * .25 - p.x * .2); float l1 = texture2D(uNz, lp * .040).a, l2 = texture2D(uNz, lp.yx * .017 + .37).a, l3 = texture2D(uNz, lp * .071 + .11).a, lk = 1. - smoothstep(30., 170., dz); c *= mix(1., (.46 + .84 * smoothstep(.34, .62, l1)) * (.68 + .62 * smoothstep(.32, .66, l2)) * (.86 + .28 * l3), lk); } c *= mix(1., .70 + .62 * e.a, .85 * nr); c = mix(c, c * vec3(1.24, 1.06, .72), smoothstep(.45, .75, b.r) * .5); if (up > .92) { float bl = texture2D(uNz, p.xz * vec2(1.7, 1.1)).a; c *= mix(1., .72 + .56 * bl, nr); } }
+  if (gn > .025) { if (up < .92 || p.y > 1.4) { vec2 lp = vec2(p.x * .8 + p.z * .6, p.y + p.z * .25 - p.x * .2); float l1 = texture2D(uNz, lp * .078).a, l2 = texture2D(uNz, lp.yx * .036 + .37).a, l3 = texture2D(uNz, lp * .15 + .11).a, lk = 1. - smoothstep(30., 170., dz); c *= mix(1., (.46 + .84 * smoothstep(.34, .62, l1)) * (.68 + .62 * smoothstep(.32, .66, l2)) * (.86 + .28 * l3), lk); } c *= mix(1., .70 + .62 * e.a, .85 * nr); c = mix(c, c * vec3(1.24, 1.06, .72), smoothstep(.45, .75, b.r) * .5); if (up > .92) { float bl = texture2D(uNz, p.xz * vec2(1.7, 1.1)).a; c *= mix(1., .72 + .56 * bl, nr); } }
   else if (up > .92 && p.y < 1.2) { if (uSett > .5) { vec2 s = p.xz / vec2(.46, .30); s.x += .5 * mod(floor(s.y), 2.); vec2 f = abs(fract(s) - .5), w = fwidth(s); float j = max(smoothstep(.36, .47, f.x), smoothstep(.34, .47, f.y)) * (1. - smoothstep(.3, .9, max(w.x, w.y))); float h = fract(sin(dot(floor(s), vec2(12.9, 78.2))) * 43758.5); c *= mix(1., (.84 + .30 * h) * (1. - .42 * j), step(.0, 1.)); } else { if (hi > .30) { vec2 s = p.xz / 1.25, f = abs(fract(s) - .5), w = fwidth(s); float j = max(smoothstep(.465, .495, f.x), smoothstep(.465, .495, f.y)) * (1. - smoothstep(.12, .5, max(w.x, w.y))), h = fract(sin(dot(floor(s), vec2(12.9, 78.2))) * 43758.5); c *= (1. - .34 * j) * mix(1., .93 + .12 * h, 1. - smoothstep(.2, .7, max(w.x, w.y))); } c *= mix(1., .86 + .28 * e.a, nr); float cr = smoothstep(.93, .99, texture2D(uNz, p.xz * .05).b); c *= 1. - .3 * cr * nr; } }
   else if (up > .28 && up < .92 && p.y > 3.) { float row = p.y / .42 / max(.3, sqrt(1. - up * up)) * .55, w = fwidth(row), al = abs(n.x) > abs(n.z) ? p.z : p.x; float t = fract(row), id = fract(sin(dot(floor(vec2(al / .8 + .5 * mod(floor(row), 2.), row)), vec2(12.9, 78.2))) * 43758.5); c *= mix(1., (.80 + .32 * id) * (.70 + .42 * smoothstep(0., .35, t)), 1. - smoothstep(.25, .8, w)); }
   else c *= mix(1., .90 + .2 * e.a, nr * .7);
@@ -1219,6 +1219,15 @@ function horizonRange(site, seed) {
   const at = (i, j) => H[Math.max(0, Math.min(ND, j)) * (NA + 1) + Math.max(0, Math.min(NA, i))]; for (let j = 0; j <= ND; j++) for (let i = 0; i <= NA; i++) { const h = at(i, j), sl = Math.abs(at(i + 1, j) - at(i - 1, j)) / 200 + Math.abs(at(i, j + 1) - at(i, j - 1)) / 320, k = h / Hm; c.copy(gr).lerp(rock, Math.max(0, Math.min(1, k * 1.7 + sl * .35 - .45))); const line = site.mtn.e > 2600 ? .52 : site.lat > 55 ? .6 : 2; if (k > line) c.lerp(sn, Math.min(1, (k - line) * 8) * Math.max(.25, 1 - sl * .45)); const q = .9 + rm() * .16; col.push(c.r * q, c.g * q, c.b * q); }
   for (let j = 0; j < ND; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, b = a + 1, e = a + NA + 1, f = e + 1; idx.push(a, b, e, b, f, e); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); }
+// Some map points lie in the water or in a nature reserve: the old town's own place, or else the nearest good built-up ground, is the centre instead.
+const TOWN = { Singapore: [1.2870, 103.8515], Stockholm: [59.3260, 18.0690], Copenhagen: [55.6790, 12.5760], 'Quebec City': [46.8130, -71.2140], Halifax: [44.6470, -63.5760], Miami: [25.7760, -80.1960], Toronto: [43.6510, -79.3800], Venice: [45.4375, 12.3330], Charleston: [32.7790, -79.9330], 'Le Havre': [49.4950, .1090], Reykjavik: [64.1470, -21.9350], Trondheim: [63.4300, 10.3950], Mombasa: [-4.0600, 39.6750], Kochi: [9.9660, 76.2600], Medan: [3.5890, 98.6740] }, CENTRE = {};
+function centreOf(n, geo) { if (CENTRE[n] !== undefined) return CENTRE[n];
+  const odd = (polys, x, y) => polys.some(poly => { let c = false; for (const r of poly) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y) && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; });
+  const land = (x, y) => (!geo.coastal || odd(geo.land, x, y)) && !odd(geo.lakes, x, y), urb = (x, y) => !geo.urban.length || odd(geo.urban, x, y), R = geo.R, sc = (cx, cy, rad, f) => { let l = 0; for (let a = 0; a < 12; a++) for (const q of [.3, .65, 1]) if (f(cx + Math.cos(a * .5236) * rad * q, cy + Math.sin(a * .5236) * rad * q)) l++; return l / 36; };
+  const t = TOWN[n], X = t && geo.lat != null ? (t[1] - geo.lon) * Math.cos(geo.lat * Math.PI / 180) * 111320 : 0, Y = t && geo.lat != null ? (t[0] - geo.lat) * 110540 : 0;
+  if (land(X, Y) && sc(X, Y, R * .14, land) >= .5 && (t || sc(X, Y, R * .16, urb) >= .4)) return (CENTRE[n] = X || Y ? [X, Y] : null);
+  let best = null, bs = -9; for (let q = 1; q <= 12; q++) for (let a = 0; a < 24; a++) { const d = R * .08 * q, x = X + Math.cos(a * .2618) * d, y = Y + Math.sin(a * .2618) * d; if (!land(x, y)) continue; const v = sc(x, y, R * .16, land) * 1.1 + sc(x, y, R * .20, urb) * 1.2 + sc(x, y, R * .45, land) * .3 - d / R * .55; if (v > bs) { bs = v; best = [x, y]; } }
+  return (CENTRE[n] = best); }
 function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
   const geo = GEO[c.n], popRef = Math.max(1, c.p[7]);
   const out = { theta: null };
@@ -1232,10 +1241,10 @@ function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
   const Rreal = LOCK ? LOCK.Rreal : RrealY, RcW = LOCK ? LOCK.Rc : Rc;
   // fisheye mapping: near true scale at the centre, the outer metro compressed so the whole city fits
   const r0 = Rreal * 0.1, LN = Math.log(1 + Rreal / r0), f = r => RcW * Math.log(1 + r / r0) / LN, fd = r => RcW / (LN * (r0 + r));
-  const warp = (xr, yr) => { const rr = Math.hypot(xr, yr); if (rr < 1e-6) return [0, 0]; const q = f(rr) / rr; return [xr * q, -yr * q]; };
+  const OFF = LOCK ? LOCK.off : extra.off, ox = OFF ? OFF[0] : 0, oy = OFF ? OFF[1] : 0, warp = (xr, yr) => { xr -= ox; yr -= oy; const rr = Math.hypot(xr, yr); if (rr < 1e-6) return [0, 0]; const q = f(rr) / rr; return [xr * q, -yr * q]; };
   const S = Math.min(9000, Math.max(RcW * 3, f(geo.W))), N = 2048;
   if (LOCK) Rc = Math.max(40, f(RrealY)); out.RcEff = Rc; // this year's city, measured in the borrowed projection
-  out.k = fd(0); out.S = S; out.Rreal = Rreal; out.warp = warp; out.scaleAt = rr => fd(rr);
+  out.k = fd(0); out.S = S; out.Rreal = Rreal; out.warp = warp; out.off = [ox, oy]; out.unwarp = (x, z) => { const R2 = Math.hypot(x, z); if (R2 < 1e-6) return [ox, oy]; const q = r0 * (Math.exp(R2 * LN / RcW) - 1) / R2; return [x * q + ox, -z * q + oy]; }; out.scaleAt = rr => fd(rr);
   const P = (xr, yr) => { const [x, z] = warp(xr, yr); return [(x + S) / (2 * S) * N, (z + S) / (2 * S) * N]; };
   const ll = (la, lo) => [(lo - (geo.lon ?? lo)) * Math.cos((geo.lat ?? la) * Math.PI / 180) * 111320, (la - (geo.lat ?? la)) * 110540]; out.ll = (la, lo) => warp(...ll(la, lo));
   let plan = planShapes(c.n, y, warp, fd, ll, Rc);
@@ -1253,7 +1262,7 @@ function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
   g.fillStyle = geo.coastal ? '#000' : '#fff'; g.fillRect(0, 0, N, N);
   if (geo.coastal) { g.fillStyle = '#fff'; for (const poly of geo.land) { g.beginPath(); for (const ring of poly) path(g, ring); g.fill('evenodd'); } }
   // beyond the data window: the coast runs on with bays and headlands, narrow inlets close, rivers keep winding
-  const fW = f(geo.W) * 0.97, farS = seedOf(c.n) % 997, vn = (x, y2) => { const X = Math.floor(x), Y = Math.floor(y2), u = x - X, v = y2 - Y, hh = (a, b) => { const q = Math.sin(a * 127.1 + b * 311.7 + farS) * 43758.5453; return q - Math.floor(q); }, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return (hh(X, Y) * (1 - su) + hh(X + 1, Y) * su) * (1 - sv) + (hh(X, Y + 1) * (1 - su) + hh(X + 1, Y + 1) * su) * sv; };
+  const fW = f(Math.max(geo.W * .35, geo.W - Math.max(Math.abs(ox), Math.abs(oy)))) * 0.97, farS = seedOf(c.n) % 997, vn = (x, y2) => { const X = Math.floor(x), Y = Math.floor(y2), u = x - X, v = y2 - Y, hh = (a, b) => { const q = Math.sin(a * 127.1 + b * 311.7 + farS) * 43758.5453; return q - Math.floor(q); }, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return (hh(X, Y) * (1 - su) + hh(X + 1, Y) * su) * (1 - sv) + (hh(X, Y + 1) * (1 - su) + hh(X + 1, Y + 1) * su) * sv; };
   let farSea = null;
   if (geo.coastal) { const im = g.getImageData(0, 0, N, N).data, cxp = N / 2, rpx = Math.min(N * .497, fW / (2 * S) * N), n = 720, pre = new Float32Array(n * 3 + 1);
     for (let i = 0; i < n * 3; i++) { const a = (i % n) / n * 6.28319, px = Math.round(cxp + Math.cos(a) * rpx), py = Math.round(cxp + Math.sin(a) * rpx); pre[i + 1] = pre[i] + (im[(Math.min(N - 1, py) * N + Math.min(N - 1, px)) * 4] > 128 ? 0 : 1); }
@@ -1266,7 +1275,7 @@ function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
   g.fillStyle = '#000'; for (const poly of geo.lakes) { g.beginPath(); for (const ring of poly) path(g, ring); g.fill('evenodd'); }
   const rivers = [];
   g.strokeStyle = '#000'; g.lineCap = g.lineJoin = 'round';
-  for (const rv of geo.rivers) { const sw = rv[0], rank = rv[1], realW = 70 + sw * 320; let rmin = 1e12; for (let i = 2; i < rv.length; i += 2) rmin = Math.min(rmin, Math.hypot(rv[i], rv[i + 1]));
+  for (const rv of geo.rivers) { const sw = rv[0], rank = rv[1], realW = 70 + sw * 320; let rmin = 1e12; for (let i = 2; i < rv.length; i += 2) rmin = Math.min(rmin, Math.hypot(rv[i] - ox, rv[i + 1] - oy));
     const sceneW = Math.max(realW * fd(rmin), 16 + Math.max(0, 9 - rank) * 3.2);
     g.lineWidth = Math.max(1.6, sceneW / (2 * S) * N); g.beginPath(); for (let i = 2; i < rv.length; i += 2) { const [px, py] = P(rv[i], rv[i + 1]); i > 2 ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke();
     const pts = []; for (let i = 2; i < rv.length; i += 2) { const a = rv[i], b = rv[i + 1], c2 = i + 2 < rv.length ? [rv[i + 2], rv[i + 3]] : null; pts.push(warp(a, b)); if (c2) for (let t = 1; t < 4; t++) pts.push(warp(a + (c2[0] - a) * t / 4, b + (c2[1] - b) * t / 4)); }
@@ -1313,7 +1322,7 @@ function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
     const fw = new THREE.Mesh(new THREE.RingGeometry(S * .96, r1f, 64, 4), waterMat); fw.rotation.x = -Math.PI / 2; fw.position.y = -.5; root.add(fw); }
   // --- the real built-up footprint, scaled to the city of this year ---
   const s = RrealY / geo.R, U = 1024, cu = document.createElement('canvas'); cu.width = cu.height = U; const u = cu.getContext('2d');
-  const PU = (xr, yr) => { const [x, z] = warp(xr * s, yr * s); return [(x + S) / (2 * S) * U, (z + S) / (2 * S) * U]; };
+  const PU = (xr, yr) => { const [x, z] = warp(ox + (xr - ox) * s, oy + (yr - oy) * s); return [(x + S) / (2 * S) * U, (z + S) / (2 * S) * U]; };
   u.fillStyle = '#000'; u.fillRect(0, 0, U, U); u.fillStyle = '#fff';
   if (geo.urban.length) for (const poly of geo.urban) { u.beginPath(); for (const ring of poly) { for (let i = 0; i < ring.length; i += 2) { const [px, py] = PU(ring[i], ring[i + 1]); i ? u.lineTo(px, py) : u.moveTo(px, py); } u.closePath(); } u.fill('evenodd'); }
   else { u.beginPath(); u.arc(U / 2, U / 2, Rc / (2 * S) * U, 0, 7); u.fill(); }
@@ -1422,12 +1431,12 @@ function build(c, y) {
   const grass = site.desert ? '#bd9f6a' : site.lat > 58 ? '#5a7350' : site.lat < 24 ? '#5d8a4a' : site.reg === 'med' || site.reg === 'islam' ? '#9a9a63' : '#6f8f4f';
   const waterMat = waterMaterial(site);
   const nRoot = root.children.length;
-  let G0 = geoSetup(c, y, Rc, popK, site, era, grass, waterMat, WK);
+  const WK2 = Object.assign({}, WK || {}, { off: GEO[c.n] ? centreOf(c.n, GEO[c.n]) : null }); let G0 = geoSetup(c, y, Rc, popK, site, era, grass, waterMat, WK2);
   if (LOCK && G0.RcEff) { Rc = G0.RcEff; built.Rc = Rc; }
   U.uCityR.value = Math.max(200, Rc); U.uSign.value = signTex(); paintSigns(c, y);
   { // harbour and island cities lose much of their disc to water: give them more room so the land part is as big as it should be
     let land = 0, tot = 0; for (let a = 0; a < 48; a++) for (let rr = 0.15; rr < 1; rr += 0.12) { tot++; if (!G0.isWater(Math.cos(a / 48 * 6.283) * Rc * rr, Math.sin(a / 48 * 6.283) * Rc * rr)) land++; }
-    const lf = land / tot; if (lf < 0.8 && popK > 30 && !LOCK) { while (root.children.length > nRoot) root.remove(root.children[root.children.length - 1]); built.notes.length = 0; Rc = Rc / Math.sqrt(Math.max(0.42, lf)); built.Rc = Rc; G0 = geoSetup(c, y, Rc, popK, site, era, grass, waterMat, WK); } }
+    const lf = land / tot; if (lf < 0.8 && popK > 30 && !LOCK) { while (root.children.length > nRoot) root.remove(root.children[root.children.length - 1]); built.notes.length = 0; Rc = Rc / Math.sqrt(Math.max(0.42, lf)); built.Rc = Rc; G0 = geoSetup(c, y, Rc, popK, site, era, grass, waterMat, WK2); } }
   built.G0 = G0;
   const isWater = G0.isWater; built.isWater = isWater; built.geo = G0;
   const thetaGrid = G0.theta != null ? G0.theta : (rs() - 0.5) * 0.6 + (site.water ? Math.atan2(site.water.z, site.water.x) : 0);
@@ -1516,7 +1525,7 @@ function build(c, y) {
 
   // ----- blocks & buildings -----
   const isNA = site.reg === 'na', growth = cityPop(c, y) / Math.max(0.1, cityPop(c, y - 10));
-  const finance = ds.has('FINANCE');
+  const finance = ds.has('FINANCE'), downtown = isNA || ['SGP', 'HKG', 'ARE', 'QAT', 'KWT', 'BHR', 'SAU', 'MYS', 'PHL', 'PAN', 'KEN', 'ISR'].includes(c.c); // towers stand in the middle of these, not in a district of their own
   // how tall can it get? (real-world pattern: North American downtowns early; Europe kept historic cores low, towers in business districts)
   const towerCap = (() => {
     if (era <= 1) return 4;
@@ -1529,11 +1538,13 @@ function build(c, y) {
   arcoOn = !!WK.arcology;
   const lists = { neon: [], old: [], adobe: [], brick: [], stone: [], glass: [], roof: [], mansard: [], plate: [], street: [], park: [], tank: [], hut: [], glassR: [], deco: [], stack: [], dorm: [], ac: [], awn: [] };
   const ottoman = site.reg === 'islam' && site.lat >= 36.5;
-  const walls = ottoman && era <= 2 ? ['#b98a5e', '#a8794f', '#d9b98c', '#8e5a3a', '#e2cfa8', '#c9a27e'] : PAL.wall[site.reg][era], roofs = ottoman ? PAL.roof.med : PAL.roof[site.reg], flatRoofs = (site.reg === 'islam' && site.lat < 36.5) || ['IND', 'PAK', 'BGD'].includes(c.c) || (site.reg === 'africa' && site.lat > 8 && site.lat < 20);
+  const OWNPAL = { Marrakesh: ['#c58560', '#b97752', '#d29670', '#c07c58'], Jaipur: y >= 1876 ? ['#d98e73', '#cf8066', '#e09c82'] : null, Jodhpur: ['#8fb4d4', '#a7c4dc', '#7ea6ca', '#e9e1cf'], Udaipur: ['#f2ede0', '#e9e1cf'], Tunis: ['#f4f1e8', '#ece7da', '#faf8f1'], Algiers: ['#f4f1e8', '#ece7da', '#faf8f1', '#e4ddcc'], Tripoli: ['#f4f1e8', '#ece7da', '#e6dcc4'], Cádiz: ['#f6f3ea', '#efe6d2', '#f3ead6'], Seville: ['#f4efe2', '#f0dfae', '#f7f3ea', '#e2b98a'], Lisbon: ['#f2ead8', '#efd9a8', '#e8c0a0', '#cfdde0', '#f6f2e8'], Bologna: ['#b5613c', '#c26f45', '#a85634', '#d08a5a'], Toulouse: ['#c4805f', '#cf8f6c', '#b9745a'], Edinburgh: ['#8f8878', '#a39a86', '#7f786a', '#b0a792'], Glasgow: ['#a5705a', '#c2ab84', '#94614e', '#b59c78'], Aberdeen: ['#9a9a98', '#a8a8a4', '#8a8b8a'], Jerusalem: ['#e6d6b0', '#dccb9f', '#ecdfc0'], Genoa: ['#e0b27a', '#d99a72', '#ecd2a4', '#c98a66'], Nice: ['#e8b98a', '#e0a07a', '#f0d6a4'], Havana: ['#efd9a8', '#a9cbc6', '#e8b8a0', '#f0e8d4', '#9fb8cc'], Cartagena: ['#efc45a', '#d9705a', '#8fb7c9', '#f2e4c9'], Zanzibar: ['#efe8d6', '#e2d6ba'], 'St. Petersburg': ['#e4c678', '#d9a86a', '#a8bfa8', '#e8d9b8', '#c98a78'], Vilnius: ['#efdca8', '#e8c8a0', '#cfd8c4'], Salvador: ['#efd9a8', '#8fb7c9', '#e8a090', '#f2ead8'] }[c.n]
+    || (era <= 2 ? { ZAF: ['#f4f0e4', '#ebe4d2', '#f8f5ec'], GRC: ['#f4f1e8', '#efe4cc', '#f0d9b0'], YEM: ['#a9805a', '#b98f66', '#c49c74'], TUN: ['#f4f1e8', '#ece7da'], IRL: era <= 1 ? ['#efe9da', '#b9b0a0', '#d9cfb8', '#9a8f80'] : null }[c.c] : null), OWNROOF = era <= 2 ? { ZAF: ['#6a6050', '#7a6e5a', '#5a5248'], IRL: ['#6a6258', '#5a5a58', '#7a6e58'] }[c.c] : null;
+  const walls = OWNPAL ? OWNPAL : ottoman && era <= 2 ? ['#b98a5e', '#a8794f', '#d9b98c', '#8e5a3a', '#e2cfa8', '#c9a27e'] : PAL.wall[site.reg][era], roofs = OWNROOF || (ottoman ? PAL.roof.med : PAL.roof[site.reg]), flatRoofs = (site.reg === 'islam' && site.lat < 36.5) || ['IND', 'PAK', 'BGD'].includes(c.c) || (site.reg === 'africa' && site.lat > 8 && site.lat < 20);
   const mansardCity = ['FRA', 'BEL'].includes(c.c) && era >= 1;
   // before the age of concrete each part of the world builds its own kind of house
-  const VERN = era >= 3 ? null : ['CHN', 'KOR', 'PRK', 'MNG'].includes(c.c) ? 'court' : ['JPN', 'VNM', 'TWN'].includes(c.c) ? 'machi' : site.reg === 'latam' ? 'patio' : site.reg === 'africa' ? (site.lat > 8 && site.lat < 20 ? 'mud' : 'thatch') : site.reg === 'south' ? (['THA', 'KHM', 'LAO', 'MMR', 'IDN', 'MYS', 'BRN', 'LKA'].includes(c.c) ? 'stilt' : 'haveli') : site.reg === 'islam' && site.lat < 36.5 ? 'flat' : null;
-  if (VERN && era <= 2) built.notes.push({ court: 'Courtyard houses under grey tiles', machi: 'Narrow wooden townhouses', patio: 'Patio houses with red tile roofs', mud: 'Flat-roofed earth houses round family yards', thatch: 'Low houses and round huts under thatch', stilt: 'Wooden houses on stilts', haveli: 'Tall courtyard houses with flat roofs', flat: 'Courtyard houses with flat roofs' }[VERN]);
+  const VERN = era >= 3 ? null : ['MLI', 'NER', 'TCD', 'BFA', 'MRT', 'SDN', 'GMB', 'SEN', 'GIN'].includes(c.c) ? 'mud' : ['CHN', 'KOR', 'PRK', 'MNG'].includes(c.c) ? 'court' : ['JPN', 'VNM', 'TWN'].includes(c.c) ? 'machi' : site.reg === 'latam' ? 'patio' : site.reg === 'africa' ? (site.lat > 8 && site.lat < 20 ? 'mud' : 'thatch') : site.reg === 'south' ? (['THA', 'KHM', 'LAO', 'MMR', 'IDN', 'MYS', 'BRN', 'LKA'].includes(c.c) ? 'stilt' : 'haveli') : site.reg === 'islam' && site.lat < 36.5 ? 'flat' : site.reg === 'ortho' && y < 1870 && c.n !== 'St. Petersburg' ? 'izba' : ['SWE', 'NOR', 'FIN', 'ISL'].includes(c.c) && y < 1890 ? 'falu' : null;
+  if (VERN && era <= 2) built.notes.push({ court: 'Courtyard houses under grey tiles', machi: 'Narrow wooden townhouses', patio: 'Patio houses with red tile roofs', mud: 'Flat-roofed earth houses round family yards', thatch: 'Low houses and round huts under thatch', stilt: 'Wooden houses on stilts', haveli: 'Tall courtyard houses with flat roofs', flat: 'Courtyard houses with flat roofs', izba: 'Log houses with shingled roofs around the stone centre', falu: 'Wooden houses painted red, ochre and white' }[VERN]);
   { const wood = ['DEU', 'GBR', 'FRA', 'DNK', 'CHE', 'AUT', 'CZE', 'POL', 'NLD', 'SWE', 'LUX', 'EST', 'LVA'].includes(c.c) ? [.55, .22, .10, .04, 0][era] : site.reg === 'east' && era <= 2 ? (['JPN', 'VNM', 'TWN'].includes(c.c) ? 1.9 : 1.12) : ottoman && era <= 1 ? .35 : 0, shut = { med: .72, latam: .5, na: era <= 1 ? .4 : .06, north: ['FRA', 'CHE', 'AUT', 'DEU'].includes(c.c) ? .42 : .08, ortho: .15, islam: .25, south: .4, africa: .45, east: 0 }[site.reg] || 0, bal = mansardCity ? .8 : site.reg === 'med' || site.reg === 'latam' ? .55 : site.reg === 'islam' ? .3 : era >= 2 ? .16 : 0; U.uStyle.value.set(wood, era >= 3 ? shut * .6 : shut, bal, mansardCity ? 1 : 0); }
   const rail = built.rail;
   const onRail = (x, z, w = B * .5) => rail && built.rails.some(l => Math.abs((x - l.px) * -l.sa + (z - l.pz) * l.ca) < w && (!l.ray || (x - l.px) * l.ca + (z - l.pz) * l.sa > -w));
@@ -1541,7 +1552,7 @@ function build(c, y) {
   const SR = STREETS[c.n] && G0.warp ? realLayout(STREETS[c.n], G0, B, road) : null;
   const gridN = (() => { let n = 0; for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) { const [x, z] = toW(i * B, j * B); if (inside(x, z)) n++; } return n; })();
   let realOK = false;
-  if (SR) {
+  if (SR && (!WK2.off || Math.hypot(...WK2.off) < GEO[c.n].R * .25)) {
     SR.forEach((q, k) => {
       const tower = q.hmax >= 60 && y >= 1995;
       if (tower && isWater(q.x, q.z)) { // the drawn river is wider than life: a real tower on its bank is nudged back onto land
@@ -1567,7 +1578,7 @@ function build(c, y) {
   blocks.sort((a, b) => a.d - b.d); built.blocks = blocks;
   // where do the towers go? NA: downtown core. Elsewhere: an off-centre business district (La Défense / Canary Wharf pattern)
   let towerBlocks;
-  if (isNA || site.reg === 'latam') towerBlocks = blocks.filter(b => b.d < 0.55).slice(0, towerN);
+  if (downtown || site.reg === 'latam') towerBlocks = blocks.filter(b => b.d < 0.55).slice(0, towerN);
   else { const a0 = rs() * Math.PI * 2, cx = Math.cos(a0) * Rc * 0.55, cz = Math.sin(a0) * Rc * 0.55; towerBlocks = blocks.filter(b => b.d > 0.3).sort((p, q) => Math.hypot(p.x - cx, p.z - cz) - Math.hypot(q.x - cx, q.z - cz)).slice(0, towerN); }
   // today's real skyline: towers where the tallest real buildings stand, at their real height (from 1995; earlier years and your own research keep the generated skyline)
   const useRealH = realOK && y >= 1995 && towerCap > 9 && (STREETS[c.n].h || []).length >= 200;
@@ -1587,7 +1598,7 @@ function build(c, y) {
   let cranes = 0; const craneSpots = [], chimneys = [];
   const bw = B - road, streetCol = era >= 3 ? (site.desert ? '#7a746a' : '#62615e') : era === 2 ? '#66635d' : '#86785f', walkCol = era >= 3 ? (site.desert ? '#b7a98c' : '#aba79f') : era === 2 ? '#a9a398' : '#9e9078';
   const deco = lists.deco;
-  const CR = y >= 2000 && realOK && G0.warp && CORE[c.n] && CORE[c.n].b.length >= 40 ? CORE[c.n] : null, CORE_RC = CR ? Math.hypot(...G0.warp(CR.r * 0.98, 0)) : 0;
+  const CR = y >= 2000 && realOK && G0.warp && CORE[c.n] && CORE[c.n].b.length >= 40 ? CORE[c.n] : null, inCore = (x, z) => { if (!CR) return false; const [a, b] = G0.unwarp(x, z); return Math.hypot(a, b) < CR.r * .98; };
   for (const b of blocks) {
     const r = rng(seedOf(c.n) ^ Math.imul(b.i + 999, 73856093) ^ Math.imul(b.j + 999, 19349663)); r(); r();
     const key = b.i + ',' + b.j;
@@ -1605,10 +1616,10 @@ function build(c, y) {
     if (isPark) { const nt = Math.round(bx * bz / 220); for (let k = 0; k < nt; k++) lists.park.push([...sc((r() - 0.5) * bx * 0.9, (r() - 0.5) * bz * 0.9), 0.7 + r() * 0.8]); continue; }
     // street trees on boulevards
     if (era >= 2 && b.d < 0.8 && (b.i % 3 === 0) && bz > 12) for (let k = -1; k <= 1; k++) { const lu = -bx / 2 - road / 2, lv = k * bz / 3; lists.park.push([...sc(lu, lv), 0.55]); }
-    if (CR && Math.hypot(px, pz) < CORE_RC) continue; // real buildings stand here (below)
+    if (inCore(px, pz)) continue; // real buildings stand here (below)
     const suburb = b.d > 0.72 && era >= 2, lowRise = b.d > 0.5 || era === 0;
     if (towerRank.has(key)) { buildTower(lists, px, pz, RB ? Math.min(bx, bz) : bw, rot, towerRank.get(key), towerBlocks.length, towerCap, era, isNA, r, y, realTowerKeys.has(key) && RB ? Math.min(RB.hmax, era === 4 ? 700 : 560) : 0, RB ? RB.hyear : 0); continue; }
-    const historicCore = !isNA && era >= 2 && b.d < 0.45;
+    const historicCore = !(downtown && (isNA || era >= 3)) && era >= 2 && b.d < (era >= 3 && ['CHN', 'KOR', 'JPN', 'TWN', 'THA', 'IDN', 'VNM'].includes(c.c) ? .16 : 0.45);
     if (suburb && ((site.reg === 'ortho' && y >= 1958 && !PZ) || (CIV('planned') && era >= 3))) { // Soviet-era microdistrict: prefab panel slabs among trees
       const fl = y < 1970 ? 5 : 9 + Math.floor(r() * 8), slabCol = pickP(['#d8d4c8', '#c9c4b8', '#e0dcd2', '#bcc4c8'], r);
       for (const o of [-0.25, 0.25]) { const lu = 0, lv = o * bz; lists.stone.push([px + lu * cr - lv * sr, 0, pz + lu * sr + lv * cr, bx * 0.85, fl * 2.9, bz * 0.16, rot, slabCol]); lists.plate.push([px + lu * cr - lv * sr, fl * 2.9, pz + lu * sr + lv * cr, bx * 0.86, 0.6, bz * 0.17, rot, '#7a7a76']); }
@@ -1631,7 +1642,7 @@ function build(c, y) {
       else if (era === 2) { floors = 3 + Math.round((5 + r() * 4) * b.core + r() * 2); kind = lowRise ? 'row' : 'mid'; }
       else { floors = 3 + Math.round((8 + r() * 10) * b.core * b.core + r() * 3); kind = lowRise ? (b.d > 0.65 ? 'house' : 'mid') : (r() < 0.45 ? 'glass' : 'mid'); }
       if (useRealH && RB && RB.hmed) { floors = Math.max(1, Math.round(RB.hmed / 3.4 * (0.85 + r() * 0.3))); if (floors >= 7 && (kind === 'house' || kind === 'row')) kind = 'mid'; else if (floors <= 2 && kind === 'mid') kind = 'row'; }
-      const vern = VERN && !terraces && (era <= 1 || b.d > .28 || popK < 300); if (VERN && era === 2 && !vern) { floors = Math.min(floors, b.d < .12 ? 4 : 3); if (kind === 'mid') kind = 'row'; }
+      const wood2 = VERN === 'izba' || VERN === 'falu', vern = VERN && !terraces && (!wood2 || b.d > (y >= 1800 && popK > 80 ? .55 : .20) || popK < 25) && (era <= 1 || b.d > .28 || popK < 300); if (VERN && era === 2 && !vern) { floors = Math.min(floors, b.d < .12 ? 4 : 3); if (kind === 'mid') kind = 'row'; }
       if (popK < 60) floors = Math.min(floors, 3); if (kind !== 'glass') floors = Math.min(floors, Math.max(2, Math.round(1.9 * Math.min(cellx, cellz) / 3.4))); // no sky-high slivers on narrow plots
       // terraces fill the plot; detached houses leave gardens
       const fill = terraces ? 0.94 : suburb ? 0.5 : kind === 'house' && era >= 2 ? 0.7 : 0.94;
@@ -1645,6 +1656,7 @@ function build(c, y) {
         else if (VERN === 'mud') { const wc = pickP(['#c08c58', '#b5804c', '#cb9c68', '#a87444'], r), t = Math.min(big * .3, 5), hh = 3 + r() * .9; wing(0, -flip * (D0 - t) / 2, W0, t, hh, 0, 'adobe', wc, null, 0); for (const q of [-1, 1]) wing(q * (W0 - t) / 2, flip * t * .4, D0 * .56, t, hh * .92, 1, 'adobe', wc, null, 0); lists.adobe.push([x - (flip * (D0 / 2 - .4)) * sr, 0, z + (flip * (D0 / 2 - .4)) * cr, W0, 1.9, .7, rot, wc]); if (r() < .5) lists.hut.push([x + (r() - .5) * 3, z + (r() - .5) * 3, .7 + r() * .25]); }
         else if (VERN === 'thatch') { const th = pickP(['#b0935a', '#a58850', '#bda168'], r); for (const q of [-1, 1]) { if (r() < .2) continue; const L = W0 * (.40 + r() * .08); wing(q * W0 * .25, (r() - .5) * D0 * .3, L, D0 * .42, 2.7 + r() * .5, 0, 'adobe', pickP(['#d9c49c', '#c9a878', '#e6d8b8', '#b98a5a'], r), y >= 1880 && r() < .5 ? pickP(['#9aa0a2', '#a8553a', '#8f8a84'], r) : th, D0 * .24); } if (r() < .55) lists.hut.push([x + (r() - .5) * W0 * .5, z + D0 * .36, .75 + r() * .35]); if (r() < .4) lists.park.push([x + (r() - .5) * W0, z - D0 * .4, .6 + r() * .4]); }
         else if (VERN === 'stilt') { for (const q of W0 > 15 ? [-1, 1] : [0]) { const L = W0 > 15 ? W0 * .42 : W0 * .8, u = q * W0 * .25, v = (r() - .5) * D0 * .2, D = D0 * .56, p0 = [x + u * cr - v * sr, z + u * sr + v * cr], st = y < 1880 || r() < .6 ? 1.6 : 0; if (st) lists.plate.push([p0[0], 0, p0[1], L * .8, 1.6, D * .8, rot, '#4a3a2c']); wing(u, v, L, D, 2.9, 0, 'old', pickP(['#8a6846', '#7a5a3c', '#a07c54', '#d9c9a4'], r), pickP(['#8a5238', '#a5573a', '#a88c54', '#6f5a48'], r), D * .52, st); } if (r() < .6) lists.park.push([x + (r() - .5) * W0, z + D0 * .42, .55 + r() * .4]); }
+        else if (wood2) { const nw = VERN === 'falu', two = Math.max(1, Math.round(W0 / 13)); for (let q = 0; q < two; q++) { if (r() < .12) { lists.park.push([x + (q - (two - 1) / 2) * W0 / two * cr, z + (q - (two - 1) / 2) * W0 / two * sr, .6]); continue; } const L = W0 / two * (.74 + r() * .16), D = Math.min(D0 * .62, 9.5), u = (q - (two - 1) / 2) * W0 / two, v = -flip * (D0 - D) / 2, hh = r() < (b.d < .5 ? .5 : .2) ? 6 : 3.3; wing(u, v, L, D, hh, 0, 'old', pickP(nw ? ['#9a3b2b', '#8f3527', '#a8452f', '#c9a254', '#e4dcc8', '#b9893f'] : ['#8a6a48', '#7a5a3c', '#9a7650', '#6e5038', '#a58460'], r), pickP(nw ? ['#7a4a38', '#5a5450', '#6a5a4c', '#8a4a34'] : ['#6a5c4c', '#5c5044', '#7a6a56', '#4f473e', '#80705c'], r), D * .52); lists.stack.push(off2(u, v, hh + D * .36, 0, .8)); if (r() < .5) wing(u + L * .1, flip * D0 * .28, L * .5, D0 * .22, 2.6, 0, 'old', nw ? '#8f3527' : '#6e5038', '#5c5044', D0 * .11); if (r() < .4) lists.park.push([x + u * cr, z + flip * D0 * .3, .5 + r() * .4]); } }
         else { const hv = VERN === 'haveli', wc = pickP(walls, r), t = Math.min(big * .32, 6), hh = 3.4 * (hv ? 2 + Math.floor(r() * 2 * b.core + r()) : 1 + Math.floor(r() * 1.4 + b.core * 1.2)); if (big < 9) wing(0, 0, W0, D0, hh, 0, 'adobe', wc, null, 0); else { wing(0, -flip * (D0 - t) / 2, W0, t, hh, 0, 'adobe', wc, null, 0); wing(0, flip * (D0 - t) / 2, W0, t, Math.max(3.4, hh - 3.4), 0, 'adobe', wc, null, 0); for (const q of [-1, 1]) wing(q * (W0 - t) / 2, 0, D0 - 2 * t, t, Math.max(3.4, hh - (r() < .5 ? 3.4 : 0)), 1, 'adobe', wc, null, 0); if (r() < .4) lists.park.push([x, z, .42]); } if (r() < .5) lists.adobe.push([...off2(W0 * .28, -flip * (D0 / 2 - t / 2), hh + .7).slice(0, 3), Math.min(4, W0 * .3), 2.5, Math.min(3.4, t * .8), rot, wc]); }
       } else if (kind === 'house') {
         if (flatRoofs && !suburb) { // courtyard house: four wings around a patio
@@ -1658,7 +1670,7 @@ function build(c, y) {
         }
         if (suburb && era >= 3) for (let k = 0; k < 2; k++) lists.park.push([x + (r() - 0.5) * cellx * 0.9, z + (r() - 0.5) * cellz * 0.9, 0.5 + r() * 0.4]);
       } else if (kind === 'row') {
-        lists.brick.push([x, 0, z, w, h, dd, rot, era === 1 && site.reg !== 'med' && !flatRoofs ? pickP(PAL.wall[site.reg][1], r) : col]);
+        lists.brick.push([x, 0, z, w, h, dd, rot, era === 1 && !OWNPAL && site.reg !== 'med' && !flatRoofs ? pickP(PAL.wall[site.reg][1], r) : col]);
         if (site.reg === 'na' && era >= 2) { lists.plate.push([x, h, z, w * 1.04, 0.9, dd * 1.04, rot, '#6a5a4e']); if (solarOn && r() < 0.5) lists.plate.push([x, h + 0.9, z, w * 0.7, 0.35, dd * 0.6, rot, '#1d3352']); }
         else if (!flatRoofs) { lists.roof.push([x, h, z, w * 1.05, Math.max(2, dd * 0.3), dd * 1.07, rot, pickP(roofs, r)]); roofBits(Math.max(2, dd * .3), r() < .35 && cool ? .8 : 0); shop(.4, lists.brick); if ((site.reg === 'north' || site.reg === 'na' || site.reg === 'ortho') && y >= 1780 && r() < 0.6) chimneys.push([x, h + 2, z]); }
         else lists.plate.push([x, h, z, w, 0.8, dd, rot, col]);
@@ -1687,7 +1699,7 @@ function build(c, y) {
     for (const q of CR.b) {
       let x = q[2], yy = q[3]; const real = [[x, yy]]; for (let i = 4; i < q.length; i += 2) { x += q[i]; yy += q[i + 1]; real.push([x, yy]); }
       let mx = 0, my = 0; for (const [a, b2] of real) { mx += a; my += b2; } mx /= real.length; my /= real.length;
-      const [cx, cz] = G0.warp(mx, my), why = Math.hypot(cx, cz) > CORE_RC ? 'far' : isWater(cx, cz) ? 'water' : isRes(cx, cz, 1) ? 'res' : wonders.some(l => Math.hypot(l.x - cx, l.z - cz) < 45) ? 'wonder' : G0.inPark && G0.inPark(cx, cz) === 2 ? 'square' : '';
+      const [cx, cz] = G0.warp(mx, my), why = Math.hypot(mx, my) > CR.r * .98 ? 'far' : isWater(cx, cz) ? 'water' : isRes(cx, cz, 1) ? 'res' : wonders.some(l => Math.hypot(l.x - cx, l.z - cz) < 45) ? 'wonder' : G0.inPark && G0.inPark(cx, cz) === 2 ? 'square' : '';
       if (why) { skip[why] = (skip[why] || 0) + 1; continue; }
       const sc2 = real.map(([a, b2]) => G0.warp(a, b2));
       let A = 0; for (let i = 0; i < sc2.length; i++) { const [x1, z1] = sc2[i], [x2, z2] = sc2[(i + 1) % sc2.length]; A += x1 * z2 - x2 * z1; }
@@ -1736,7 +1748,7 @@ function build(c, y) {
   if (deco.length) { const dm = new THREE.Mesh(merge(deco), M.vShiny); dm.castShadow = true; root.add(dm); }
   if (built.datedTowers) built.notes.push(`${built.datedTowers} real tower${built.datedTowers > 1 ? 's' : ''} standing by ${y}, at their real heights (completion years from OpenStreetMap)`);
   if (useRealH) built.notes.push(built.realSkyline ? `Skyline: ${built.realSkyline} real towers at their real heights, and real block heights where mapped (OpenStreetMap)` : 'Real block heights where mapped (OpenStreetMap)');
-  if (towerBlocks.length) built.notes.push(era === 2 ? 'Early skyscrapers (setback towers)' : isNA ? 'Downtown skyline' : 'High-rise business district outside the historic centre');
+  if (towerBlocks.length) built.notes.push(era === 2 ? 'Early skyscrapers (setback towers)' : downtown ? 'Downtown skyline' : 'High-rise business district outside the historic centre');
   if (mansardCity) built.notes.push('Mansard roofs (Haussmann-style blocks)');
   if (((site.reg === 'ortho' && y >= 1958 && !PZ) || (CIV('planned') && era >= 3)) && era >= 3) built.notes.push('Prefabricated housing estates (microdistricts)');
   if (era === 2 && (site.reg === 'north' || c.c === 'GBR')) built.notes.push('Terraced streets in the inner suburbs');
@@ -2127,7 +2139,7 @@ function landmarkKit(era, site, c, y, r) {
   const flagCol = (() => { const si = snapIndex(y), p = polAt(si, c.h); return p >= 0 ? pcolor(p) : '#888888'; })();
   const flagTop = (x, h, z, k = 1) => { const pole = mk([cyl(0.16, 0.2, 9 * k, '#d8d8d8', x, h - 9 * k, z, 6)]), f = new THREE.Mesh(new THREE.PlaneGeometry(6.4 * k, 4 * k, 10, 1), materials().flag || (materials().flag = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.85 })).clone()); f.material = new THREE.MeshStandardMaterial({ color: flagCol, side: THREE.DoubleSide, roughness: 0.85 });
     f.castShadow = true; f.position.set(x + 3.3 * k, h - 2.2 * k, z); const p0 = f.geometry.attributes.position.array.slice(); let tick = 0; systems.push({ update: (dt, t) => { if (++tick % 2) return; const a = f.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const px = p0[i * 3], u = (px / k + 3.2) / 6.4; a.array[i * 3 + 2] = Math.sin(px / k * 1.1 - t * 5) * 0.62 * k * u; a.array[i * 3 + 1] = p0[i * 3 + 1] - u * u * .5 * k; } a.needsUpdate = true; f.geometry.computeVertexNormals(); } }); const gg = new THREE.Group(); gg.add(pole, f); return gg; };
-  const WM = () => { const M = materials(); return M.wonder || (M.wonder = snowy(wonderMat(null, { u: { uWNight: U.uNight, uWT: U.uTime, uSnow: U.uSnow }, envMapIntensity: .8, extra: 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .85, .92), uSnow * smoothstep(.3, .75, normalize(vWn).y) * smoothstep(.2, .42, texture2D(uNzW, vWl.xz * .03).g) * (wetS ? .25 : .92));' }))); }, seedL = seedOf(c.n), qk = { era, y, reg: site.reg, faith: site.faith, cc: c.c, n: c.n, lat: site.lat };
+  const WM = () => { const M = materials(); return M.wonder || (M.wonder = snowy(wonderMat(null, { u: { uWNight: U.uNight, uWT: U.uTime, uSnow: U.uSnow }, envMapIntensity: .5, extra: 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .85, .92), uSnow * smoothstep(.3, .75, normalize(vWn).y) * smoothstep(.2, .42, texture2D(uNzW, vWl.xz * .03).g) * (wetS ? .25 : .92));' }))); }, seedL = seedOf(c.n), qk = { era, y, reg: site.reg, faith: site.faith, cc: c.c, n: c.n, lat: site.lat };
   const solid = o => { const m = new THREE.Mesh(o.geo, WM()); m.castShadow = m.receiveShadow = true; m.userData.keepGeo = true; return m; };
   // a district's building, fitted to its plot; chimney mouths and flagstaffs come with the model
   const model = (kind, x, z, rad, seed = seedL) => { const ch = choose(kind, { ...qk, seed }), o = ch && cityModel(ch[0], ch[1]); if (!o) return null; const m = solid(o), k = Math.min(1.15, 1.8 * rad / o.w); m.scale.setScalar(k); m.position.y = .15; const g = grp(x, z, m, ...o.flag.map(([fx, fy, fz]) => flagTop(fx * k, fy * k, fz * k, Math.max(.7, k)))); g.userData.emit = o.emit.map(e => [e[0] * k, e[1] * k, e[2] * k]); g.userData.h = o.h * k; g.userData.name = ch[0]; return g; };
@@ -2319,7 +2331,7 @@ function thenNow(aYear) {
   const keepRot = controls.autoRotate; controls.autoRotate = false; const keepAuto = autoTime; autoTime = false;
   w.className = 'cv-cmpw open'; w.innerHTML = '<div class="cv-dev">Developing the photographs…</div>';
   requestAnimationFrame(() => setTimeout(() => {
-    LOCK = built.geo && built.geo.Rreal ? { Rc: built.Rc, Rreal: built.geo.Rreal } : null; let imgA; try { imgA = snap(a); } finally { LOCK = null; } const imgB = snap(now); year = now; hud(); autoTime = keepAuto; controls.autoRotate = keepRot;
+    LOCK = built.geo && built.geo.Rreal ? { Rc: built.Rc, Rreal: built.geo.Rreal, off: built.geo.off } : null; let imgA; try { imgA = snap(a); } finally { LOCK = null; } const imgB = snap(now); year = now; hud(); autoTime = keepAuto; controls.autoRotate = keepRot;
     const chips = [1700, 1750, 1800, 1850, 1900, 1950, 2000].filter(y2 => y2 >= first && y2 < now).map(y2 => `<button class="${y2 === a ? 'on' : ''}" data-y="${y2}">${y2}</button>`).join('');
     w.innerHTML = `<div class="cv-pics"><img class="b" src="${imgB}" alt="${esc(city.n)} in ${now}"><div class="a" style="width:50%"><img src="${imgA}" alt="${esc(city.n)} in ${a}"></div>
       <div class="cv-div" style="left:50%"><span>⇆</span></div><div class="cv-tag l">${a}</div><div class="cv-tag r">${now}</div></div>
@@ -2342,7 +2354,7 @@ function thenNow(aYear) {
 function lapseYears(a, b) { const span = b - a, st = span > 240 ? 25 : span > 120 ? 20 : span > 60 ? 10 : 5, ys = [a]; for (let y2 = Math.ceil((a + 1) / st) * st; y2 < b; y2 += st) ys.push(y2); ys.push(b); return ys; }
 function timeLapse(a, b) {
   const w = overlay.querySelector('#cv-cmpw'), ys = lapseYears(a, b), frames = [], keepAuto = autoTime, keepRot = controls.autoRotate; autoTime = false; controls.autoRotate = false;
-  const lock = built.geo && built.geo.Rreal ? { Rc: built.Rc, Rreal: built.geo.Rreal } : null; let stop = false;
+  const lock = built.geo && built.geo.Rreal ? { Rc: built.Rc, Rreal: built.geo.Rreal, off: built.geo.off } : null; let stop = false;
   w.innerHTML = `<div class="cv-dev">Developing frame <b id="lp-n">1</b> of ${ys.length}…</div>`;
   const next = i => { if (stop) return; if (i >= ys.length) { year = b; hud(); autoTime = keepAuto; controls.autoRotate = keepRot; return show(); }
     w.querySelector('#lp-n').textContent = i + 1; LOCK = i < ys.length - 1 ? lock : null; try { frames.push(snap(ys[i])); } finally { LOCK = null; } setTimeout(() => next(i + 1), 0); };
