@@ -8,7 +8,8 @@ import { makeNoise } from './terrain3d.js';
 const lerp = (a, b, u) => a + (b - a) * u, smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // the noise the ground shader reads, read the same way here
 let NZ = null; const nz = (u, v, ch) => { NZ = NZ || makeNoise().image.data; u = (u - Math.floor(u)) * 256 - .5; v = (v - Math.floor(v)) * 256 - .5; const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, at = (x, y) => NZ[((y & 255) * 256 + (x & 255)) * 4 + ch]; return ((at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b) / 255; };
-const woodAt = (x, z) => smooth(.57, .66, nz(x * .00031, z * .00031, 0) + (nz(x * .0021 + .3, z * .0021 + .3, 1) - .5) * .30);
+let WD = .57; export const setWood = v => { WD = v; }; // how rare woods are in this country
+const woodAt = (x, z) => smooth(WD, WD + .09, nz(x * .00031, z * .00031, 0) + (nz(x * .0021 + .3, z * .0021 + .3, 1) - .5) * .30);
 const openAt = (x, z, Rc) => smooth(Rc * 1.02, Rc * 1.25, Math.hypot(x, z) + (nz(x * .0021 + .3, z * .0021 + .3, 0) - .5) * Rc * .4);
 
 // ---------- lanes, villages and farms: walls and roofs go into the lists of the town, so they cost no extra draw call ----------
