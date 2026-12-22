@@ -462,24 +462,24 @@ function showResearch() {
   const cur = state.research && TECHS.find(t => t.id === state.research);
   let html = `<div class="kicker">Research · ${state.year}</div><h2 class="title">Technology</h2>
   <div class="sub">⚗ ${y.sci.toFixed(1)} science per turn · ${state.sci.toFixed(1)} stored${cur ? ` · researching <b>${esc(cur.n)}</b> (${Math.max(1, Math.ceil((techCost(cur) - state.sci) / Math.max(0.01, y.sci)))} turns)` : ' · <b class="warn">choose a technology</b>'}</div>
-  <p class="note">Research a technology before its real date for a Pioneer bonus and +0.5% economic growth per turn while you stay ahead. Falling more than 25 years behind costs growth. Techs the world already has get cheaper over time, faster in modern eras; researching far ahead of history costs more.</p>`;
+  ${cur ? `<div class="tnow">${techThumb(cur.id)}<div><em>Researching now</em><b>${esc(cur.n)}</b><span>${esc(cur.d)}</span><i class="pg"><i style="width:${Math.min(100, Math.round(state.sci / techCost(cur) * 100))}%"></i></i></div></div>` : ''}<p class="note">Research a technology before its real date for a Pioneer bonus and +0.5% economic growth per turn while you stay ahead. Falling more than 25 years behind costs growth. Techs the world already has get cheaper over time, faster in modern eras; researching far ahead of history costs more.</p>`;
   for (const [, en] of eras) { const ts = byEra[en]; if (!ts) continue; html += `<div class="sec">${en}</div><div class="techs">`;
     for (const t of ts) { const done = state.techs[t.id], av = techAvail(t), c = techCost(t), turns = Math.ceil(Math.max(0, c - (state.research === t.id ? state.sci : 0)) / Math.max(0.01, y.sci));
       const cls = done ? (done.pioneer ? 'done pio' : 'done') : av ? (state.research === t.id ? 'av cur' : 'av') : 'lock';
-      html += `<button class="tech ${cls} t-${t.t}" ${av ? `onclick="state.research='${t.id}';coachMark('r');showResearch();refreshHUD()"` : ''}><i class="ic">${iconFor(t.id)}</i><b>${esc(t.n)}</b><span>${t.proj ? 'projected ' : ''}${t.y}${done ? (done.pre ? ' · known' : ` · yours ${done.y}`) : av ? ` · ${turns} turn${turns === 1 ? '' : 's'}` : ' · needs ' + t.req.filter(r => !state.techs[r]).map(r => TECHS.find(x => x.id === r).n).join(', ')}</span><em>${esc(t.d)}</em></button>`; }
+      html += `<button class="tech tpx ${cls} t-${t.t}" ${av ? `onclick="state.research='${t.id}';coachMark('r');showResearch();refreshHUD()"` : ''}>${techThumb(t.id, 0, `<i class="ic">${iconFor(t.id)}</i>`)}<b>${esc(t.n)}</b><span>${t.proj ? 'projected ' : ''}${t.y}${done ? (done.pre ? ' · known' : ` · yours ${done.y}`) : av ? ` · ${turns} turn${turns === 1 ? '' : 's'}` : ' · needs ' + t.req.filter(r => !state.techs[r]).map(r => TECHS.find(x => x.id === r).n).join(', ')}</span><em>${esc(t.d)}</em></button>`; }
     html += '</div>'; }
   openPanel(html, 'wide');
 }
 function showCivics() {
   const t = state.year, cost = civicCost(t), sl = slots(t);
   let html = `<div class="kicker">Civics · ${t}</div><h2 class="title">Government & Policy</h2><div class="sub">♪ ${state.cul.toFixed(0)} culture · ${state.civics.length}/${sl} policy slots · adopting costs ${cost} culture</div>`;
-  html += `<div class="sec">Active</div><div class="civics">${state.civics.map(id => { const c = CIVICS.find(x => x.id === id); return `<div class="civic on wi"><i class="ic">${iconFor(id)}</i><b>${esc(c.n)}</b><em>${civEffText(c.eff)}</em><span>${esc(c.d)}</span><button onclick="dropCivic('${id}')">Repeal</button></div>`; }).join('') || '<i>No policies yet.</i>'}</div>`;
-  const cultHTML = `<div class="sec">Cultural works</div><p class="note">Spend culture as often as you like; each repeat costs more.</p><div class="civics">${CULT.map(w => { const c = cultCost(w), k = (state.cult || {})[w.id] || 0; return `<div class="civic wi"><i class="ic">${iconFor(w.id)}</i><b>${esc(w.n)}</b><em>${cultText(w)}</em><span>${esc(w.d)}${k ? ` Done ${k}×.` : ''}</span><button ${state.cul >= c ? '' : 'disabled'} onclick="doCult('${w.id}')">${c} ♪</button></div>`; }).join('')}</div>`;
+  html += `<div class="sec">Active</div><div class="civics">${state.civics.map(id => { const c = CIVICS.find(x => x.id === id); return `<div class="civic on wo">${techThumb(id, t, `<i class="ic">${iconFor(id)}</i>`)}<b>${esc(c.n)}</b><em>${civEffText(c.eff)}</em><span>${esc(c.d)}</span><button onclick="dropCivic('${id}')">Repeal</button></div>`; }).join('') || '<i>No policies yet.</i>'}</div>`;
+  const cultHTML = `<div class="sec">Cultural works</div><p class="note">Spend culture as often as you like; each repeat costs more.</p><div class="civics">${CULT.map(w => { const c = cultCost(w), k = (state.cult || {})[w.id] || 0; return `<div class="civic wo">${techThumb(w.id, t, `<i class="ic">${iconFor(w.id)}</i>`)}<b>${esc(w.n)}</b><em>${cultText(w)}</em><span>${esc(w.d)}${k ? ` Done ${k}×.` : ''}</span><button ${state.cul >= c ? '' : 'disabled'} onclick="doCult('${w.id}')">${c} ♪</button></div>`; }).join('')}</div>`;
   if (state.civics.length >= sl) html += cultHTML;
   html += `<div class="sec">Available policies</div><div class="civics">`;
   for (const c of CIVICS) { if (state.civics.includes(c.id)) continue; const unl = t >= c.y, grpTaken = c.grp && state.civics.some(id => CIVICS.find(x => x.id === id).grp === c.grp);
     const can = unl && !grpTaken && state.civics.length < sl && state.cul >= cost;
-    html += `<div class="civic wi ${unl ? '' : 'lock'}"><i class="ic">${iconFor(c.id)}</i><b>${esc(c.n)}${c.proj ? ' <small>(projected)</small>' : ''}</b><em>${civEffText(c.eff)}</em><span>${esc(c.d)}${unl ? '' : ` Unlocks ${c.y}.`}${grpTaken ? ' Conflicts with your current ' + c.grp + ' policy.' : ''}</span>${unl ? `<button ${can ? '' : 'disabled'} onclick="adoptCivic('${c.id}')">Adopt</button>` : ''}</div>`; }
+    html += `<div class="civic wo ${unl ? '' : 'lock'}">${techThumb(c.id, t, `<i class="ic">${iconFor(c.id)}</i>`)}<b>${esc(c.n)}${c.proj ? ' <small>(projected)</small>' : ''}</b><em>${civEffText(c.eff)}</em><span>${esc(c.d)}${unl ? '' : ` Unlocks ${c.y}.`}${grpTaken ? ' Conflicts with your current ' + c.grp + ' policy.' : ''}</span>${unl ? `<button ${can ? '' : 'disabled'} onclick="adoptCivic('${c.id}')">Adopt</button>` : ''}</div>`; }
   html += '</div>'; if (state.civics.length < sl) html += cultHTML;
   openPanel(html, 'wide');
 }
@@ -507,7 +507,7 @@ function showBuild() { coachMark('b');
   let html = `<div class="kicker">Production · ${state.year}</div><h2 class="title">Wonders & Projects</h2><div class="sub">⚒ ${fmtP(state.prod)} stored · +${fmtP(y.prod)} per turn</div>
 `;
   html += `<div class="sec">National Projects</div><div class="civics">`;
-  for (const p of PROJECTS) { const c = projectCost(p); html += `<div class="civic wi"><i class="ic">${iconFor(p.id)}</i><b>${esc(p.n)}</b><em>${esc(p.d)}</em><span>Completed ${state.projects[p.id] || 0}×${p.id === 'army' ? ` · army strength ${Math.round(state.army || 0)}` : ''}</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildProject('${p.id}')">Build · ${fmtP(c)} ⚒</button></div>`; }
+  for (const p of PROJECTS) { const c = projectCost(p); html += `<div class="civic wo">${techThumb(p.id, state.year, `<i class="ic">${iconFor(p.id)}</i>`)}<b>${esc(p.n)}</b><em>${esc(p.d)}</em><span>Completed ${state.projects[p.id] || 0}×${p.id === 'army' ? ` · army strength ${Math.round(state.army || 0)}` : ''}</span><button ${state.prod >= c ? '' : 'disabled'} onclick="buildProject('${p.id}')">Build · ${fmtP(c)} ⚒</button></div>`; }
   html += `</div><div class="sec">World Wonders</div><p class="note">Rivals finish wonders on their real completion dates. Build one first and it's yours, standing in your capital. Wonders from your own nation's history wait for you.</p><div class="civics">`;
   const list = WONDERS.filter(w => !state.wonders[w.id]).sort((a, b) => a.y - b.y);
   for (const w of list) { const av = wonderAvail(w), c = wonderCost(w), mine = w.by.some(x => state.nat.codes.includes(x));
@@ -654,12 +654,12 @@ function turnReport(t0, t1, before, msgs) {
     ['People', fmtN(now.pop), sg(d(now.pop, before.pop)) + '%', now.pop >= before.pop],
     ['Legacy', Math.round(state.score).toLocaleString('en-US'), '+' + Math.round(state.score - before.score), true],
     ['Stability', Math.round(state.stab), sg(state.stab - before.stab), state.stab >= before.stab - 0.05]];
-  const news = groupNews(msgs), shown = news.slice(0, 4);
+  const found = typeof foundArt === 'function' ? foundArt(msgs) : '', news = groupNews(found ? msgs.filter(m => !/^⚗/.test(m)) : msgs), shown = news.slice(0, found ? 3 : 4);
   const box = $('#toasts'); while (box.children.length) box.firstChild.remove();
   const el = document.createElement('div'); el.className = 'toast report'; el.setAttribute('role', 'status'); el.title = 'Click to dismiss';
-  el.innerHTML = `<div class="rp-h"><b>${t0} → ${t1}</b><span>Turn report</span></div><div class="rp-s">${cells.map(([k, v, dv, up]) => `<div><em>${k}</em><b>${v}</b><i class="${up ? 'up' : 'dn'}">${dv}</i></div>`).join('')}</div>${shown.length ? `<div class="rp-n">${shown.map(m => `<p>${m}</p>`).join('')}${news.length > 4 ? `<p class="more">+${news.length - 4} more in the log</p>` : ''}</div>` : ''}`;
+  el.innerHTML = `<div class="rp-h"><b>${t0} → ${t1}</b><span>Turn report</span></div><div class="rp-s">${cells.map(([k, v, dv, up]) => `<div><em>${k}</em><b>${v}</b><i class="${up ? 'up' : 'dn'}">${dv}</i></div>`).join('')}</div>${found}${shown.length ? `<div class="rp-n">${shown.map(m => `<p>${m}</p>`).join('')}${news.length > shown.length ? `<p class="more">+${news.length - shown.length} more in the log</p>` : ''}</div>` : ''}`;
   el.onclick = () => { el.classList.add('out'); setTimeout(() => el.remove(), 500); };
-  box.appendChild(el); const life = 5200 + 900 * shown.length; setTimeout(() => el.classList.add('out'), life); setTimeout(() => el.remove(), life + 600); }
+  box.appendChild(el); const life = 5200 + 900 * shown.length + (found ? 1400 : 0); setTimeout(() => el.classList.add('out'), life); setTimeout(() => el.remove(), life + 600); }
 function flushToasts() {
   const ms = toastBuf; toastBuf = []; if (!ms.length) return;
   const box = $('#toasts'); while (box.children.length > 1) box.firstChild.remove();
@@ -767,7 +767,7 @@ function agesShow() {
   const url = n => { const u = `art/age_${n}_${tall ? 'p' : 'l'}.webp`; return typeof vq === 'function' ? vq(u) : u; }, next = () => { if (!alive()) return; const [y, t] = AGES[k % AGES.length], im = new Image(); im.alt = ''; im.decoding = 'async';
     im.onload = async () => { try { await im.decode(); } catch (e) { } if (!alive()) return; im.className = 'ag k' + k % 3; el.insertBefore(im, el.querySelector('.ag-sh')); void im.offsetWidth; im.classList.add('on'); document.body.classList.add('ages'); cap.classList.remove('on'); setTimeout(() => { cap.querySelector('b').textContent = y; cap.querySelector('span').textContent = t; cap.classList.toggle('on', !!document.querySelector('.home')); }, 900); const old = cur; cur = im; setTimeout(() => { if (old) old.remove(); if (alive()) window.TITLE_COVER = 1; }, 2300); k++; if (!still) { agesT = setTimeout(next, 8000); const pre = new Image(); setTimeout(() => { pre.src = url(AGES[k % AGES.length][0]); }, 3000); } };
     im.onerror = () => { k++; if (++miss < 4) agesT = setTimeout(next, 400); }; im.src = url(y); };
-  agesT = setTimeout(next, window.V3 && V3.active && !still ? 7000 : 1300);
+  { const live = window.V3 && V3.active && !still; if (live && window.LD_ART) k = 1; agesT = setTimeout(next, live ? 7000 : window.LD_ART ? 0 : 1300); window.LD_ART = 0; }
 }
 function agesHide() { clearTimeout(agesT); window.TITLE_COVER = 0; document.body.classList.remove('ages'); document.querySelectorAll('.ag-cap').forEach(n => n.remove()); const el = document.getElementById('ages'); if (el) { el.id = ''; el.className = 'agout'; setTimeout(() => el.remove(), 900); } }
 new MutationObserver(() => { if ($('#start').classList.contains('open')) agesShow(); else agesHide(); }).observe($('#start'), { attributes: true, attributeFilter: ['class'] });
@@ -861,8 +861,8 @@ window.addEventListener('keydown', e => { if (/input|select|textarea/i.test(e.ta
 function syncStartClass() { const st = document.getElementById('start'); document.body.classList.toggle('mode-start', !!st && st.classList.contains('open') && !!st.querySelector('.hero')); }
 new MutationObserver(syncStartClass).observe(document.getElementById('start'), { attributes: true, attributeFilter: ['class'], childList: true });
 (async function boot() {
-  try { await loadData(); } catch (e) { $('#loading').innerHTML = 'Could not load map data.'; return; }
-  $('#loading').remove(); resize(); fitView(); buildLensBar(); showStart();
+  try { await loadData(); } catch (e) { const m = $('#loading .ld-m') || $('#loading'); m.textContent = 'Could not load the map data. Check the connection and load the page again.'; document.querySelectorAll('.ld-b').forEach(n => n.remove()); return; }
+  resize(); fitView(); buildLensBar(); showStart(); { const l = $('#loading'), off = () => { l.classList.add('out'); setTimeout(() => l.remove(), 1200); }; if (window.V3 && V3.active || !window.LD_ART) off(); else { const t0 = Date.now(), w = () => document.body.classList.contains('ages') || Date.now() - t0 > 2500 ? setTimeout(off, 250) : setTimeout(w, 60); w(); } }
   const want3d = (() => { try { return localStorage.getItem('atlantic-3d') !== '0'; } catch (e) { return true; } })();
   const go = () => { if (want3d && window.innerWidth >= 760 && window.toggle3D && !view.is3D) toggle3D(); };
   if (window.V3) go(); else document.addEventListener('v3ready', go, { once: true });

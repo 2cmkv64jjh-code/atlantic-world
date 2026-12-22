@@ -99,7 +99,7 @@ async def techs(only, chrome='/usr/bin/google-chrome', w=640, h=384):
         await b.close()
     # the small ones, 300 by 180, nine across: inventions on one sheet, policies and works on the other
     text = open(os.path.join(ROOT, 'content.js')).read()
-    ids = re.findall(r"id: '(\w+)'", text[text.index('const TECHS'):text.index('const CIVICS')])
+    ids = re.findall(r"id:\s*'(\w+)'", text[text.index('const TECHS'):text.index('const CIVICS')])
     first = [k for k in ids if k in keys]
     rest = [k for k in keys if k not in first]
     tw, th, n = 300, 180, 9

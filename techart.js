@@ -1,4 +1,14 @@
 // The small pictures of inventions, policies, cultural works and projects (made by tools/art.py from tools/tech_scenes.js).
 // Two sheets, nine across: the inventions in the order of TECHS, the rest in the order of tools/tech_list.js.
-const TECH_SHEET = '';
-const WORK_SHEET = '';
+const TECH_SHEET = 'seed_drill coke_iron newcomen inoculation crop_rotation flying_shuttle chronometer spinning_jenny watt_engine vaccination steamboat canning railway telegraph photography anesthesia bessemer germ_theory dynamite telephone electricity automobile radio flight assembly fertilizer television antibiotics jet fission computer transistor spaceflight green_rev internet pc mobile www genome smartphone deep_learning solar mrna llm ssb robotics gene_ther quantum carbon fusion orbital';
+const WORK_SHEET = 'mercantilism central_bank abolition patronage schooling suffrage planned welfare space_prog liberalize green_deal free_trade colonial enclosure protection sanitation ai_compact labor_laws social_ins research_univ integration ubi fair.1 fair.2 fair.3 academy.1 academy.2 academy.3 mission.1 mission.2 mission.3 arts.1 arts.2 arts.3 univ.1 univ.2 univ.3 infra.1 infra.2 infra.3 health.1 health.2 health.3 festival.1 festival.2 festival.3 army.1 army.2 army.3';
+const _ART = { techs: TECH_SHEET.split(' '), works: WORK_SHEET.split(' ') };
+// works that are done in every age have a picture for each of three times
+function artKey(id, y) { return _ART.works.includes(id + '.1') ? id + (y < 1850 ? '.1' : y < 1950 ? '.2' : '.3') : id; }
+const artUrl = u => typeof vq === 'function' ? vq(u) : u;
+// the small one, cut from the sheet; `x` goes into it (the icon)
+function techThumb(id, y, x = '') { let l = 'techs', k = _ART.techs.indexOf(id); if (k < 0) { l = 'works'; k = _ART.works.indexOf(artKey(id, y)); } if (k < 0) return x; const R = Math.ceil(_ART[l].length / 9); return `<i class="tp"><i style="background-image:url(${artUrl('art/' + l + '.webp')});background-size:900% ${R * 100}%;background-position:${k % 9 * 12.5}% ${R > 1 ? Math.floor(k / 9) / (R - 1) * 100 : 0}%"></i>${x}</i>`; }
+// the large one
+function techPic(id, y) { const k = artKey(id, y); return _ART.techs.includes(k) || _ART.works.includes(k) ? artUrl('art/t_' + k.replace('.', '_') + '.webp') : ''; }
+// what a turn has brought to light, for the turn's report
+function foundArt(ms) { const F = ms.filter(m => /^⚗/.test(m)).map(m => { const n = m.replace(/^⚗\s*/, '').replace(/ discovered.*$/, '').replace(/<[^>]+>/g, '').trim(), t = TECHS.find(q => q.n === n); return t && _ART.techs.includes(t.id) ? { t, p: /Pioneer/.test(m) } : null; }).filter(Boolean); if (!F.length) return ''; if (F.length === 1) { const { t, p } = F[0]; return `<div class="rp-one"><img src="${techPic(t.id)}" alt="" width="640" height="384"><div><em>${p ? '★ Pioneer discovery' : 'Discovered'}</em><b>${esc(t.n)}</b></div></div>`; } return `<div class="rp-many">${F.slice(0, 6).map(({ t, p }) => `<div class="${p ? 'pio' : ''}">${techThumb(t.id)}<b>${p ? '★ ' : ''}${esc(t.n)}</b></div>`).join('')}</div>`; }
