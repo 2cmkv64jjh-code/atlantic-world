@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { makeNoise } from './terrain3d.js';
 import { wonderGeo, wonderMat, wonderU } from './wonders3d.js';
-import { cityModel, choose, thing, craneTower, treeGeo, leafGeo } from './citykit.js';
+import { cityModel, choose, thing, craneTower, treeGeo, treeLow, leafGeo } from './citykit.js';
 import { OrbitControls } from './vendor/jsm/controls/OrbitControls.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
 import { Sky } from './vendor/jsm/objects/Sky.js';
@@ -1262,14 +1262,17 @@ function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
   g.fillStyle = geo.coastal ? '#000' : '#fff'; g.fillRect(0, 0, N, N);
   if (geo.coastal) { g.fillStyle = '#fff'; for (const poly of geo.land) { g.beginPath(); for (const ring of poly) path(g, ring); g.fill('evenodd'); } }
   // beyond the data window: the coast runs on with bays and headlands, narrow inlets close, rivers keep winding
-  const fW = f(Math.max(geo.W * .35, geo.W - Math.max(Math.abs(ox), Math.abs(oy)))) * 0.97, farS = seedOf(c.n) % 997, vn = (x, y2) => { const X = Math.floor(x), Y = Math.floor(y2), u = x - X, v = y2 - Y, hh = (a, b) => { const q = Math.sin(a * 127.1 + b * 311.7 + farS) * 43758.5453; return q - Math.floor(q); }, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return (hh(X, Y) * (1 - su) + hh(X + 1, Y) * su) * (1 - sv) + (hh(X, Y + 1) * (1 - su) + hh(X + 1, Y + 1) * su) * sv; };
-  let farSea = null;
+  const fW = f(Math.max(geo.W * .35, geo.W - Math.max(Math.abs(ox), Math.abs(oy)))) * 0.97, farS = seedOf(c.n) % 997, vT = (() => { const t = new Float32Array(1024), q = rng(farS + 5); for (let i = 0; i < 1024; i++) t[i] = q(); return t; })(), vn = (x, y2) => { const X = Math.floor(x), Y = Math.floor(y2), u = x - X, v = y2 - Y, k = X * 57 + Y * 131, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v), a = vT[k & 1023], b = vT[k + 57 & 1023], c2 = vT[k + 131 & 1023], d = vT[k + 188 & 1023]; return (a + (b - a) * su) * (1 - sv) + (c2 + (d - c2) * su) * sv; };
+  let farSea = null, farAt = null;
   if (geo.coastal) { const im = g.getImageData(0, 0, N, N).data, cxp = N / 2, rpx = Math.min(N * .497, fW / (2 * S) * N), n = 720, pre = new Float32Array(n * 3 + 1);
     for (let i = 0; i < n * 3; i++) { const a = (i % n) / n * 6.28319, px = Math.round(cxp + Math.cos(a) * rpx), py = Math.round(cxp + Math.sin(a) * rpx); pre[i + 1] = pre[i] + (im[(Math.min(N - 1, py) * N + Math.min(N - 1, px)) * 4] > 128 ? 0 : 1); }
     farSea = (a, rho) => { const t = Math.max(0, Math.log(rho / fW)), wob = ((vn(t * 1.7 + 9, Math.cos(a) * 1.2 + 5) + vn(t * 1.9 + 31, Math.sin(a) * 1.2 + 17)) - 1) * .75 * Math.min(1, t * 1.4) + (vn(t * 6 + 3, Math.cos(a) * 4 + 40) + vn(t * 5 + 7, Math.sin(a) * 4 + 60) - 1) * .22 * Math.min(1, t * 3) + (vn(t * 17, Math.cos(a) * 13 + 80) + vn(t * 15, Math.sin(a) * 13 + 90) - 1) * .06 * Math.min(1, t * 6);
       let q = ((a + wob) / 6.28319) % 1; if (q < 0) q += 1; const h2 = Math.max(1, (.015 + .34 * Math.min(1, t / 1.8)) / 6.28319 * n), m = n + q * n, a0 = Math.round(m - h2), a1 = Math.round(m + h2) + 1; return (pre[a1] - pre[a0]) / (a1 - a0); };
+    // worked out once on a small log-polar sheet, then read off for the plate and for the ring beyond it
+    const gU = 512, gV = Math.ceil(Math.log(32000 / fW) * gU / 6.28319) + 2, G5 = new Float32Array(gU * gV); for (let y2 = 0; y2 < gV; y2++) for (let x2 = 0; x2 < gU; x2++) G5[y2 * gU + x2] = farSea((x2 + .5) / gU * 6.28319, fW * Math.exp((y2 + .5) / gU * 6.28319));
+    farAt = (a, rho) => { let u = a / 6.28319 * gU - .5; if (u < 0) u += gU; const v = Math.max(0, Math.min(gV - 1.001, Math.log(Math.max(1e-6, rho / fW)) * gU / 6.28319 - .5)), x0 = Math.floor(u), y0 = Math.floor(v), fu = u - x0, fv = v - y0, x1 = (x0 + 1) % gU, i0 = y0 * gU, i1 = i0 + gU, xa = x0 % gU; return (G5[i0 + xa] * (1 - fu) + G5[i0 + x1] * fu) * (1 - fv) + (G5[i1 + xa] * (1 - fu) + G5[i1 + x1] * fu) * fv; };
     if (rpx < N * 0.49) { const Q2 = 512, fc = document.createElement('canvas'); fc.width = fc.height = Q2; const fg = fc.getContext('2d'), fi = fg.createImageData(Q2, Q2), lim = rpx / N * Q2 - 3;
-      for (let y2 = 0; y2 < Q2; y2++) for (let x2 = 0; x2 < Q2; x2++) { const dx = x2 + .5 - Q2 / 2, dy = y2 + .5 - Q2 / 2, d2 = Math.hypot(dx, dy); if (d2 < lim) continue; const v = 1 - farSea(Math.atan2(dy, dx), d2 / Q2 * 2 * S), o = (y2 * Q2 + x2) * 4; fi.data[o] = fi.data[o + 1] = fi.data[o + 2] = clamp((v - .5) * 6 + .5, 0, 1) * 255; fi.data[o + 3] = 255; }
+      for (let y2 = 0; y2 < Q2; y2++) for (let x2 = 0; x2 < Q2; x2++) { const dx = x2 + .5 - Q2 / 2, dy = y2 + .5 - Q2 / 2, d2 = Math.hypot(dx, dy); if (d2 < lim) continue; const v = 1 - farAt((Math.atan2(dy, dx) + 6.28319) % 6.28319, d2 / Q2 * 2 * S), o = (y2 * Q2 + x2) * 4; fi.data[o] = fi.data[o + 1] = fi.data[o + 2] = clamp((v - .5) * 6 + .5, 0, 1) * 255; fi.data[o + 3] = 255; }
       fg.putImageData(fi, 0, 0); g.save(); g.beginPath(); g.rect(0, 0, N, N); g.arc(cxp, cxp, rpx, 0, 6.28319, true); g.clip('evenodd'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(fc, 0, 0, N, N); g.restore(); } }
   const farRiv = [];
   g.fillStyle = '#000'; for (const poly of geo.lakes) { g.beginPath(); for (const ring of poly) path(g, ring); g.fill('evenodd'); }
@@ -1314,7 +1317,7 @@ function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
   const wq = new THREE.Mesh(new THREE.PlaneGeometry(2 * S, 2 * S), waterMat); wq.rotation.x = -Math.PI / 2; wq.position.y = -0.25; wq.receiveShadow = true; root.add(wq);
   { // from the edge of the plate to the horizon: one ring with the same coast and rivers, drawn on a conformal log-polar map
     const U = 1024, r0f = S * .92, r1f = 30000, V = Math.max(64, Math.round(Math.log(r1f / r0f) * U / 6.28319)), fc = document.createElement('canvas'); fc.width = U; fc.height = V; const fg = fc.getContext('2d'); fg.fillStyle = '#fff'; fg.fillRect(0, 0, U, V);
-    if (farSea) { const im = fg.createImageData(U, V); for (let y2 = 0; y2 < V; y2++) for (let x2 = 0; x2 < U; x2++) { const v = 1 - farSea((x2 + .5) / U * 6.28319, Math.max(fW, r0f * Math.exp((y2 + .5) / U * 6.28319))), o = (y2 * U + x2) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = clamp((v - .5) * 6 + .5, 0, 1) * 255; im.data[o + 3] = 255; } fg.putImageData(im, 0, 0); }
+    if (farSea) { const im = fg.createImageData(U, V); for (let y2 = 0; y2 < V; y2++) for (let x2 = 0; x2 < U; x2++) { const v = 1 - farAt((x2 + .5) / U * 6.28319, Math.max(fW, r0f * Math.exp((y2 + .5) / U * 6.28319))), o = (y2 * U + x2) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = clamp((v - .5) * 6 + .5, 0, 1) * 255; im.data[o + 3] = 255; } fg.putImageData(im, 0, 0); }
     fg.strokeStyle = '#000'; fg.lineCap = 'round'; for (const fr of farRiv) { const w = fr[fr.length - 1]; for (let q = 0; q + 2 < fr.length; q++) { const [x0, z0] = fr[q], [x1, z1] = fr[q + 1], R0 = Math.hypot(x0, z0), R1 = Math.hypot(x1, z1); if (R1 < r0f) continue; let u0 = Math.atan2(z0, x0) / 6.28319, u1 = Math.atan2(z1, x1) / 6.28319; if (u1 - u0 > .5) u1 -= 1; if (u0 - u1 > .5) u1 += 1; fg.lineWidth = Math.max(1.1, w / R1 * U / 6.28319); for (const sh of [0, 1]) { fg.beginPath(); fg.moveTo((u0 + sh) * U, Math.log(R0 / r0f) * U / 6.28319); fg.lineTo((u1 + sh) * U, Math.log(R1 / r0f) * U / 6.28319); fg.stroke(); } } }
     const ft = new THREE.CanvasTexture(fc); ft.wrapS = THREE.RepeatWrapping; const A2 = 128, B2 = 14, gp = [], gu = [], gi = []; for (let b = 0; b <= B2; b++) for (let a = 0; a <= A2; a++) { const R2 = r0f * Math.exp(Math.log(r1f / r0f) * b / B2), an = a / A2 * 6.28319; gp.push(Math.cos(an) * R2, 0, Math.sin(an) * R2); gu.push(a / A2, 1 - b / B2); if (a < A2 && b < B2) { const q = b * (A2 + 1) + a; gi.push(q, q + 1, q + A2 + 1, q + 1, q + A2 + 2, q + A2 + 1); } }
     const fgG = new THREE.BufferGeometry(); fgG.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); fgG.setAttribute('uv', new THREE.Float32BufferAttribute(gu, 2)); fgG.setIndex(gi); fgG.computeVertexNormals(); if (fgG.attributes.normal.getY(3) < 0) { for (let q = 0; q < gi.length; q += 3) { const t = gi[q + 1]; gi[q + 1] = gi[q + 2]; gi[q + 2] = t; } fgG.setIndex(gi); fgG.computeVertexNormals(); }
@@ -1399,7 +1402,7 @@ function ribbon(pts, w, yy, colr) { // flat strip along a polyline
 
 // ===================== BUILD =====================
 function clearScene() {
-  systems = []; pick = []; emitters = [];
+  systems = []; pick = []; emitters = []; FLOCK.length = 0; flkP.set(1e9, 0, 0);
   if (root) { root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); scene.remove(root); }
   root = new THREE.Group(); scene.add(root);
 }
@@ -1738,7 +1741,7 @@ function build(c, y) {
   inst(unitBox, M.plate, lists.plate, place, false);
   inst(unitBox, M.plate, lists.street, place, false);
   // small roof and shop details, drawn while the camera is near enough to see them
-  const bits = (name, l, near, put, cap) => { if (!l.length) return; const st = Math.max(1, Math.ceil(l.length / cap)), q = l.filter((_, i) => i % st === 0), m = new THREE.InstancedMesh(thing(name), M.v, q.length); m.userData.keepGeo = true; m.userData.near = near; q.forEach((a, i) => put(a, i, m)); m.castShadow = !PHONE; m.receiveShadow = true; m.frustumCulled = false; root.add(m); };
+  const bits = (name, l, near, put, cap) => { if (!l.length) return; const st = Math.max(1, Math.ceil(l.length / cap)), q = l.filter((_, i) => i % st === 0), m = flock(thing(name), null, M.v, q.length, { r: Math.min(near, 760), cap: 2400, cast: !PHONE, rec: true }); q.forEach((a, i) => put(a, i, m)); };
   const K0 = PHONE ? .3 : 1; bits('stackPot', lists.stack, 1100, ([x, y0, z, a, k], i, m) => { M4.compose(P3.set(x, y0, z), Q.setFromEuler(E.set(0, -a, 0)), S3.set(k, k, k)); m.setMatrixAt(i, M4); }, 3600 * K0);
   bits('dormer', lists.dorm, 900, ([x, y0, z, a, k, cl], i, m) => { M4.compose(P3.set(x, y0, z), Q.setFromEuler(E.set(0, -a, 0)), S3.set(k, k, k)); m.setMatrixAt(i, M4); m.setColorAt(i, CC.set(cl)); }, 6500 * K0);
   bits('ac', lists.ac, 700, ([x, y0, z, a, k], i, m) => { M4.compose(P3.set(x, y0, z), Q.setFromEuler(E.set(0, -a, 0)), S3.set(k, k, k)); m.setMatrixAt(i, M4); }, 2600 * K0);
@@ -1842,12 +1845,24 @@ const TREES = st => st.desert ? [['palm', 62], ['cypress', 20], ['oak', 18]] : s
 const STREETTREE = st => st.desert ? 'palm' : ['oak', 'plane', 'poplar'].some(k => TREES(st).some(t => t[0] === k)) ? (st.reg === 'south' || (st.reg === 'latam' && Math.abs(st.lat) < 24) ? 'palm' : st.reg === 'africa' ? 'oak' : 'plane') : TREES(st)[1][0];
 const EVER = new Set(['fir', 'cypress', 'upine', 'palm', 'acacia']);
 let leafy2 = null; // the detailed leaves of the trees nearest the camera
+// Crowds of trees, lamps, cars and figures: those near the camera in full, the rest in a few faces, and nothing that is behind it
+const FLOCK = [], flkP = new THREE.Vector3(1e9, 0, 0), flkD = new THREE.Vector3(), flkT = new THREE.Vector3();
+function flock(hi, lo, mat, n, { r = 240, far = 1e9, cap = 400, cast = true, tint = true, moving = false, rec = false } = {}) {
+  const F = { n, M: new Float32Array(n * 16), C: tint ? new Float32Array(n * 3).fill(1) : null, r2: r * r, f2: far * far, cap: Math.min(n, PHONE ? Math.max(24, Math.round(cap * .35)) : cap), moving, instanceMatrix: {}, instanceColor: {},
+    setMatrixAt(i, m) { m.toArray(F.M, i * 16); }, getMatrixAt(i, m) { m.fromArray(F.M, i * 16); }, setColorAt(i, c) { if (F.C) c.toArray(F.C, i * 3); }, getColorAt(i, c) { F.C ? c.fromArray(F.C, i * 3) : c.setRGB(1, 1, 1); } };
+  const mk = (g, cnt, sh) => { const q = new THREE.InstancedMesh(g, mat, cnt); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (tint) { q.setColorAt(0, CC.setRGB(1, 1, 1)); q.instanceColor.setUsage(THREE.DynamicDrawUsage); } q.castShadow = sh; q.receiveShadow = rec; q.frustumCulled = false; q.userData.keepGeo = true; q.count = 0; root.add(q); return q; };
+  F.hi = mk(hi, F.cap, cast); F.lo = lo ? mk(lo, n, cast && !PHONE) : null; FLOCK.push(F); return F; }
+function herd(F) { const c = camera.position, d = flkD, cs = flock.cs || .7, H = F.hi, L = F.lo, hm = H.instanceMatrix.array, hc = F.C && H.instanceColor.array, lm = L && L.instanceMatrix.array, lc = L && F.C && L.instanceColor.array, M = F.M, C = F.C; let a = 0, b = 0;
+  for (let i = 0; i < F.n; i++) { const o = i * 16, x = M[o + 12] - c.x, y = M[o + 13] - c.y, z = M[o + 14] - c.z, q = x * x + y * y + z * z; if (q > F.f2) continue; const dt = x * d.x + y * d.y + z * d.z; if (dt < -46 || (q > 6400 && dt + 40 < Math.sqrt(q) * cs)) continue;
+    let T, K, j; if (q < F.r2 && a < F.cap) { T = hm; K = hc; j = a++; } else if (L) { T = lm; K = lc; j = b++; } else continue; const t = j * 16; for (let e = 0; e < 16; e++) T[t + e] = M[o + e]; if (C) { K[j * 3] = C[i * 3]; K[j * 3 + 1] = C[i * 3 + 1]; K[j * 3 + 2] = C[i * 3 + 2]; } }
+  for (const [m, n] of L ? [[H, a], [L, b]] : [[H, a]]) { m.count = n; m.visible = n > 0; m.boundingSphere = null; if (!n) continue; const A = m.instanceMatrix; A.clearUpdateRanges(); A.addUpdateRange(0, n * 16); A.needsUpdate = true; if (C) { const B = m.instanceColor; B.clearUpdateRanges(); B.addUpdateRange(0, n * 3); B.needsUpdate = true; } } }
+function flocks(force) { if (!FLOCK.length) return; const c = camera.position; camera.getWorldDirection(flkT); const turn = force || flkP.distanceTo(c) > Math.max(4, c.y * .05) || flkD.dot(flkT) < .9988; if (turn) { flkP.copy(c); flkD.copy(flkT); const t = Math.tan(camera.fov * Math.PI / 360); flock.cs = Math.cos(Math.atan(t * Math.hypot(1, camera.aspect))) - .06; } for (const F of FLOCK) if (turn || F.moving) herd(F); }
 function plantTrees(list, era, wild) {
   if (!list.length) return; const st = built.site, mix = TREES(st), tot = mix.reduce((a, b) => a + b[1], 0), by = {}, street = STREETTREE(st);
   list.forEach((t, i) => { const [x, z, s] = t, h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; let k = street; if (wild || s > .62) { let q = h * tot; for (const [n, w] of mix) if ((q -= w) <= 0) { k = n; break; } } (by[k] = by[k] || []).push(t); });
-  for (const [k, l] of Object.entries(by)) { const m = new THREE.InstancedMesh(treeGeo(k), materials().v, l.length), ev = EVER.has(k); m.userData.keepGeo = true;
+  for (const [k, l] of Object.entries(by)) { const m = flock(treeGeo(k), treeLow(k), materials().v, l.length, { r: PHONE ? 120 : 230, cap: 260 }), ev = EVER.has(k);
     l.forEach(([x, z, s, y0 = 0], i) => { const h = Math.abs(Math.sin(x * 3.7 + z * 9.1) * 4375.8) % 1; M4.compose(P3.set(x, y0, z), Q.setFromEuler(E.set(0, h * 6.28, 0)), S3.set(s * (.92 + h * .16), s * (.88 + ((h * 7) % 1) * .3), s * (.92 + h * .16))); m.setMatrixAt(i, M4); ev ? CC.setRGB(.86 + h * .24, .86 + h * .24, .86 + h * .22) : CC.setRGB(.78 + ((h * 5) % 1) * .30, .84 + h * .2, .80 + ((h * 3) % 1) * .2); m.setColorAt(i, CC); });
-    m.castShadow = true; root.add(m); if (leafGeo(k)) built.leafs.push({ k, l, m }); }
+    if (leafGeo(k)) built.leafs.push({ k, l, m }); }
 }
 function leaves() { // about 150 trees round the camera carry real leaves; the rest stay simple
   if (PHONE || !built.leafs.length) return; const M = leafMat(), sets = {}, N = 150, last2 = v3(1e9, 0, 0); let near = null;
@@ -1946,7 +1961,7 @@ function vehicleGeo(era, kind) {
   return merge([box(1.8, 0.9, 4.3, '#ffffff', 0, 0.3), box(1.6, 0.7, 2.2, '#2a333c', 0, 1.15, -0.2)]);
 }
 // an instanced pair sharing its places and colours: the detailed model close up, a simple one from the air
-const LOD = []; function pair(hi, lo, mat, n, near = 420) { const a = new THREE.InstancedMesh(hi, mat, n), b = new THREE.InstancedMesh(lo, mat, n); b.instanceMatrix = a.instanceMatrix; a.castShadow = true; b.castShadow = !PHONE; a.userData.keepGeo = true; a.frustumCulled = b.frustumCulled = false; const col = a.setColorAt.bind(a); a.setColorAt = (i, c) => { col(i, c); b.instanceColor = a.instanceColor; }; a.userData.near = near; b.userData.far = near; root.add(a, b); return a; }
+const pair = (hi, lo, mat, n) => flock(hi, lo, mat, n, { r: PHONE ? 110 : 190, cap: 140, moving: true });
 const VEH = (kind, y, cc, i = 0) => kind === 'cart' ? (y >= 1750 && i % 3 === 1 ? 'coach' : 'cart') : kind === 'coach' ? 'coach' : kind === 'tram' ? (y >= 1985 ? 'tram4' : 'tram') : kind === 'bus' ? (cc === 'GBR' || cc === 'HKG' ? 'bus2' : 'bus') : kind === 'truck' ? 'truck' : kind === 'pod' ? 'pod' : y < 1919 ? 'car0' : y < 1949 ? 'car1' : y < 1978 ? 'car2' : 'car3';
 function traffic(lines, era, popK, site, r) {
   if (!lines.length) return;
@@ -1974,11 +1989,10 @@ function traffic(lines, era, popK, site, r) {
     const arm = sd => at(paint(new THREE.CapsuleGeometry(.055, .5, 2, 5), '#dcdcdc'), sd * .25, 1.12, 0, 0, 0, sd * .12), leg = (sd, z) => at(paint(new THREE.CapsuleGeometry(.075, .62, 2, 5), '#8f8f94'), sd * .1, .42, z, sd * z * 1.4, 0, 0);
     const pg = era <= 2 ? merge([cyl(.17, .36, .92, '#e9e9e9', 0, .04, 0, 8), cyl(.21, .17, .5, '#ffffff', 0, .94, 0, 8), arm(1), arm(-1)]) : merge([leg(1, .09), leg(-1, -.09), cyl(.22, .17, .62, '#ffffff', 0, .84, 0, 8), arm(1), arm(-1)]);
     const hat = era <= 1 ? [cyl(.27, .27, .03, '#1c1a1a', 0, 1.74, 0, 9), cyl(.12, .14, .13, '#1c1a1a', 0, 1.76, 0, 8)] : era === 2 ? [cyl(.2, .2, .03, '#2c2826', 0, 1.74, 0, 9), cyl(.12, .13, .12, '#2c2826', 0, 1.76, 0, 8)] : [sph(.135, '#2e221a', 0, 1.65, -.03, .95, 7)];
-    const hg = merge([sph(.12, '#ffffff', 0, 1.6, 0, 1.15, 8), cyl(.05, .06, .1, '#ffffff', 0, 1.42, 0, 6), ...hat]), hm = new THREE.InstancedMesh(hg, materials().v, np), SKIN = { africa: ['#6b4630', '#7d5338', '#58382a'], south: ['#a97750', '#8f623f', '#bb8a62'], islam: ['#c99a72', '#b5845c', '#d8b08a'], east: ['#e2b98f', '#d3a57b'] }[site.reg] || ['#e6bd9d', '#d9ab88', '#c0906a', '#8a5d42'];
-    const m = new THREE.InstancedMesh(pg, materials().v, np), ag = []; m.castShadow = true;
+    const hg = merge([sph(.12, '#ffffff', 0, 1.6, 0, 1.15, 8), cyl(.05, .06, .1, '#ffffff', 0, 1.42, 0, 6), ...hat]), hm = flock(hg, sph(.17, '#ffffff', 0, 1.62, 0, 1.1, 4), materials().v, np, { r: PHONE ? 60 : 95, far: 420, cap: 90, moving: true, cast: false }), SKIN = { africa: ['#6b4630', '#7d5338', '#58382a'], south: ['#a97750', '#8f623f', '#bb8a62'], islam: ['#c99a72', '#b5845c', '#d8b08a'], east: ['#e2b98f', '#d3a57b'] }[site.reg] || ['#e6bd9d', '#d9ab88', '#c0906a', '#8a5d42'];
+    const m = flock(pg, cyl(.16, .34, 1.42, '#ffffff', 0, .02, 0, 5), materials().v, np, { r: PHONE ? 60 : 95, far: 420, cap: 90, moving: true }), ag = [];
     const cloth = era <= 1 ? ['#3a3048', '#5a2f2a', '#2f3d55', '#6b5a3a', '#e8e0d0', '#7a2f2f'] : era === 2 ? ['#2a2a2e', '#3b3a3e', '#4a3b2f', '#1f2a3a', '#6b6258'] : ['#c43b2c', '#2a6db0', '#e8d24a', '#2f2f33', '#e8e8e8', '#3c8a5a', '#d07a3a'];
     for (let i = 0; i < np; i++) { const l = core[Math.floor(r() * core.length)]; ag.push({ l, v: lerp(l.v0, l.v1, r()), dir: r() < 0.5 ? 1 : -1, sp: 0.9 + r() * 0.7, side: r() < 0.5 ? 1 : -1 }); m.setColorAt(i, CC.set(pickP(cloth, r))); hm.setColorAt(i, CC.set(SKIN[(i * 7) % SKIN.length])); }
-    root.add(m, hm);
     const off = [4, 5, 7, 9, 9][era];
     systems.push({ update: (dt) => { for (let i = 0; i < np; i++) { const a = ag[i]; a.v += a.dir * a.sp * dt * 1.6; if (a.v > a.l.v1 || a.v < a.l.v0) a.dir *= -1;
       const [x, z] = a.l.pt(a.v, a.side * off); const k = .93 + (i % 9) * .018, st = a.v * 3.4 + i; M4.compose(P3.set(x, 0.42 + Math.abs(Math.sin(st)) * .05, z), Q.setFromEuler(E.set(0, a.l.ang - built.theta + (a.dir > 0 ? 0 : Math.PI), Math.sin(st) * .045)), S3.set(k, k, k)); m.setMatrixAt(i, M4); hm.setMatrixAt(i, M4); } m.instanceMatrix.needsUpdate = hm.instanceMatrix.needsUpdate = true; } });
@@ -2059,9 +2073,9 @@ function streetFurniture(lines, era, Rc, r, y, cc, isWater) {
   let total = 0; const seen = [];
   for (const [k, arr] of Object.entries(kinds)) {
     const n = Math.min(arr.length, k.startsWith('lamp') ? (PHONE ? 700 : 2000) : k === 'bikes' || k === 'cafe' ? 160 : 400); if (!n) continue;
-    const m = new THREE.InstancedMesh(thing(KIT[k] || k), materials().v, n); m.castShadow = !PHONE; m.receiveShadow = false; m.userData.keepGeo = true; m.userData.near = k.startsWith('lamp') ? 760 : 560; m.frustumCulled = false;
+    const m = flock(thing(KIT[k] || k), null, materials().v, n, { r: k.startsWith('lamp') ? 620 : k === 'cafe' || k === 'bikes' ? 260 : 380, cap: k.startsWith('lamp') ? 900 : k === 'cafe' || k === 'bikes' ? 46 : 140, cast: !PHONE, tint: k === 'post' });
     for (let i = 0; i < n; i++) { const [x, z, a] = arr[Math.floor(i * arr.length / n)]; M4.compose(P3.set(x, 0.3, z), Q.setFromEuler(E.set(0, a, 0)), S3.set(1, 1, 1)); m.setMatrixAt(i, M4); if (k === 'post') m.setColorAt(i, CC.set(pbCol)); }
-    root.add(m); total += n; seen.push(k);
+    total += n; seen.push(k);
   }
   const has = k => seen.includes(k), bits = [];
   if (has('stall')) bits.push('market stalls'); if (has('pump')) bits.push('street pumps');
@@ -2311,7 +2325,7 @@ function init() {
 let cmpThen = null, LOCK = null;
 // phones and small tablets: a lighter renderer and a folded interface
 const PHONE = window.matchMedia('(max-width: 759px), (pointer: coarse) and (max-width: 1100px)').matches;
-function snap(y) { year = y; emitters = []; build(city, y); setGrade(y); controls.update(); sunUpdate(true); for (const q of systems) q.update(.016, performance.now() / 1000); lodSwitch(); if (!composer) makeComposer(); bloom.enabled = glowOn; R3.shadowMap.needsUpdate = true; composer.render(); return canvas.toDataURL('image/jpeg', 0.88); }
+function snap(y) { year = y; emitters = []; build(city, y); setGrade(y); controls.update(); sunUpdate(true); for (const q of systems) q.update(.016, performance.now() / 1000); lodSwitch(); flocks(true); if (!composer) makeComposer(); bloom.enabled = glowOn; R3.shadowMap.needsUpdate = true; composer.render(); return canvas.toDataURL('image/jpeg', 0.88); }
 function cmpFacts(a, b) {
   const pa = cityPop(city, a), pb = cityPop(city, b), out = [];
   if (pa > 0 && pb > 0) out.push(`<b>${fmtN(pa * 1000)}</b> people in ${a} → <b>${fmtN(pb * 1000)}</b> in ${b}` + (pa > 0 ? ` (${pb >= pa ? '+' : ''}${Math.round((pb / pa - 1) * 100)}%)` : ''));
@@ -2454,7 +2468,7 @@ function frame(now) {
   sunUpdate(false);
   controls.autoRotate = autoRot && !autoRotPause && now - lastInteract > 4000; controls.autoRotateSpeed = 0.35; controls.update(); streetStep(dt);
   for (const s of systems) s.update(dt, t);
-  lodSwitch();
+  lodSwitch(); flocks(false);
   if (!composer) makeComposer(); bloom.enabled = glowOn; if (grade) grade.uniforms.uTime.value = t; if (++shTick % 3 === 0 || shTick < 4) R3.shadowMap.needsUpdate = true; composer.render();
 }
 function clickPick(e) {
