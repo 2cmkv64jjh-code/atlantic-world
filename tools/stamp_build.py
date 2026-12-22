@@ -15,6 +15,17 @@ def h(path):
     with open(path, 'rb') as f:
         return hashlib.sha1(f.read()).hexdigest()[:10]
 
+# the game's own ES modules import each other by plain path: stamp those imports first, so the page's stamps cover them
+def stamp_imports():
+    mods = [f for f in os.listdir('.') if f.endswith('.js')]
+    leaf_first = sorted(mods, key=lambda f: len(re.findall(r"from '\./[\w]+\.js'", open(f, encoding='utf-8').read())))
+    for f in leaf_first:
+        t = open(f, encoding='utf-8').read()
+        u = re.sub(r"(from '\./)([\w]+\.js)(')", lambda m: m.group(1) + m.group(2) + '?v=' + h(m.group(2)) + m.group(3) if os.path.exists(m.group(2)) else m.group(0), t)
+        if u != t:
+            open(f, 'w', encoding='utf-8').write(u)
+
+stamp_imports()
 html = open('index.html', encoding='utf-8').read()
 
 def stamp(m):
