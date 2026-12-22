@@ -763,3 +763,19 @@ The map now covers the whole world, and the game has 37 playable nations.
 - Some browsers have WebGL switched off (blocked graphics drivers, older devices). The game used to throw at startup there and again on the 3D button or a city walk. Now view3d.js checks for WebGL first (`HAS_GL`): without it the game stays on its 2D map, the 3D button is greyed out with a tooltip, and opening a city says that walking the city needs WebGL instead of failing. Tested with WebGL off in Chrome: atlas, 3D button, city, Waterloo, a new France game and the history flight (2D) all run with no errors.
 - Battle place names are kept inside the map's edges (Sainte-Mère-Église ran off the left side on a phone). Checked on a 390-pixel phone screen for Waterloo, Gettysburg and Normandy.
 - Checks: release check 0 errors; phone first turns clean.
+
+## Review: balance, first turns, difficulty, saves (21 Dec 2026, night)
+
+The first review of the game as a game. `tools/balance.py` plays whole campaigns (1700–2060) with simple players (passive, casual, builder, warrior) for every nation; before this round a player who bought the cheapest thing each turn built 35–62 wonders, hit the ×3 economy cap and got an S by +180–280% with the great powers.
+
+- **Prices.** Everything is priced from `plainProd()`, the economy's output before focus, policies, wonders and stability, so production bonuses really buy more (they used to raise prices by the same amount). Wonders cost 2–12 turns of plain output by how grand they are, +12% for each you own; before, 0.1 turns for Britain in 1900 and up to 2,209 for Sweden.
+- **Culture** pays for repeatable cultural works (`CULT`: World's Fair, Academy, Cultural Mission, Golden Age of the Arts) once policy slots are full; thousands used to pile up unused.
+- **Ambitions** are worth 2.5% of the legacy the nation would earn by following history (its own what-ifs 4%) instead of a flat 40/60; New Zealand used to get an A for only pressing End Turn.
+- **Victories:** Science needs every technology and 25 of them before history; Culture needs 20 wonders and cultural works. Targets and grades scale with the length of the nation's game (`gameLen`). Progress shows in the nation panel.
+- **Difficulty:** Relaxed, Standard, Demanding (`DIFF`): prices, growth, how often hostile powers act.
+- **First-turn guide** (`COACH`): five short steps that point at the real buttons, once per browser, replacing the page-long help panel; the menu restarts it.
+- **Saves:** one game per nation (`slotOf`), a Saved games screen, and a question before starting over. Old saves load as before.
+- Phone: End Turn on one line, production shown with decimals for small economies, projects listed before wonders. The help text's old numbers were corrected.
+- **Bug:** leaving a city while it was still loading reopened it over the map (`openSeq` in cityview.js).
+- Result over all 37 nations on Standard: only End Turn gives C or D, building well gives B to S; constant war does worse than building. `tools/coach_check.py` plays the guide with real taps on a phone and a desktop screen.
+- Checks: release check 0 errors on the final code (37 nations, 55 battles, 24 cities); playtest to 1937 ERRS []; phone first turns and anachronism scan clean; a save from the older version loads.
