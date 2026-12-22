@@ -27,7 +27,7 @@ async function startTour() {
   if (tourOn) return; tourOn = true; if (typeof playTimer !== 'undefined' && playTimer) togglePlay();
   if (mode !== 'explore') enterExplore(1700); $('#start').className = 'overlay'; closePanel(); $('#modal').className = 'modal';
   const night0 = window.mapLayers ? !!mapLayers().night : false;
-  const ov = document.createElement('div'); ov.id = 'tour'; ov.innerHTML = '<div class="tr-y"></div><div class="tr-t"></div><div class="tr-s"></div><div class="tr-bar"><i></i></div><button class="tr-x">Stop ✕</button>';
+  const ov = document.createElement('div'); ov.id = 'tour'; ov.innerHTML = '<img class="tr-p" alt=""><div class="tr-y"></div><div class="tr-t"></div><div class="tr-s"></div><div class="tr-bar"><i></i></div><button class="tr-x">Stop ✕</button>';
   document.body.appendChild(ov); document.body.classList.add('touring');
   const stop = () => { tourOn = false; }; ov.querySelector('.tr-x').onclick = stop;
   const keyStop = e => { if (e.key === 'Escape' || e.key === ' ') stop(); }; window.addEventListener('keydown', keyStop);
@@ -36,9 +36,10 @@ async function startTour() {
     (function st(now) { if (!tourOn) return res(); const u = Math.min(1, (now - s0) / ms), y = Math.round(fromY + (toY - fromY) * u); if (y !== last) { last = y; setYear(y); } if (u < 1) requestAnimationFrame(st); else res(); })(performance.now()); });
   const move = (S, ms, k) => { const [x, z] = projectLL(S.lon, S.lat);
     if (window.V3 && V3.active) return V3.glide(x, z, S.d, ms, (k % 2 ? 1 : -1) * 0.25);
-    const VHh = window.innerHeight, s1 = VHh / (S.d * 0.9), c0 = { x: cam.x, y: cam.y, s: cam.s }, s0 = performance.now(); // 2D: pan and zoom the flat map
-    return new Promise(res => { (function st(now) { const u = Math.min(1, (now - s0) / ms), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; cam.x = c0.x + (x - c0.x) * e; cam.y = c0.y + (z - c0.y) * e; cam.s = Math.exp(Math.log(c0.s) * (1 - e) + Math.log(s1) * e); clampCam(); drawNow(); if (u < 1 && tourOn) requestAnimationFrame(st); else res(); })(performance.now()); }); };
-  const caption = (S, k) => { ov.querySelector('.tr-y').textContent = S.y; ov.querySelector('.tr-t').textContent = S.t; ov.querySelector('.tr-s').textContent = S.s; ov.querySelector('.tr-bar i').style.width = ((k + 1) / TOUR.length * 100) + '%'; ov.classList.remove('show'); void ov.offsetWidth; ov.classList.add('show'); };
+    const VHh = window.innerHeight, s1 = VHh / (S.d * 0.9), low = window.innerWidth < 760 ? VHh * .21 / s1 : 0, c0 = { x: cam.x, y: cam.y, s: cam.s }, s0 = performance.now(); // 2D: pan and zoom the flat map
+    return new Promise(res => { (function st(now) { const u = Math.min(1, (now - s0) / ms), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; cam.x = c0.x + (x - c0.x) * e; cam.y = c0.y + (z + low - c0.y) * e; cam.s = Math.exp(Math.log(c0.s) * (1 - e) + Math.log(s1) * e); clampCam(); drawNow(); if (u < 1 && tourOn) requestAnimationFrame(st); else res(); })(performance.now()); }); };
+  const pic = k => { const u = `art/tour_${String(k).padStart(2, '0')}.webp`; return typeof vq === 'function' ? vq(u) : u; }; // the moment itself, as the game's own stage shows it (made by tools/art.py)
+  const caption = (S, k) => { const im = ov.querySelector('.tr-p'); im.style.display = ''; im.onerror = () => { im.style.display = 'none'; }; im.src = pic(k); if (k + 1 < TOUR.length) new Image().src = pic(k + 1); ov.querySelector('.tr-y').textContent = S.y; ov.querySelector('.tr-t').textContent = S.t; ov.querySelector('.tr-s').textContent = S.s; ov.querySelector('.tr-bar i').style.width = ((k + 1) / TOUR.length * 100) + '%'; ov.classList.remove('show'); void ov.offsetWidth; ov.classList.add('show'); };
   try {
     for (let k = 0; k < TOUR.length && tourOn; k++) { const S = TOUR[k], P = TOUR[k - 1] || S;
       if (window.setLayer && !!S.night !== !!(window.mapLayers && mapLayers().night)) setLayer('night', S.night ? 1 : 0);

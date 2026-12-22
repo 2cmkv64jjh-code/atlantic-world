@@ -57,6 +57,8 @@ for dirpath, _, files in sorted(os.walk('geo')):
         p = os.path.join(dirpath, f)
         if f.endswith('.json') and os.path.dirname(p) in ('geo', 'geo/core', 'geo/streets') and (f.startswith(('p', 'q', 'pack', 'index', 'plans', 'packidx'))):
             data.update(open(p, 'rb').read())
+for f in sorted(os.listdir('art')) if os.path.isdir('art') else []:
+    data.update(open(os.path.join('art', f), 'rb').read())
 build = data.hexdigest()[:10]
 html = re.sub(r'<meta name="build"[^>]*>\n?', '', html)
 html = html.replace('<head>', '<head><meta name="build" content="' + build + '">', 1)

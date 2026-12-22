@@ -733,7 +733,7 @@ function followStep(dt) { if (rideRing) rideRing.visible = !!(follow && follow.h
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && follow) ride(null); });
 function frame(now) {
   if (!active) return; raf = requestAnimationFrame(frame);
-  if (window.BV_OPEN || window.STAGE_BUSY && !follow && document.querySelector('.modal.open')) { t0 = now; return; } // a battle scene covers the map, or a card's picture is in the making: leave the processor to it
+  if (window.BV_OPEN || window.TITLE_COVER || window.STAGE_BUSY && !follow && document.querySelector('.modal.open')) { t0 = now; return; } // a battle scene covers the map, or a card's picture is in the making: leave the processor to it
   const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
   if (document.body.classList.contains('mode-start') && !introOn) { const off = camera.position.clone().sub(controls.target); off.applyAxisAngle(camera.up, dt * 0.012); camera.position.copy(controls.target).add(off); needs = true; } // the title screen: the map turns slowly
   // keyboard pan / rotate

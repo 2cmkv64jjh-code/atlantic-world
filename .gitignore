@@ -3,3 +3,4 @@ __pycache__/
 out/
 out-*/
 .DS_Store
+art/_n_*.webp
