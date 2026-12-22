@@ -2,6 +2,7 @@
 // Engines and coaches of the railway age, wheel by wheel, for the pictures. The front looks along +z, the rail head is y = 0.
 import * as THREE from 'three';
 import { kit } from './wonders3d.js';
+import { mono, shell } from './loft.js';
 const { paint, put, grp, box, cyl } = kit;
 const PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C3 = c => new THREE.Color(c), lerp = (a, b, u) => a + (b - a) * u, yAx = V(0, 1, 0), q0 = new THREE.Quaternion(), m0 = new THREE.Matrix4();
 const rod = (a, b, r0, r1, c, n = 8) => { const d = V(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length() || .001, g = paint(new THREE.CylinderGeometry(r1, r0, l, n, 1), c); g.applyMatrix4(m0.compose(V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q0.setFromUnitVectors(yAx, d.normalize()), V(1, 1, 1))); return g; };
@@ -41,16 +42,6 @@ export function coach(v, o = {}) {
   return l; }
 
 // ---------- from 1936 on: bodies pressed from steel, drawn round their cross-sections ----------
-const mono = (T, x) => { if (x <= T[0][0]) return T[0][1]; for (let i = 0; i < T.length - 1; i++) if (x <= T[i + 1][0]) { const u = (x - T[i][0]) / (T[i + 1][0] - T[i][0]), h = T[i + 1][0] - T[i][0], d = k => k <= 0 || k >= T.length - 1 ? 0 : ((T[k + 1][1] - T[k][1]) / (T[k + 1][0] - T[k][0]) + (T[k][1] - T[k - 1][1]) / (T[k][0] - T[k - 1][0])) / 2; return (2 * u ** 3 - 3 * u * u + 1) * T[i][1] + (u ** 3 - 2 * u * u + u) * h * d(i) + (-2 * u ** 3 + 3 * u * u) * T[i + 1][1] + (u ** 3 - u * u) * h * d(i + 1); } return T[T.length - 1][1]; };
-// prof(z) → [half width, bottom, top, exponent]; at(z, a) a point of the skin, a = 0 on the right side, PI / 2 on the roof
-function shell(prof) { const at = (z, a, off = 0) => { const [w, y0, y1, e] = prof(z), c = cos(a), s = sin(a), k = Math.pow(Math.pow(Math.abs(c), e) + Math.pow(Math.abs(s), e), -1 / e); return [(w + off) * c * k, (y0 + y1) / 2 + ((y1 - y0) / 2 + off) * s * k, z]; };
-  // the angle at which the skin reaches height y on the right-hand side
-  const ang = (z, y) => { let a = -PI / 2, b = PI / 2; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; at(z, m)[1] < y ? a = m : b = m; } return (a + b) / 2; };
-  const grid = (f, n, m, c, flip) => { const p = [], ix = [], N = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) p.push(...f(i / n, j / m)); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; flip ? ix.push(a, b, a + 1, a + 1, b, b + 1) : ix.push(a, a + 1, b, a + 1, b + 1, b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); return paint(g, c); };
-  return { at, ang, body: (z0, z1, n, c, m = 56) => grid((u, v) => at(lerp(z0, z1, v), u * TAU - PI / 2), m, n, c, 0),
-    // a field on the side between two heights (both sides), or across the front and roof between two angles
-    side: (z0, z1, ya, yb, c, off = .012, n = 6) => [1, -1].map(q => grid((u, v) => { const z = lerp(z0, z1, u), a = ang(z, lerp(ya, yb, v)), p = at(z, a, off); return [p[0] * q, p[1], p[2]]; }, n, 3, c, q > 0 ? 1 : 0)),
-    over: (z0, z1, a0, a1, c, off = .014, n = 8, m = 14, bow = 0) => grid((u, v) => { const a = lerp(a0, a1, u), z = lerp(z0, z1, v) - bow * Math.pow(Math.abs(u - .5) * 2, 2); return at(z, a, off); }, m, n, c, 0) }; }
 const bogie = (z, c = '#2c2f31', r = .46, wb = 1.25) => [...axle(r, z + wb, c, 6), ...axle(r, z - wb, c, 6), ...[-1, 1].flatMap(q => [bx(.16, .30, wb * 2 + 1.0, c, q * .98, r + .10, z), bx(.22, .42, .5, C3(c).multiplyScalar(1.3), q * 1.0, r + .22, z), ...[-1, 1].map(e => rod([q * 1.08, r, z + e * wb - .02], [q * 1.12, r, z + e * wb + .02], .14, .14, '#54585a', 8))]), bx(1.7, .34, .8, c, 0, r + .28, z)];
 const panto = (z, y, up = 1, c = '#5a5f62') => [bx(1.5, .12, 1.3, c, 0, y + .06, z), ...[-1, 1].flatMap(q => [rod([q * .55, y + .12, z - .5], [q * .30, y + .12 + .75 * up, z + .55], .035, .03, c, 5), rod([q * .30, y + .12 + .75 * up, z + .55], [q * .48, y + .12 + 1.5 * up, z - .20], .028, .025, c, 5)]), rod([-.85, y + .14 + 1.5 * up, z - .2], [.85, y + .14 + 1.5 * up, z - .2], .035, .035, '#3a3d3f', 5)];
 // a high-speed train: o.c the body, o.nose the front, o.st the stripe
