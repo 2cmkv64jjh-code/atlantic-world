@@ -547,7 +547,7 @@ function updateBlades(time) { // the windmills turn slowly, the turbines faster
 function applyNight() {
   if (!hemi) return; const on = !!LAYERS.night;
   hemi.intensity = on ? 0.34 : 1.1; hemi.color.set(on ? '#5d73a8' : '#d8e8ff'); sun.intensity = on ? 0.22 : 2.2; sun.color.set(on ? '#8fa8ff' : '#fff0d6');
-  townU.uLit.value = on ? 1.6 : 0; scene.background.set(on ? '#03070e' : '#0d1b2c'); scene.fog.color.set(on ? '#03070e' : '#0d1b2c'); renderer.toneMappingExposure = on ? 1.25 : 1.05;
+  townU.uLit.value = on ? 1.6 : 0; scene.background.set(on ? '#03070e' : '#31526e'); scene.fog.color.set(on ? '#03070e' : '#31526e'); renderer.toneMappingExposure = on ? 1.25 : 1.05;
   document.body.classList.toggle('night3d', on);
 }
 function litFactor(t, gpc) {

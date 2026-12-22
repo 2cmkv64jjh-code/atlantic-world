@@ -105,6 +105,14 @@ td{padding:5px 6px;border-top:1px solid rgba(255,255,255,.05);white-space:nowrap
 .civic button:disabled{opacity:.35}.civic.on{border-color:rgba(120,200,140,.4)}.civic.lock{opacity:.5}
 .log{font-size:12px;color:var(--dim);line-height:1.6}.warn{color:#ff8a65}.up{color:#7bed9f!important}.down{color:#ff8a80!important}
 ul.help{padding-left:18px;margin:8px 0}ul.help li{margin:5px 0}ul.help.small{font-size:12px;color:var(--dim)}ul.help.small b{color:var(--ink)}
+/* pictures on cards */
+.scene{display:block;width:calc(100% + 40px);margin:-20px -20px 10px;height:auto;aspect-ratio:12/5;border-radius:13px 13px 0 0;border-bottom:1px solid var(--gold2);background:#1b2434;animation:scIn .7s ease both}@keyframes scIn{from{opacity:0;filter:brightness(1.6)}to{opacity:1;filter:none}}
+.card.pic .ev-orn{margin:-23px auto 4px;position:relative;max-width:none;width:100%}.card.pic .ev-orn circle[r="12"]{fill:#14213a}.card.pic .ev-orn line{display:none}.card.pic .ev-orn circle[r="2"]{display:none}
+@media (max-height:640px){.scene{aspect-ratio:4/1;object-fit:cover}}
+.crest{width:34px;height:39px;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}#title-n .crest{width:20px;height:23px}
+.nat{display:grid;grid-template-columns:44px 1fr;column-gap:10px}.nat .crest{grid-row:1/4;align-self:center;width:42px;height:48px}.nat>:not(.crest){grid-column:2}
+.rose{width:92px;height:92px;display:block;margin:0 auto 6px;filter:drop-shadow(0 6px 18px rgba(0,0,0,.6))}.rose-n{transform-origin:0 0;animation:rose 9s ease-in-out infinite alternate}@keyframes rose{0%{transform:rotate(-7deg)}40%{transform:rotate(5deg)}70%{transform:rotate(-3deg)}100%{transform:rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){.rose-n,.scene{animation:none}}
 /* overlays */
 .overlay{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:radial-gradient(ellipse at center,rgba(8,14,24,.35),rgba(8,14,24,.85));overflow:auto;padding:20px}
 .overlay.open{display:grid}
@@ -122,7 +130,7 @@ body.mode-start .overlay.open{background:radial-gradient(ellipse at center,rgba(
 .pick{max-width:860px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}.pick h2{color:var(--gold);margin:0 0 12px}
 .pick h3.reg{font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#d4af37;margin:14px 0 8px;opacity:.9}
 .nations{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-bottom:12px}
-.nat{text-align:left;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.1);border-left:5px solid var(--c);background:rgba(255,255,255,.04);display:flex;flex-direction:column;gap:3px}
+.nat{text-align:left;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:linear-gradient(100deg,color-mix(in srgb,var(--c) 26%,transparent),rgba(255,255,255,.03) 46%);row-gap:3px}
 .nat:hover{background:rgba(255,255,255,.08)}.nat b{font:700 16px Cinzel,Georgia,serif}.nat .meta{font-size:11px;color:var(--gold)}.nat em{font-style:normal;font-size:12px;color:var(--dim)}
 .help-s{max-height:88vh;overflow:auto}
 #coach{align-items:center;gap:10px;padding:10px 12px;align-self:center;max-width:620px;width:100%;border-color:var(--gold2)}#coach>div{flex:1;min-width:0}#coach b{display:block;font-size:14px}#coach b i{font-style:normal;color:var(--gold2);font-size:12px;margin-right:4px}#coach span{display:block;font-size:12px;color:var(--dim);margin-top:2px}#coach .cx{background:none;border:0;width:36px;height:36px;font-size:14px;color:var(--dim);flex:none}
@@ -310,7 +318,7 @@ body.cv-open #layers,body.mode-start #layers{display:none}
 <div id="start" class="overlay"></div>
 <div id="modal" class="modal"></div>
 <div id="toasts"></div><div id="layers"></div>
-<script src="icons.js"></script><script src="content.js"></script><script src="world.js"></script><script src="transport.js"></script><script src="power.js"></script><script src="history.js"></script><script src="battles1.js"></script><script src="battles2.js"></script><script src="worldbattles.js"></script><script src="battleview.js" defer></script><script src="tour.js"></script><script src="rulers.js"></script><script src="greatpeople.js"></script><script src="sound.js"></script>
+<script src="icons.js"></script><script src="scenes.js"></script><script src="content.js"></script><script src="world.js"></script><script src="transport.js"></script><script src="power.js"></script><script src="history.js"></script><script src="battles1.js"></script><script src="battles2.js"></script><script src="worldbattles.js"></script><script src="battleview.js" defer></script><script src="tour.js"></script><script src="rulers.js"></script><script src="greatpeople.js"></script><script src="sound.js"></script>
 <script src="engine.js"></script>
 <script src="mapart.js"></script>
 <script src="campaign.js"></script>

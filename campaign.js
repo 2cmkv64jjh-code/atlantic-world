@@ -167,7 +167,7 @@ function showSiteDecision() {
   const n = state.dq[0], s = siteByName(n); if (!s) { state.dq.shift(); return nextEvent(); }
   const [kind, name, , , , y1] = s, r = ownedResources().find(x => x.name === name), opts = SITE_DEC[kind].filter(c => !c.from || state.year >= c.from);
   sfx('event'); $('#modal').className = 'modal open';
-  $('#modal').innerHTML = `<div class="card ev sited"><div class="kind">${RES_KIND[kind][0]} ${KIND_TXT_C[kind]} · ${y1}</div><h2>${esc(name)}</h2>
+  $('#modal').innerHTML = `<div class="card ev sited pic">${sceneFor({ oil: 'oil', rig: 'oil', coal: 'mine', iron: 'mine' }[kind] || 'turbines', { coal: 'smog', iron: 'dusk', oil: 'smog', rig: 'dusk' }[kind] || 'clear', state.year, name)}<div class="kind">${RES_KIND[kind][0]} ${KIND_TXT_C[kind]} · ${y1}</div><h2>${esc(name)}</h2>
   <p>In real history the last of ${/coalfield|field|mine|range|basin|region|sands|shale|farm|plant|trough|offshore/i.test(name) && !/^the /i.test(name) ? 'the ' : ''}${esc(name)} closed in <b>${y1}</b>. In your timeline it is still working${r ? `, adding <b>+${(r.prod * 100).toFixed(1)}%</b> production` : ''}. What will you do?</p>
   <div class="choices">${opts.map((c, j) => `<button onclick="chooseSite(${j})"><b>${c.h ? '★ ' : ''}${esc(c.t)}</b><em>${effText(c.eff)}${c.keep ? (state.year + c.keep >= 2060 ? ' · keeps the production to the end of the game' : ' · keeps the production until ' + (state.year + c.keep)) : ' · its production ends'}</em></button>`).join('')}</div></div>`;
 }
@@ -367,7 +367,7 @@ function showEraIntro() {
   const e = eraIdx(state.year), [t, x] = ERA_INTRO[e], cap = capital(); state.eraSeen = e; saveGame();
   sfx('wonder'); if (window.Sound) Sound.year(state.year);
   $('#modal').className = 'modal open';
-  $('#modal').innerHTML = `<div class="card ev era"><div class="kicker">${state.year} · a new age</div><h2>${esc(t)}</h2><p>${esc(x)}</p>${cap ? `<p class="note">Your capital, ${esc(cityName(cap, state.year))}, now has ${fmtPop(cityPop(cap, state.year))} people. Go and see how it has changed — your own research and city works shape what you'll find.</p>` : ''}
+  $('#modal').innerHTML = `<div class="card ev era pic">${sceneFor(['skyline', 'industry', 'rail', 'skyline', 'net'][e], ['dawn', 'smog', 'dusk', 'clear', 'neon'][e], state.year, t)}<div class="kicker">${state.year} · a new age</div><h2>${esc(t)}</h2><p>${esc(x)}</p>${cap ? `<p class="note">Your capital, ${esc(cityName(cap, state.year))}, now has ${fmtPop(cityPop(cap, state.year))} people. Go and see how it has changed — your own research and city works shape what you'll find.</p>` : ''}
   <div class="choices">${cap ? `<button onclick="$('#modal').className='modal';window._resumeQueue=true;CityView.open(capital(),state.year)"><b>🏙 Visit ${esc(cityName(cap, state.year))}</b><em>walk the streets of ${state.year}</em></button>` : ''}<button onclick="nextEvent()"><b>Continue</b></button></div></div>`;
 }
 function nextEvent() {
@@ -379,7 +379,7 @@ function nextEvent() {
   const k = state.queue[0], e = EVENTS[k];
   { const kk = EV_KINDS.find(([re]) => re.test(e.t)); sfx(kk ? ({ Conflict: 'conflict', Disaster: 'disaster', Society: 'society', Diplomacy: 'diplomacy' })[kk[3]] : 'event'); }
   $('#modal').className = 'modal open';
-  $('#modal').innerHTML = `<div class="card ev">${evBanner(e)}<div class="kicker">${e.y}${e.proj ? ' · projected scenario' : ''}</div><h2>${esc(e.t)}</h2><p>${esc(e.x)}</p>
+  $('#modal').innerHTML = `<div class="card ev pic">${sceneTag(e.t, e.x, e.y, POLITY_COLORS[state.nat.codes[0]])}${evBanner(e)}<div class="kicker">${e.y}${e.proj ? ' · projected scenario' : ''}</div><h2>${esc(e.t)}</h2><p>${esc(e.x)}</p>
   <div class="choices">${e.c.map((c, j) => `<button onclick="chooseEvent(${k},${j})"><b>${esc(c.t)}</b>${c.h ? '<span class="hist">★ What really happened</span>' : ''}<em>${c.cede ? `the ${esc(c.cede)} leave your nation with their land and cities · ` : ''}${c.hold ? `${esc(c.hold)} stays in your nation for good · ` : ''}${effText(relEff(e, c))}</em></button>`).join('')}</div>${e.c.some(c => c.h) ? '<p class="note">Economy, population and life-expectancy effects are shown relative to what really happened, which the data already includes.</p>' : ''}</div>`;
 }
 // A medal with the person's initials and their field's emblem (no likeness: the people are real, the art is not a portrait)
@@ -391,7 +391,7 @@ function gpMedal(p, K) {
     <circle cx="50" cy="50" r="47" fill="none" stroke="#d4af37" stroke-width="3"/><circle cx="50" cy="50" r="42" fill="url(#gpg)" stroke="${hue}" stroke-width="2"/>
     ${Array.from({ length: 24 }, (_, i) => { const a = i / 24 * Math.PI * 2; return `<circle cx="${(50 + 45 * Math.cos(a)).toFixed(1)}" cy="${(50 + 45 * Math.sin(a)).toFixed(1)}" r="1.1" fill="#d4af37"/>`; }).join('')}
     <text x="50" y="57" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-size="${txt.length > 1 ? 26 : 32}" font-weight="700" fill="#f3e3a6">${esc(txt)}</text>
-    <text x="50" y="80" text-anchor="middle" font-size="13" fill="${hue}">${K.i}</text></svg>`;
+    ${icon(ICON_OF[K.i] || 'star').replace('<svg', `<svg x="42" y="67" width="16" height="16" fill="${hue}" color="${hue}"`)}</svg>`;
 }
 // an ornament across the top of an event card, coloured and marked by what kind of turning point it is
 const EV_KINDS = [
@@ -411,7 +411,7 @@ function showGreat() {
   const p = GREAT.find(x => x.id === state.gpq[0]); if (!p) { state.gpq.shift(); return nextEvent(); }
   const K = GREAT_KIND[p.k]; sfx('great');
   $('#modal').className = 'modal open';
-  $('#modal').innerHTML = `<div class="card ev gp"><div class="gp-head">${gpMedal(p, K)}<div><div class="kind">${K.i} ${K.t} · ${p.y}</div><h2>${esc(p.n)}</h2><div class="work">${esc(p.w)}</div></div></div>
+  $('#modal').innerHTML = `<div class="card ev gp pic">${sceneFor({ sci: 'study', art: 'throne', eng: state.year < 1830 ? 'industry' : 'rail', heal: 'plague', idea: 'study' }[p.k], { sci: 'gold', art: 'gold', eng: 'dawn', heal: 'cold', idea: 'dusk' }[p.k], p.y, p.n)}<div class="gp-head">${gpMedal(p, K)}<div><div class="kind">${K.i} ${K.t} · ${p.y}</div><h2>${esc(p.n)}</h2><div class="work">${esc(p.w)}</div></div></div>
   <p>A great ${K.t.split(' ')[1].toLowerCase()} has appeared in your nation, in the year they did in real history, and a statue will stand on the government square of your capital. How will you use their gift?</p>
   <div class="choices">${K.c.map((c, j) => `<button onclick="chooseGreat('${p.id}',${j})"><b>${esc(c.t)}</b><em>${effText(c.eff)}</em></button>`).join('')}</div></div>`;
 }
@@ -625,7 +625,7 @@ function endGame() {
   const gk = Math.sqrt(gameLen()), grade = vs >= 100 * gk ? 'S' : vs >= 60 * gk ? 'A' : vs >= 30 * gk ? 'B' : vs >= 5 * gk ? 'C' : vs >= -15 ? 'D' : 'F';
   const H = state.hist, yrs = H.map(h => h.y);
   $('#modal').className = 'modal open';
-  $('#modal').innerHTML = `<div class="card end"><div class="kicker">2060 · The End of the Timeline</div><h2>${esc(state.nat.n)}</h2><div class="sub">${diffOf().n}</div>
+  $('#modal').innerHTML = `<div class="card end pic">${sceneFor('net', 'neon', 2060, state.nat.id)}<div class="kicker">2060 · The End of the Timeline</div><h2>${esc(state.nat.n)}</h2><div class="sub">${diffOf().n}</div>
   <div class="grade">${grade}</div><p>Legacy <b>${state.score.toFixed(0)}</b> vs. historical baseline <b>${state.base.toFixed(0)}</b> (${vs >= 0 ? '+' : ''}${vs.toFixed(1)}%). Rank <b>#${myRank}</b> of ${ranks.length}.</p>
   <div class="vics">${[['Economic', econWin, 'Largest GDP of all nations in 2060'], ['Science', sciWin, `Every technology researched, ${sciAhead()} of them before history`], ['Culture', culWin, `${culWorks()} wonders and cultural works`], ['Legacy', legWin, 'Highest legacy score']].map(([n, ok, d]) => `<div class="vic ${ok ? 'ok' : ''}"><b>${ok ? '🏆' : '·'} ${n}</b><span>${d}</span></div>`).join('')}</div>
   <div class="sec">GDP — your timeline vs real history</div>${spark([H.map(h => h.gdp), H.map(h => h.rgdp)], yrs, null, { log: true })}
@@ -718,7 +718,7 @@ function refreshHUD() {
   const y = yields(), cur = state.research && TECHS.find(t => t.id === state.research);
   $('#yearbig').textContent = state.year; $('#yearsub').textContent = `Turn ${Math.ceil((state.year - state.nat.start) / 5) + 1} of ${Math.ceil((2060 - state.nat.start) / 5) + 1}${state.year > 2025 ? ' · projected' : ''}`;
   const code = state.nat.codes.length > 1 && state.year >= 1871 ? state.nat.codes[1] : state.nat.codes[0];
-  $('#title-n').innerHTML = `<span class="dot" style="background:${POLITY_COLORS[state.nat.codes[0]]}"></span>${esc(eraName(code, state.year))}`;
+  $('#title-n').innerHTML = `${crest(state.nat)}${esc(eraName(code, state.year))}`;
   const pct = cur ? Math.min(100, state.sci / techCost(cur) * 100) : 0;
   const ovs = (y.st.base && y.st.base.col && y.st.base.col.pop) || 0;
   $('#topstats').innerHTML = [
@@ -750,25 +750,29 @@ function drawCoach() {
 }
 function coachEnd() { coachOff(true); if (state) { state.coachSeen = null; saveGame(); } drawCoach(); }
 window.addEventListener('cityview-close', () => coachMark('c'));
+// a compass rose for the title screen
+const COMPASS = `<svg class="rose" viewBox="-60 -60 120 120" aria-hidden="true"><defs><radialGradient id="rg0"><stop offset="0" stop-color="#2c4a7c"/><stop offset="1" stop-color="#0d1830"/></radialGradient><linearGradient id="rg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffeeb0"/><stop offset="1" stop-color="#b8862c"/></linearGradient></defs><circle r="52" fill="url(#rg0)" stroke="url(#rg1)" stroke-width="3"/><circle r="45" fill="none" stroke="#e8c35a" stroke-opacity=".5"/>${Array.from({ length: 72 }, (_, k) => `<path d="M0,-${k % 6 ? 43 : 40}V-45" stroke="#e8c35a" stroke-opacity="${k % 6 ? .4 : .9}" transform="rotate(${k * 5})"/>`).join('')}<g class="rose-n">${[45, 135, 225, 315].map(a => `<g transform="rotate(${a})"><path d="M0,-30 L5,-5 L0,0Z" fill="#8a6a2c"/><path d="M0,-30 L-5,-5 L0,0Z" fill="#d9b766"/></g>`).join('')}${[0, 90, 180, 270].map(a => `<g transform="rotate(${a})"><path d="M0,-50 L8,-8 L0,0Z" fill="${a ? '#a87c2a' : '#a32c22'}"/><path d="M0,-50 L-8,-8 L0,0Z" fill="${a ? '#fbe6a4' : '#ee6a52'}"/></g>`).join('')}<circle r="5" fill="#f7e2a0" stroke="#6b4c16"/></g></svg>`;
+// a nation's shield: its map colour and its initial (an emblem of the game, not a historical coat of arms)
+function crest(n) { const c = POLITY_COLORS[n.codes[0]] || '#888', l = n.n.replace(/^The /, '')[0]; return `<svg class="crest" viewBox="0 0 40 46" aria-hidden="true"><path d="M20 1.5 37 6v17.500c0 10-7 17-17 21-10-4-17-11-17-21V6z" fill="${c}" stroke="#e8c35a" stroke-width="2"/><path d="M20 3.500 35 7.500v16c0 9-6 15-15 18.700z" fill="#000" opacity=".18"/><path d="M5 7.500 20 3.500l15 4v5.500H5z" fill="#fff" opacity=".20"/><text x="20" y="31.500" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="700" font-size="20" fill="#fff" stroke="#000" stroke-opacity=".35" stroke-width=".8" paint-order="stroke">${l}</text></svg>`; }
 function showStart() {
   mode = 'start'; state = null; rebuildOverride(); view.highlight = null; view.playerHexSet = null; view.playerHexes = null; $('#modal').className = 'modal'; closePanel();
   const sv = loadSave();
   $('#start').className = 'overlay open';
   const firstShow = !window._introDone; window._introDone = true; if (firstShow && !matchMedia('(prefers-reduced-motion: reduce)').matches) { let tries = 0; const go = () => { if (window.V3 && V3.active && V3.intro) V3.intro(); else if (tries++ < 60) setTimeout(go, 100); }; setTimeout(go, 30); }
-  $('#start').innerHTML = `<div class="hero${firstShow ? ' intro' : ''}"><div class="star">★</div><h1>Ages of the World</h1><div class="tag">1700 – 2060 · the whole world, built from real public data</div>
+  $('#start').innerHTML = `<div class="hero${firstShow ? ' intro' : ''}">${COMPASS}<h1>Ages of the World</h1><div class="tag">1700 – 2060 · the whole world, built from real public data</div>
   <div class="row col"><button class="btn gold big" onclick="showNationPick()">New Campaign</button>${sv && !sv.over ? `<button class="btn big" onclick="restore(loadSave())">Continue · ${esc(NATIONS.find(n => n.id === sv.natId).n)} ${sv.year}</button>` : ''}${savedGames().length > 1 ? `<button class="btn big" onclick="showSaves()">Saved games<span class="btn-sub">${savedGames().length} nations in play</span></button>` : ''}
   <button class="btn big" onclick="startTour()">🎬 Watch history<span class="btn-sub">a two-minute flight, 1700–2060</span></button><button class="btn big" onclick="enterExplore(1700)">Explore the Atlas</button><button class="btn ghost" onclick="showHelp()">How it works & data sources</button><button class="btn ghost" onclick="showFeedback()">💬 Send feedback</button></div></div>`;
   view.year = 1700; baseKey = ''; fitView(); if (window.V3) V3.sync(); draw();
 }
 function showSaves() { const L = savedGames().sort((a, b) => b.year - a.year);
-  $('#start').innerHTML = `<div class="pick"><h2>Saved games</h2><div class="sub" style="margin:-4px 0 10px">One game is kept for each nation, in this browser.</div><div class="nations">${L.map(o => { const n = NATIONS.find(x => x.id === o.natId), v = o.base > 0 ? (o.score / o.base - 1) * 100 : 0; return `<button class="nat" style="--c:${POLITY_COLORS[n.codes[0]]}" onclick="restore(slotOf('${n.id}'))"><b>${esc(n.n)}</b><span class="meta">${o.year} · ${(DIFF[o.diff] || DIFF.standard).n}</span><em>Legacy ${Math.round(o.score)} (${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(0)}% vs history)</em></button>`; }).join('')}</div><button class="btn ghost" onclick="showStart()">← Back</button></div>`; }
+  $('#start').innerHTML = `<div class="pick"><h2>Saved games</h2><div class="sub" style="margin:-4px 0 10px">One game is kept for each nation, in this browser.</div><div class="nations">${L.map(o => { const n = NATIONS.find(x => x.id === o.natId), v = o.base > 0 ? (o.score / o.base - 1) * 100 : 0; return `<button class="nat" style="--c:${POLITY_COLORS[n.codes[0]]}" onclick="restore(slotOf('${n.id}'))">${crest(n)}<b>${esc(n.n)}</b><span class="meta">${o.year} · ${(DIFF[o.diff] || DIFF.standard).n}</span><em>Legacy ${Math.round(o.score)} (${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(0)}% vs history)</em></button>`; }).join('')}</div><button class="btn ghost" onclick="showStart()">← Back</button></div>`; }
 function showNationPick() {
   const REGIONS = [['Europe', ['GBR', 'FRA', 'ESP', 'PRT', 'NLD', 'PRU', 'AUT', 'SAR', 'DNK', 'SWE', 'RUS']], ['The Middle East and Africa', ['TUR', 'IRN', 'EGY', 'ETH', 'SAU', 'ZAF', 'AFG']],
     ['South and East Asia', ['CHN', 'JPN', 'KOR', 'MUG', 'PAK', 'THA', 'VNM', 'MMR', 'IDN']], ['The Americas', ['USA', 'CAN', 'MEX', 'BRA', 'ARG', 'CHL', 'COL', 'PER']], ['Oceania', ['AUS', 'NZL']]];
   const placed = new Set(REGIONS.flatMap(r => r[1])), rest = NATIONS.filter(n => !placed.has(n.id)).map(n => n.id); if (rest.length) REGIONS.push(['More', rest]);
   const saved = {}; for (const o of savedGames()) saved[o.natId] = o.year;
   const card = n => { const r = nationReal(n, n.start);
-    return `<button class="nat" style="--c:${POLITY_COLORS[n.codes[0]]}" onclick="startNation('${n.id}')"><b>${esc(n.n)}${saved[n.id] ? ` <i class="svd">saved ${saved[n.id]}</i>` : ''}</b><span class="meta">Starts ${n.start} · ${fmtN(r.pop)} people · ${fmt$(r.gdp)} · ${n.diff}</span><em>${esc(n.blurb)}</em></button>`; };
+    return `<button class="nat" style="--c:${POLITY_COLORS[n.codes[0]]}" onclick="startNation('${n.id}')">${crest(n)}<b>${esc(n.n)}${saved[n.id] ? ` <i class="svd">saved ${saved[n.id]}</i>` : ''}</b><span class="meta">Starts ${n.start} · ${fmtN(r.pop)} people · ${fmt$(r.gdp)} · ${n.diff}</span><em>${esc(n.blurb)}</em></button>`; };
   $('#start').innerHTML = `<div class="pick"><h2>Choose your civilization</h2><div class="sub" style="margin:-4px 0 10px">${NATIONS.length} nations across the world. People and economy are those of the home territory at the start.</div><div class="diffs" role="group" aria-label="Difficulty">${Object.entries(DIFF).map(([k, d]) => `<button class="${k === pickDiff ? 'on' : ''}" aria-pressed="${k === pickDiff}" onclick="pickDiff='${k}';document.querySelectorAll('.diffs button').forEach(b=>{b.classList.toggle('on',b===this);b.setAttribute('aria-pressed',b===this)})"><b>${d.n}</b><span>${d.d}</span></button>`).join('')}</div>${REGIONS.map(([name, ids]) => { const ns = ids.map(id => NATIONS.find(n => n.id === id)).filter(Boolean); return ns.length ? `<h3 class="reg">${name}</h3><div class="nations">${ns.map(card).join('')}</div>` : ''; }).join('')}
   <button class="btn ghost" onclick="showStart()">← Back</button></div>`;
 }

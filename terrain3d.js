@@ -176,7 +176,7 @@ function buildWater(T, scene, lakes) {
     vertexShader: 'varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main(){ vec4 wp = modelMatrix*vec4(position,1.); vW = wp.xyz; vec4 mvPosition = viewMatrix*wp; gl_Position = projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: `uniform float uTime, uR, uFar, uNight, uAge; uniform sampler2D uNoise, uCoast; uniform vec2 uMap; uniform vec3 uSun; varying vec3 vW;
 #include <fog_pars_fragment>
-void main(){ vec2 q = vW.xz / uR, m = vW.xz / uMap; float c = texture2D(uCoast, clamp(m, .001, .999)).r;
+void main(){ vec2 q = vW.xz / uR, m = vW.xz / uMap; float c = texture2D(uCoast, clamp(m, .001, .999)).r; { vec2 om = abs(m - .5) - .5; c = mix(c, 1., smoothstep(-.012, .012, max(om.x, om.y * .5))); }
   vec2 n1 = texture2D(uNoise, q * .16 + vec2(uTime * .006, uTime * .004)).rg - .5, n2 = texture2D(uNoise, q * .47 - vec2(uTime * .011, -uTime * .007)).gr - .5, n3 = texture2D(uNoise, q * .021 + uTime * .0006).rb;
   vec2 nn = n1 * .6 + n2 * .5; float near = 1. - uFar; vec3 N = normalize(vec3(nn.x * (.12 + .34 * near), 1., nn.y * (.12 + .34 * near)));
   vec3 V = normalize(cameraPosition - vW); float ndv = max(dot(N, V), 0.), fr = pow(1. - ndv, 4.);
