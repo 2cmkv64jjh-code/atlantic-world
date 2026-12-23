@@ -48,13 +48,13 @@ let LM = null; const laneMat = () => LM || (LM = new THREE.MeshStandardMaterial(
 // ---------- woods ----------
 // a canopy of many crowns: light and dark in two sizes, autumn colours clump by clump, snow from above
 let WMt = null; export function woodMat(U) { if (WMt) return WMt; const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, envMapIntensity: .5 });
-  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uNz: { value: makeNoise() }, uAut: U.uAut, uSnow: U.uSnow }); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWw; varying vec2 vWi; varying float vWu;').replace('#include <begin_vertex>', `#include <begin_vertex>
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uNz: { value: makeNoise() }, uAut: U.uAut, uSnow: U.uSnow, uHz: U.uHz }); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWw; varying vec2 vWi; varying float vWu;').replace('#include <begin_vertex>', `#include <begin_vertex>
 { mat4 wM = modelMatrix;
 #ifdef USE_INSTANCING
  wM = modelMatrix * instanceMatrix;
 #endif
  vWw = (wM * vec4(transformed, 1.)).xyz; vWi = wM[3].xz; vWu = normalize(mat3(wM) * objectNormal).y; }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uNz; uniform float uAut, uSnow; varying vec3 vWw; varying vec2 vWi; varying float vWu;').replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uNz; uniform vec3 uHz; uniform float uAut, uSnow; varying vec3 vWw; varying vec2 vWi; varying float vWu;').replace('#include <fog_fragment>', '#include <fog_fragment>\n#ifdef USE_FOG\n gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(uHz.x, uHz.y, length(vWw.xz)) * .46);\n#endif').replace('#include <color_fragment>', `#include <color_fragment>
 vec4 wA = texture2D(uNz, vWw.xz * .027 + vWw.y * .031), wB = texture2D(uNz, vWw.zx * .093 + vWw.y * .083);
 { vec3 c = diffuseColor.rgb; float cr = smoothstep(.26, .74, wA.g * .5 + wB.g * .5), h = fract(sin(dot(floor(vWi * .37), vec2(12.9898, 78.233))) * 43758.5453), lu = dot(c, vec3(.3, .6, .1)); c *= .50 + 1.0 * cr; c *= mix(vec3(.88, .97, 1.02), vec3(1.14, 1.02, .78), wB.r);
   vec3 au = h < .34 ? vec3(1.9, .82, .16) : h < .7 ? vec3(2.0, 1.28, .22) : vec3(1.6, .52, .18); if (diffuseColor.r > diffuseColor.b * 1.5) c = mix(c, au * lu * (.6 + .8 * cr), uAut * .85); c = mix(c, vec3(.80, .85, .92) * (.8 + .25 * cr), uSnow * smoothstep(.15, .75, vWu) * (.35 + .5 * cr)); diffuseColor.rgb = c; }`)
