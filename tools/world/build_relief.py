@@ -33,7 +33,7 @@ def packed(path):
 def towns():
     s = open(os.path.join(ROOT, 'cityview.js'), encoding='utf-8').read()
     i = s.index('const TOWN = {'); t = s[i:s.index('};', i)]
-    return {(a or b): (float(x), float(y)) for a, b, x, y in re.findall(r"(?:'([^']+)'|([^\s:,{]+)): \[(-?[\d.]+), (-?[\d.]+)\]", t)}
+    return {(a or q or b): (float(x), float(y)) for a, q, b, x, y in re.findall(r"(?:'([^']+)'|\"([^\"]+)\"|([^\s:,{]+)): \[(-?[\d.]+), (-?[\d.]+)\]", t)}
 
 
 DIR = [(a, b, math.hypot(a, b)) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]
@@ -149,6 +149,21 @@ def code(a, hmax):  # 8 bits, finer steps low down; neighbours predicted, so tha
     return ''.join(map(chr, c.ravel()))
 
 
+# where the tiles still hold false heights after clean(): towers of 540 m in the middle of Reykjavik, a hill in the Pearl River at Guangzhou.
+# (town, from, to: metres from the centre, directions in degrees from east by north, or None, nothing there may rise above)
+MEND = [('reykjavik', 0, 4600, None, 26), ('reykjavik', 4600, 9100, None, 90), ('anchorage', 0, 9100, None, 9), ('guangzhou', 0, 6600, (110, 355), 9),
+        ('palembang', 0, 9100, None, 8), ('jamshedpur', 0, 4700, None, 9), ('cap-haitien', 0, 1900, (5, 88), 120), ('provo', 9000, 15500, (112, 162), 15), ('darwin', 0, 30001, None, 25), ('douala', 9000, 16500, (280, 330), 25),
+        ('rostov-on-don', 0, 6500, (200, 340), 8), ('changsha', 0, 1700, None, 12), ('cebu', 0, 9100, (275, 352), 8), ('guayaquil', 2400, 6000, (334, 360), 12), ('guayaquil', 2400, 6000, (0, 14), 12)]
+MEND_FAR = [('seoul', 34000, 52000, (212, 252), 0)]
+
+
+def mend(slug, S, table, r0, rho):
+    r = r0 * rho ** np.arange(S.shape[0])[:, None]; a = (np.arange(S.shape[1]) * 360 / S.shape[1])[None, :]
+    for s, lo, hi, d, top in table:
+        if s == slug: S = np.where((r >= lo) & (r < hi) & (((a >= d[0]) & (a <= d[1])) if d else True), np.minimum(S, top), S)
+    return S
+
+
 def main():
     work = sys.argv[1]; os.makedirs(work + '/tiles', exist_ok=True); os.makedirs(work + '/out', exist_ok=True); idx = json.load(open(ROOT + '/geo/index.json')); pack = packed(ROOT + '/geo/pack.json'); TW = towns()
     if '--pack' in sys.argv:
@@ -156,12 +171,14 @@ def main():
         for name, slug in idx.items():
             p = work + '/out/' + slug + '.npz'
             if not os.path.exists(p): continue
-            q = np.load(p); near, far, base = q['near'], q['far'], float(q['base']); a, b = float(near.max()), float(far.max()); a = 0 if a < 12 else a; b = 0 if b < 120 else b; n += 1
+            q = np.load(p); near, far, base = mend(slug, q['near'], MEND, R0, RHO), mend(slug, q['far'], MEND_FAR, FR0, FRHO), float(q['base']); a, b = float(near.max()), float(far.max()); a = 0 if a < 12 else a; b = 0 if b < 120 else b; n += 1
             if not a and not b: flat += 1
             P[sum(map(ord, slug)) % PACKS][slug] = [round(base), round(a, 1), round(b, 1), [round(float(v), 1) for v in q['c']], code(near, a) if a else '', code(far, b) if b else '']
         os.makedirs(ROOT + '/geo/relief', exist_ok=True); tot = 0
         for k, o in enumerate(P):
-            s = json.dumps({'gz': base64.b64encode(gzip.compress(json.dumps(o, ensure_ascii=False, separators=(',', ':')).encode(), 9)).decode()}); tot += len(s); open(ROOT + '/geo/relief/h%d.json' % k, 'w').write(s)
+            f = ROOT + '/geo/relief/h%d.json' % k
+            if os.path.exists(f) and packed(f) == o: tot += os.path.getsize(f); continue  # nothing new in this one
+            s = json.dumps({'gz': base64.b64encode(gzip.compress(json.dumps(o, ensure_ascii=False, separators=(',', ':')).encode(), 9)).decode()}); tot += len(s); open(f, 'w').write(s); print('written', f[len(ROOT) + 1:])
         print(n, 'cities,', flat, 'on level ground,', round(tot / 1e6, 2), 'MB'); return
     want = [a for a in sys.argv[2:] if not a.startswith('--')]; T = Tiles(work); t0 = time.time(); done = 0
     todo = [(n, s) for n, s in idx.items() if (not want or s in want) and s in pack and pack[s].get('lat') is not None and (want or not os.path.exists(work + '/out/' + s + '.npz'))]
