@@ -14,14 +14,14 @@ const openAt = (x, z, Rc) => smooth(Rc * 1.02, Rc * 1.25, Math.hypot(x, z) + (nz
 
 // ---------- lanes, villages and farms: walls and roofs go into the lists of the town, so they cost no extra draw call ----------
 export function countryside(q) {
-  const { hill = () => 0, root, lists, Rc, isWater, urban, onRail, era, site, rn, popK, walls, roofs, flat, vern, phone, matV, bridge, church, sharp } = q, out = { trees: [], rows: [], villages: 0 };
+  const { hill = () => 0, root, lists, Rc, isWater, urban, onRail, era, site, rn, popK, walls, roofs, flat, vern, phone, matV, bridge, church, sharp, hop: maxHop = 130 } = q, out = { trees: [], rows: [], villages: 0 };
   const dry = (x, z, m = 0) => !isWater(x, z) && hill(x, z) < 1 && (!m || !(isWater(x + m, z) || isWater(x - m, z) || isWater(x, z + m) || isWater(x, z - m))), pick = a => a[Math.floor(rn() * a.length)];
   const R1 = Rc + (phone ? 1600 : 2700), lanes = [], decks = [], n = popK < 20 ? 3 : popK < 200 ? 5 : 7, a0 = rn() * 6.283;
   for (let k = 0; k < n; k++) { const az = a0 + (k + (rn() - .5) * .5) / n * 6.283; let re = 0; for (let s = Rc * .3; s < Rc * 1.25; s += 14) if (urban(Math.cos(az) * s, Math.sin(az) * s)) re = s; if (!re) continue;
-    let x = Math.cos(az) * (re - 22), z = Math.sin(az) * (re - 22), hd = az, w = 0, P = [[x, z]]; const L = { az, re, parts: [P] };
+    let s0 = re - 22; while (s0 > Rc * .25 && isWater(Math.cos(az) * s0, Math.sin(az) * s0)) s0 -= 8; let x = Math.cos(az) * s0, z = Math.sin(az) * s0, hd = az, w = 0, P = [[x, z]]; if (isWater(x, z)) continue; const L = { az, re, parts: [P] };
     for (let s = 0; s < 130; s++) { w = w * .82 + (rn() - .5) * .10; hd += w * .5 + Math.sin(Math.atan2(z, x) - hd) * .05; let ok = false;
       for (const t of [0, .22, -.22, .45, -.45, .75, -.75]) { const nx = x + Math.cos(hd + t) * 30, nz2 = z + Math.sin(hd + t) * 30; if (dry(nx, nz2, 9)) { hd += t * .8; x = nx; z = nz2; ok = true; break; } }
-      if (!ok) { let hop = 0; if (hill(x + Math.cos(hd) * 30, z + Math.sin(hd) * 30) > .9) break; /* the lane ends at the foot of the hill */ for (let g = 34; g <= 130 && !hop; g += 8) if (dry(x + Math.cos(hd) * g, z + Math.sin(hd) * g, 8)) hop = g; if (!hop || decks.length > 9) break; const bx = x + Math.cos(hd) * hop / 2, bz = z + Math.sin(hd) * hop / 2; decks.push([bx, bz, Math.atan2(Math.cos(hd), Math.sin(hd)), hop - 6]); x += Math.cos(hd) * hop; z += Math.sin(hd) * hop; L.parts.push(P = [[x, z]]); continue; }
+      if (!ok) { let hop = 0; if (hill(x + Math.cos(hd) * 30, z + Math.sin(hd) * 30) > .9) break; /* the lane ends at the foot of the hill */ for (let g = 34; g <= maxHop && !hop; g += 8) if (dry(x + Math.cos(hd) * g, z + Math.sin(hd) * g, 8)) hop = g; if (!hop || decks.length > 9) break; const bx = x + Math.cos(hd) * hop / 2, bz = z + Math.sin(hd) * hop / 2; decks.push([bx, bz, Math.atan2(Math.cos(hd), Math.sin(hd)), hop - 6]); x += Math.cos(hd) * hop; z += Math.sin(hd) * hop; L.parts.push(P = [[x, z]]); continue; }
       P.push([x, z]); if (Math.hypot(x, z) > R1) break; }
     if (L.parts[0].length > 5 || L.parts.length > 1) lanes.push(L); }
   // the roads themselves: beaten earth, then macadam, then asphalt
