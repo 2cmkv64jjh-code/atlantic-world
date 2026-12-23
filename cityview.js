@@ -1256,14 +1256,14 @@ function planShapes(name, y, warp, fd, ll, Rc) {
     let reals = [];
     if (it.pts) reals = [it.pts.map(([la, lo]) => ll(la, lo))];
     else if (it.k === 'ring') { const [cx, cy] = ll(...it.c), a0 = it.a0 ?? 0, a1 = it.a1 ?? 360, n = Math.ceil((a1 - a0) / 4); const pr = []; for (let i = 0; i <= n; i++) { const b = (a0 + (a1 - a0) * i / n) * R2D; pr.push([cx + Math.sin(b) * it.r, cy + Math.cos(b) * it.r]); } reals = [pr]; }
-    else if (it.k === 'star') { const [cx, cy] = ll(...it.c); for (let i = 0; i < it.n; i++) { const b = (i / it.n * 360 + 15) * R2D; reals.push([[cx + Math.sin(b) * 40, cy + Math.cos(b) * 40], [cx + Math.sin(b) * it.len, cy + Math.cos(b) * it.len]]); } }
+    else if (it.k === 'star') { const [cx, cy] = ll(...it.c), n = it.len * fd(Math.hypot(cx, cy)) < 230 ? Math.ceil(it.n / 2) : it.n; for (let i = 0; i < n; i++) { const b = (i / n * 360 + 15) * R2D; /* every other avenue where the map leaves no room for houses between them */ reals.push([[cx + Math.sin(b) * 40, cy + Math.cos(b) * 40], [cx + Math.sin(b) * it.len, cy + Math.cos(b) * it.len]]); } }
     if (it.k === 'park' || it.k === 'lake') { const [cx, cy] = ll(...it.c), rx = it.rx ?? it.r, ry = it.ry ?? it.r, ro = (it.rot || 0) * R2D, pr = [];
       // the metro is squeezed to fit, so landmark parks keep a readable size: at least ~a block across, at most a third of the city
       const [sx, sz] = warp(cx, cy), sc = Math.min(Rc * 0.2 / Math.max(rx, ry), Math.max(fd(Math.hypot(cx, cy)), (it.plaza ? 24 : 34) / Math.min(rx, ry)));
       for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, ex = Math.cos(a) * rx, ey = Math.sin(a) * ry; pr.push([sx + (ex * Math.cos(ro) + ey * Math.sin(ro)) * sc, sz - (-ex * Math.sin(ro) + ey * Math.cos(ro)) * sc]); }
       res.polys.push({ k: it.k, plaza: !!it.plaza, pts: it.k === 'lake' ? toScene(pr.map(([x, z]) => [cx + (x - sx) / sc, cy - (z - sz) / sc])) : pr, name: it.name }); if (it.k === 'park') res.names.push(it.name); continue; }
     const kind = it.canal ? 'canal' : it.glacis ? 'green' : it.wall ? 'wall' : it.k === 'ring' || it.k === 'star' ? 'blvd' : it.k;
-    for (const real of reals) res.lines.push({ k: kind, tree: !!it.tree, pts: toScene(real), w: sw(real, it.w, kind === 'canal' ? 9.5 : kind === 'green' ? 40 : kind === 'wall' ? 30 : kind === 'blvd' ? 18 : 12), rw: it.w, name: it.name });
+    for (const real of reals) res.lines.push({ k: kind, tree: !!it.tree, pts: toScene(real), w: sw(real, it.w, kind === 'canal' ? 9.5 : kind === 'green' ? 40 : kind === 'wall' ? 30 : it.k === 'star' ? 13 : kind === 'blvd' ? 18 : 12), rw: it.w, name: it.name });
     res.names.push(it.name); }
   if (P.grid && (P.gridSince == null || y >= P.gridSince)) { const [ax, ay] = ll(P.grid[0], P.grid[1]), [bx, by] = ll(P.grid[2], P.grid[3]); res.theta = Math.atan2(-(by - ay), bx - ax); }
   res.names = [...new Set(res.names)];
