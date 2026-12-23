@@ -122,6 +122,9 @@ export function lifeGeo(kind, lv, cc, y, seed = 0) { const k = [kind, lv, cc, Ma
   else { _m.setQ(lv ? .5 : .8); try { g = merge([KIND[kind](lv, q)].flat(12).filter(Boolean).map(h => h.index ? h.toNonIndexed() : h)); } finally { _m.setQ(1); } }
   g.deleteAttribute('glow'); g.computeBoundingSphere(); if (cache.size > 150) cache.delete(cache.keys().next().value); cache.set(k, g); return g; }
 
+const herdC = new Map();
+export function beastGeo(key, make) { let g = herdC.get(key); if (g) return g; g = merge([make()].flat(12).filter(Boolean).map(h => h.index ? h.toNonIndexed() : h)); g.deleteAttribute('glow'); g.computeBoundingSphere(); herdC.set(key, g); return g; } // one beast or person as a single net
+
 // ---------- who drives on which side of the road ----------
 const LEFT = set('GBR IRL MLT CYP IND PAK BGD LKA NPL BTN MDV AUS NZL PNG FJI JPN THA MYS SGP IDN BRN HKG MAC TLS ZAF NAM BWA ZWE ZMB MWI MOZ TZA KEN UGA LSO SWZ MUS JAM TTO BRB BHS GUY SUR');
 const SWITCH = { SWE: 1967, AUT: 1938, HUN: 1941, CZE: 1939, SVK: 1939, HRV: 1919, SVN: 1919, PRT: 1928, ARG: 1945, URY: 1945, PRY: 1945, CHN: 1946, TWN: 1946, KOR: 1946, PRK: 1946, PHL: 1945, MMR: 1970, NGA: 1972, GHA: 1974, SLE: 1971, GMB: 1965, SDN: 1973, BHR: 1967, YEM: 1977, PAN: 1943, ETH: 1964, ISL: 1968, FIN: 1858 }, SWTOWN = { Madrid: 1924, Rome: 1925, Milan: 1926, Vancouver: 1922, Victoria: 1922, Halifax: 1923, "St. John's": 1947 };
