@@ -1752,7 +1752,7 @@ function build(c, y) {
   // how tall can it get? (real-world pattern: North American downtowns early; Europe kept historic cores low, towers in business districts)
   const towerCap = (() => {
     if (era <= 1) return 4;
-    if (era === 2) return isNA && popK > 600 && y > 1890 ? (c.c === 'USA' || c.c === 'CAN' ? (c.n === 'New York' ? Math.min(102, 16 + (y - 1890) * 2.2) : Math.min(48, 13 + (y - 1890) * .9) * Math.min(1, .45 + .55 * popK / 3500)) * (c.c === 'CAN' ? .72 : 1) : 12 /* Sydney, Melbourne and the Cape kept their houses low */) : 9;
+    if (era === 2) return isNA && popK > 600 && y > 1890 ? (c.c === 'USA' || c.c === 'CAN' ? (c.n === 'New York' ? Math.min(102, 13 + (y - 1890) * 1.75) : Math.min(48, 13 + (y - 1890) * .9) * Math.min(1, .45 + .55 * popK / 3500)) * (c.c === 'CAN' ? .72 : 1) : 12 /* Sydney, Melbourne and the Cape kept their houses low */) : 9;
     const base = isNA ? 32 + 30 * Math.log10(popK / 500 + 1) : finance && y >= 1965 ? 22 + 24 * Math.log10(popK / 800 + 1) : (y >= 1990 && popK > 3000 ? 24 : 14);
     const old = !isNA || y >= 1974 || c.n === 'New York' ? 1e9 : c.c === 'USA' || c.c === 'CAN' ? (40 + Math.max(0, y - 1950) * 2.4) * Math.min(1, .5 + .5 * popK / 3500) : Math.max(12, 12 + (y - 1957) * 2.4); // only New York built to the clouds before the seventies
     return Math.min(old, era === 4 ? 150 : 115, base * (era === 4 ? 1.3 : 1));
@@ -1830,7 +1830,7 @@ function build(c, y) {
   }
   const gapOf = new Map(); { // the taller tower keeps its place and gets the broader foot: no needles
     const n0 = towerBlocks.length, hOf = new Map(towerBlocks.map((b, k) => [b, realTowerKeys.has(b.i + ',' + b.j) ? Math.min(b.real.hmax, 560) : towerCap * 2.9 * (1 - .7 * k / Math.max(1, n0))])), keep = [], dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-    for (const b of [...towerBlocks].sort((p, q) => hOf.get(q) - hOf.get(p))) if (keep.every(o => dist(o, b) >= Math.max(27, Math.min(46, (hOf.get(o) + hOf.get(b)) / 14)))) keep.push(b);
+    for (const b of [...towerBlocks].sort((p, q) => hOf.get(q) - hOf.get(p))) if (keep.every(o => dist(o, b) >= Math.max(27, Math.min(50, (hOf.get(o) + hOf.get(b)) / 9.5)))) keep.push(b);
     const ks = new Set(keep); towerBlocks = towerBlocks.filter(b => ks.has(b));
     for (const b of towerBlocks) { let m = 1e9; const h = hOf.get(b); for (const o of towerBlocks) if (o !== b) m = Math.min(m, dist(o, b) * 1.42 * Math.max(.32, Math.min(.68, h / (h + hOf.get(o))))); gapOf.set(b.i + ',' + b.j, m); } }
   const towerRank = new Map(towerBlocks.map((b, k) => [b.i + ',' + b.j, k]));
@@ -2101,7 +2101,7 @@ function signs(L, x, z, w, d, h, rot, dist, r) {
 function buildTower(L, x, z, bw, rot, rank, total, cap, era, isNA, r, y, hReal = 0, hYear = 0, gap = 1e9) { // hReal: the real tallest building on this block, in metres
   const g = 1 - 0.7 * (rank / Math.max(1, total)), fl = hReal ? hReal / 3.9 : Math.min(Math.max(10, Math.min(gap, bw * 1.7) * 2.5), Math.max(10, cap * g * (0.5 + 0.5 * r()))), H = fl * 3.9, cr = Math.cos(rot), sr = Math.sin(rot), D = L.deco; if (H > 90) built.tops.push([x, H * 1.08, z]);
   if (era === 2 || y < 1958 || (hReal && hYear && hYear < 1960)) { // setback masonry towers of the 1910s-50s (real ones too: Woolworth, the Seven Sisters)
-    const col = pickP(L.sov ? ['#dccda8', '#e2d8bf', '#d3c4a0', '#e6dcc6'] : ['#d3c6ab', '#cdbf9f', '#bfae8e', '#e0d8c8', '#b88a6a', '#a07a62', '#9a6a52', '#a9a498', '#c4bca9', '#8f7a66'], r), wm = Math.min(44, H / 5.6), form = L.sov ? .3 : r(), w = Math.min(gap, Math.max(wm, bw * (0.72 + r() * 0.2)) * (form < .22 ? 1.12 : 1)), d = Math.min(gap, Math.max(wm * .86, bw * (0.72 + r() * 0.2)) * (form < .22 ? .74 : 1)); let y0 = 0;
+    const col = pickP(L.sov ? ['#dccda8', '#e2d8bf', '#d3c4a0', '#e6dcc6'] : ['#d3c6ab', '#cdbf9f', '#bfae8e', '#e0d8c8', '#b88a6a', '#a07a62', '#9a6a52', '#a9a498', '#c4bca9', '#8f7a66'], r), wm = Math.min(44, H / 5.6), form = L.sov ? .9 : r(), w = Math.min(gap, Math.max(wm, bw * (0.72 + r() * 0.2)) * (form < .22 ? 1.12 : 1)), d = Math.min(gap, Math.max(wm * .86, bw * (0.72 + r() * 0.2)) * (form < .22 ? .74 : 1)); let y0 = 0;
     // no two of them alike: a slab, a shaft on a broad base, the wedding cake of the zoning law, the slim stepped spire
     for (const [sc, f] of form < .22 ? [[1, .30], [.86, .52], [.70, .12], [.5, .06]] : form < .46 ? [[1, .26], [.62, .56], [.52, .12], [.38, .06]] : form < .72 ? [[1, .50], [.88, .14], [.76, .12], [.62, .10], [.48, .08], [.36, .06]] : [[1, .48], [.8, .27], [.6, .15], [.42, .1]]) { L.stone.push([x, y0, z, w * sc, H * f, d * sc, rot, col]); y0 += H * f; }
     const cr2 = L.sov ? .1 : r(), pyr = (rw, hh, c2) => D.push(at(paint(new THREE.CylinderGeometry(0, rw * .7071, hh, 4), c2), x, y0 + hh / 2, z, 0, Math.PI / 4 - rot, 0, 1, 1, d / w)); // crowns: stepped spire, copper pyramid, lantern, or plain
@@ -2110,7 +2110,7 @@ function buildTower(L, x, z, bw, rot, rank, total, cap, era, isNA, r, y, hReal =
     return;
   }
   const cols = era === 4 ? ['#8fb0b4', '#a9c0bc', '#7f9fae', '#93a9a0', '#b7bfb4'] : ['#8fa6b8', '#6f8798', '#a9b6bd', '#5d7486', '#b9c3c8', '#7d8f8a', '#9a8a70', '#4f6272'];
-  const wMin = Math.min(bw * 1.8, H / 9); // real supertalls get a believable footprint (about 1:7), even on a small block
+  const wMin = Math.min(Math.max(26, bw * 1.8), H / 9); // real supertalls get a believable footprint (about 1:7), even on a small block
   const col = pickP(cols, r), shape = r(), w = Math.min(gap, Math.max(wMin, bw * (0.62 + r() * 0.28))), d = Math.min(gap, Math.max(wMin, bw * (0.62 + r() * 0.28)));
   if (era === 3 && y < 1985 && r() < 0.35) { L.stone.push([x, 0, z, w, H * 0.8, d * 0.6, rot, pickP(['#b9b6ae', '#a8a59c', '#c9c4b8'], r)]); return; } // concrete slab of the 1960s-70s
   if (shape < 0.42) L.glass.push([x, 0, z, w, H, d, rot, col]);
