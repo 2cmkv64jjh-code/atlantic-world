@@ -10,6 +10,7 @@ import { buildTerrain, paintTerrain, paintBorders, paintHighlight, paintTowns, p
 import { Flock, townGeos, townMat, townU, wayMat, wayMesh, wayU, vehicles, ships, works } from './mapkit.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
 import { wonderGeo, wonderMat, wonderU } from './wonders3d.js';
+import { SIGHTS, SIZE, markGeo, markHas } from './marks.js';
 
 const FOV = 38;
 let TW = null, WK = null; let renderer, scene, camera, controls, glCanvas, labelBox;
@@ -151,9 +152,9 @@ function updateCities() {
 // ---------- wonders: the model of each stands beside its town, or alone where it was built; from far off a gold medallion marks it ----------
 const WWET = new Set(['liberty', 'operahouse', 'oresund', 'great_belt', 'delta_works', 'afsluitdijk', 'golden_gate', 'ponte25', 'bosphorus', 'harbourbridge', 'brooklyn', 'dolmabahce', 'cristoredentor']), wNight = { value: 0 }, wTime = { value: 0 };
 const WSIZE = { encyclopedie: .5, moscow_metro: .55, brandenburg: .75, concorde: .75, teatroamazonas: .8, bellas_artes: .85, lmr: .9, liberty: .7, apollo: .9 }, WTALL = { eiffel: 1.35, empire_state: 1.6, cn_tower: 1.75, skytree: 1.75, liberty: .8, apollo: 1.2, cologne: 1.0, mole: 1.0 }; // the small ones stay small, the famous towers stand over the roofs
-let wGroup, wPins, wMatl, wSpots = [], wpool = [];
+let wGroup, wPins, wMatl, wSpots = [], wpool = []; const NOGEO = new THREE.BufferGeometry(); NOGEO.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); NOGEO.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0);
 function buildWonders() {
-  wGroup = new THREE.Group(); scene.add(wGroup); wMatl = wonderMat(null, { u: { uWNight: wNight, uWT: wTime } });
+  wGroup = new THREE.Group(); scene.add(wGroup); wMatl = wonderMat(null, { u: { uWNight: wNight, uWT: wTime }, extra: 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(.80)) * 1.05;' }); // the side in the shade is seen as well: the sun stands behind the map
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(26, 22, 4, 32, 32, 28); gr.addColorStop(0, '#fff3c4'); gr.addColorStop(.45, '#eac15a'); gr.addColorStop(1, '#a8761c');
   g.beginPath(); g.arc(32, 32, 28, 0, 7); g.fillStyle = '#0d1524'; g.fill(); g.beginPath(); g.arc(32, 32, 24, 0, 7); g.fillStyle = gr; g.fill(); if (window.drawIcon) drawIcon(g, 'wonder', 32, 32, 32, '#2a1a06');
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); wPins = new THREE.Points(pg, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 17 * Math.min(2, window.devicePixelRatio || 1), sizeAttenuation: false, transparent: true, depthWrite: false, depthTest: false, alphaTest: .05, fog: false, toneMapped: false })); wPins.material.map.colorSpace = THREE.SRGBColorSpace; wPins.frustumCulled = false; wPins.renderOrder = 7; scene.add(wPins);
@@ -161,18 +162,23 @@ function buildWonders() {
 function placeWonders(t) {
   const by = {}, TAU = Math.PI * 2; wSpots = [];
   for (const w of WONDERS) { if (!wonderOwner(w, t) || (w.until && t >= w.until)) continue; const o = wonderGeo(w.id, t); if (!o) continue; const mv = (w.site || []).filter(m => t >= m[0]).pop(), [x, z] = wonderXY(w), h = pickHex(x, z); if (h >= 0) (by[h] = by[h] || []).push([w, o, x, z]); }
+  // where a town has no more than one wonder, the sight it is best known for in that year stands beside it (marks.js); it is built only when one comes near
+  for (const c of CITIES) { const l = SIGHTS[c.n]; if (!l || CHEX[c.h] !== c || (by[c.h] || []).length > 1 || cityPop(c, t) < 1) continue; const s = l.find(q => t >= q[4] && t < q[5] && SIZE[q[0]] && !(q[9] && q[9].span)); if (!s) continue; const o9 = s[9] || {}, [x, z] = projectLL(s[3], s[2]); (by[c.h] = by[c.h] || []).push([{ id: '@' + s[0], n: s[1], mark: s[0], city: c, tall: o9.tall && SIZE[s[0]][1] > 90, sea: o9.sea }, { w: SIZE[s[0]][0], h: SIZE[s[0]][1], geo: (markHas(s[0], t) || {}).geo || null }, x, z]); }
   for (const hs in by) { const h = +hs, c = CHEX[h] && cityPop(CHEX[h], t) >= 1 ? CHEX[h] : null, cx = HX[h] + (c ? (c.x - HX[h]) * .25 : 0), cz = HY[h] + (c ? (c.y - HY[h]) * .25 : 0), L = by[h], used = [];
-    L.forEach(([w, o, x, z], k) => { const W = R * (c ? L.length > 3 ? .56 : .70 : o.w > 185 ? 1.05 : .72), sc = Math.min(W * (WSIZE[w.id] || 1) / o.w, R * (WTALL[w.id] || 1.05) / o.h), rad = o.w * sc / 2, wet = WWET.has(w.id), a0 = c ? Math.atan2(z - c.y, x - c.x) : 0; let best = null, bs = -1e9;
+    L.forEach(([w, o, x, z], k) => { const W = R * (c ? L.length > 3 ? .56 : .70 : o.w > 185 ? 1.05 : .72), sc = Math.min(W * (w.mark ? .84 : WSIZE[w.id] || 1) / o.w, R * (w.mark ? w.tall ? 1.35 : .92 : WTALL[w.id] || 1.05) / o.h), rad = o.w * sc / 2, wet = WWET.has(w.id) || w.sea, a0 = c ? Math.atan2(z - c.y, x - c.x) : 0; let best = null, bs = -1e9;
       for (let q = 0; q < 26; q++) { const a = q / 24 * TAU, rr = c ? R * (q > 23 ? .80 : .66) : q ? R * (q > 23 ? .5 : .3) : 0, px = cx + Math.cos(a) * rr, pz = cz + Math.sin(a) * rr, g = [groundC(px, pz), groundC(px + rad * .7, pz), groundC(px - rad * .7, pz), groundC(px, pz + rad * .5), groundC(px, pz - rad * .5)], sea = g.filter(v => v < SEA + .3).length; let v = wet ? (sea > 1 ? 1.4 : 0) : -2.2 * sea;
         for (const u of used) v -= 5 * Math.max(0, 1 - Math.hypot(px - u.x, pz - u.z) / ((u.rad + rad) * 1.02)); v += (c ? .55 : .1) * Math.sin(a) + (c && Math.hypot(x - c.x, z - c.y) > .5 ? .35 * Math.cos(a - a0) : 0) - (sea && wet ? 0 : .35 * (Math.max(...g) - Math.min(...g))) - (q > 23 ? .2 : 0) - (c ? 0 : rr / R * .6);
         if (v > bs) { bs = v; const lv = sea > 1 ? SEA + .35 : Math.max(SEA + .35, g.reduce((m, e) => m + e, 0) / 5 + .25, g[0] - .6); best = { w, o, h, x: px, z: pz, y: lv, s: sc, rad, top: o.h * sc, ry: (Math.cos(a) > .2 ? -.38 : .38) }; } }
       used.push(best); wSpots.push(best); }); }
   while (wGroup.children.length > wSpots.length) wGroup.remove(wGroup.children[wGroup.children.length - 1]); const pp = [];
-  wSpots.forEach((u, i) => { let m = wGroup.children[i]; if (!m) { m = new THREE.Mesh(u.o.geo, wMatl); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = true; wGroup.add(m); } m.geometry = u.o.geo; m.matrix.compose(tmpP.set(u.x, u.y, u.z), tmpQ.setFromAxisAngle(tmpY, u.ry), tmpS.setScalar(u.s)); m.matrixWorld.copy(m.matrix); m.userData.u = u; pp.push(u.x, u.y + u.top + 5, u.z); });
+  wSpots.forEach((u, i) => { let m = wGroup.children[i]; if (!m) { m = new THREE.Mesh(NOGEO, wMatl); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = true; wGroup.add(m); } m.geometry = u.o.geo || NOGEO; m.visible = !u.w.mark; m.matrix.compose(tmpP.set(u.x, u.y, u.z), tmpQ.setFromAxisAngle(tmpY, u.ry), tmpS.setScalar(u.s)); m.matrixWorld.copy(m.matrix); m.userData.u = u; if (!u.w.mark) pp.push(u.x, u.y + u.top + 5, u.z); });
   wPins.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); wPins.geometry.attributes.position.needsUpdate = true;
 }
 const WNEAR = 1250; // closer than this the models speak for themselves
-function tickWonders(time, dist) { wGroup.visible = dist < 3200; wPins.visible = dist >= WNEAR && dist < 7500 && !document.body.classList.contains('titled'); wTime.value = time; wNight.value = LAYERS.night ? 1 : 0; wonderU.uFlood.value = Math.max(.1, Math.min(1, (view.year - 1880) / 55)); }
+// the sights beside the towns: one is built at a time, those far away are let go again
+function tickMarks(dist) { if (!wGroup.visible) return; const T = controls.target, near = dist < 1500, reach = 330 + dist * .95; let made = 0;
+  for (const m of wGroup.children) { const u = m.userData.u; if (!u || !u.w.mark) continue; const d = Math.hypot(u.x - T.x, u.z - T.z); if (near && d < reach) { if (!u.o.geo && !made) { const g = markGeo(u.w.mark, view.year); made++; if (g) { u.o.geo = g.geo; m.geometry = g.geo; } requestRender(); } m.visible = !!u.o.geo; if (!u.o.geo) requestRender(); } else { m.visible = false; if (u.o.geo && d > reach * 2) { u.o.geo = null; m.geometry = NOGEO; } } } }
+function tickWonders(time, dist) { wGroup.visible = dist < 3200; tickMarks(dist); wPins.visible = dist >= WNEAR && dist < 7500 && !document.body.classList.contains('titled'); wTime.value = time; wNight.value = LAYERS.night ? 1 : 0; wonderU.uFlood.value = Math.max(.1, Math.min(1, (view.year - 1880) / 55)); }
 
 // ---------- the names of the nations, written on the ground (layout: names.js) ----------
 let nmMesh = null, nmKey = '', nmList = [], nmCv = null, nmTex = null, nmRev = -1; const nmCell = new Map(), NC = 128, NF = 84;
@@ -269,11 +275,11 @@ function updateLabels() {
       el.onclick = () => { if (window.openBattle) openBattle(b[0]); }; kb++; } }
   for (let j = kb; j < bpool.length; j++) bpool[j].style.display = 'none';
   // the names of the wonders, once their models can be seen
-  let kw = 0; if (dist < WNEAR) for (const u of wSpots) { if (kw >= 16) break; tmpP.set(u.x, u.y + u.top + 2.5, u.z).project(camera); if (tmpP.z > 1 || Math.abs(tmpP.x) > 1.02 || Math.abs(tmpP.y) > 1.02) continue;
+  let kw = 0; if (dist < WNEAR) for (const u of wSpots) { if (kw >= 16) break; if (u.w.mark && (!u.o.geo || dist > 720)) continue; tmpP.set(u.x, u.y + u.top + 2.5, u.z).project(camera); if (tmpP.z > 1 || Math.abs(tmpP.x) > 1.02 || Math.abs(tmpP.y) > 1.02) continue;
     const bw = u.w.n.length * 5.9 + 26, sx = (tmpP.x + 1) / 2 * W, sy = (1 - tmpP.y) / 2 * H, bx = sx - bw / 2; let by = NaN; tmpP.set(u.x, u.y, u.z + u.rad * .8).project(camera); const lo = (1 - tmpP.y) / 2 * H;
     for (const y0 of [sy - 17, lo + 4, sy - 36]) { if (y0 < hudB || ui.some(r => bx < r[2] && bx + bw > r[0] && y0 < r[3] && y0 + 15 > r[1])) continue; if (placed.some(q => bx < q[0] + q[2] && bx + bw > q[0] && y0 < q[1] + 17 && y0 + 15 > q[1] - q[3])) continue; by = y0; break; }
     if (isNaN(by)) continue; placed.push([bx, by, bw, 0]); let el = wpool[kw]; if (!el) { el = document.createElement('div'); el.className = 'l3 lwd'; el.innerHTML = '<i></i><b></b>'; if (window.icon) el.firstChild.innerHTML = icon('wonder'); labelBox.appendChild(el); wpool[kw] = el; }
-    el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`; el.children[1].textContent = u.w.n; el.onclick = () => { view.sel = u.h; showWonder(u.w); requestRender(); }; kw++; }
+    el.style.display = ''; el.style.transform = `translate(${bx.toFixed(0)}px,${by.toFixed(0)}px)`; el.children[1].textContent = u.w.n; el.classList.toggle('sgt', !!u.w.mark); el.onclick = () => { view.sel = u.h; if (u.w.mark) showCity(u.w.city); else showWonder(u.w); requestRender(); }; kw++; }
   for (let j = kw; j < wpool.length; j++) wpool[j].style.display = 'none';
 }
 const bpool = [];
@@ -826,9 +832,9 @@ function pick(e) {
   const r = glCanvas.getBoundingClientRect(), m = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   const rc = new THREE.Raycaster(); rc.setFromCamera(m, camera);
   // a wonder: its medallion from far off, its model close to
-  { let bw = null, bd = 13; if (wPins.visible) for (const u of wSpots) { tmpP.set(u.x, u.y + u.top + 5, u.z).project(camera); if (tmpP.z > 1) continue; const d = Math.hypot((tmpP.x - m.x) * r.width / 2, (tmpP.y - m.y) * r.height / 2); if (d < bd) { bd = d; bw = u; } }
-    if (!bw && camera.position.distanceTo(controls.target) < WNEAR * 1.3) { const near = wGroup.children.filter(o => rc.ray.distanceToPoint(tmpP.set(o.userData.u.x, o.userData.u.y + o.userData.u.top / 2, o.userData.u.z)) < o.userData.u.rad + o.userData.u.top * .6), h = rc.intersectObjects(near, false)[0]; if (h) bw = h.object.userData.u; }
-    if (bw) { view.sel = bw.h; showWonder(bw.w); update(); return; } }
+  { let bw = null, bd = 13; if (wPins.visible) for (const u of wSpots) { if (u.w.mark) continue; tmpP.set(u.x, u.y + u.top + 5, u.z).project(camera); if (tmpP.z > 1) continue; const d = Math.hypot((tmpP.x - m.x) * r.width / 2, (tmpP.y - m.y) * r.height / 2); if (d < bd) { bd = d; bw = u; } }
+    if (!bw && camera.position.distanceTo(controls.target) < WNEAR * 1.3) { const near = wGroup.children.filter(o => o.visible && rc.ray.distanceToPoint(tmpP.set(o.userData.u.x, o.userData.u.y + o.userData.u.top / 2, o.userData.u.z)) < o.userData.u.rad + o.userData.u.top * .6), h = rc.intersectObjects(near, false)[0]; if (h) bw = h.object.userData.u; }
+    if (bw) { view.sel = bw.h; if (bw.w.mark) showCity(bw.w.city); else showWonder(bw.w); update(); return; } }
   const hit = camera.position.distanceTo(controls.target) < 2600 ? rc.intersectObjects(Object.values(TW).flatMap(f => f.meshes()), false)[0] : null, g = landHit(rc.ray), first = hit && (!g || hit.distance < g[2] + R * .3);
   const wand = (x, z) => { const u = Math.max(0, Math.min(1, ((camera.position.distanceTo(controls.target) - 900) / 4200 - .1) / .52)), k = .26 + .74 * u * u * (3 - 2 * u), [a, b] = window.MapGL ? MapGL.wander(x, z) : [0, 0], h = pickHex(x + a * k, z + b * k); return h >= 0 && TER[h] > 2 ? h : pickHex(x, z); }, hx = first ? pickHex(hit.point.x, hit.point.z) : g ? wand(g[0], g[1]) : -1;
   if (hx < 0 || (!first && TER[hx] === 0)) return;
