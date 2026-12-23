@@ -11,3 +11,7 @@ Rebuilds the map for the whole world. Run in this order:
 
 Projection: Equal Earth, sphere R = 6371.0072 km, central meridian 11 E (cut at 169 W, the Bering Strait).
 Grid: 569 x 286 hexes, R = 35 km, latitudes 84 N to 56.5 S. `wgeo.py` and `engine.js` (`eeFwd`, `eeInv`) must agree.
+
+## Hills round the cities
+`python3 build_relief.py WORK` downloads the elevation tiles of every city (about 1.4 GB, 15 minutes; needs numpy, scipy, Pillow) and
+`python3 build_relief.py WORK --pack` writes `geo/relief/h0–15.json`. With city slugs after WORK only those are built again.
