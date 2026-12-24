@@ -782,7 +782,7 @@ function lighter(ms) { if (document.hidden || ms > 900 || eased > 4 || window.V3
   const pr = renderer.getPixelRatio(), dn = (m > 75 ? [1] : [1.5, 1.2, 1]).find(v => v < pr - .05), sh = sun.shadow; if (dn) { renderer.setPixelRatio(dn); resize3d(); } else if (sh.mapSize.x > 1024) { sh.mapSize.set(sh.mapSize.x / 2, sh.mapSize.x / 2); if (sh.map) { sh.map.dispose(); sh.map = null; } shKey = ''; } needs = true; }
 function frame(now) {
   if (!active) return; raf = requestAnimationFrame(frame);
-  if (window.BV_OPEN || window.TITLE_COVER || window.STAGE_BUSY && !follow && document.querySelector('.modal.open')) { t0 = now; return; } // a battle scene covers the map, or a card's picture is in the making: leave the processor to it
+  if (window.BV_OPEN || window.TITLE_COVER || window.CityView && CityView.active || window.STAGE_BUSY && !follow && document.querySelector('.modal.open')) { t0 = now; return; } // a battle scene or a city covers the map, or a card's picture is in the making: leave the processor to it
   lighter(now - t0); const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
   if (document.body.classList.contains('mode-start') && !introOn) { const off = camera.position.clone().sub(controls.target); off.applyAxisAngle(camera.up, dt * 0.012); camera.position.copy(controls.target).add(off); needs = true; } // the title screen: the map turns slowly
   // keyboard pan / rotate

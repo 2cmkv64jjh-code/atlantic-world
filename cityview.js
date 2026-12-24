@@ -3035,11 +3035,12 @@ function init() {
     <label class="cv-chk cv-x" title="Bloom glow on lights and windows"><input type="checkbox" id="cv-glow" checked> glow</label>
     <label class="cv-chk cv-x" title="Period colour grade: engraving and sepia tones in early centuries, film looks in the 1900s"><input type="checkbox" id="cv-film" checked> period look</label>
     <span class="cv-sep cv-x"></span>
+    <button class="ib cv-x" id="cv-bare" title="The picture alone: hide the panels (H)" aria-label="Hide the panels">👁</button>
     <button class="btn" id="cv-close" style="white-space:nowrap">✕<span class="t"> Back to map</span></button>
-  </div>`;
+  </div><button class="ib cv-back" id="cv-back" title="Show the panels (H)" aria-label="Show the panels">👁</button>`;
   document.body.appendChild(overlay); canvas = overlay.querySelector('#cvc');
   if (PHONE) { overlay.classList.add('phone'); glowOn = false; overlay.querySelector('#cv-glow').checked = false; }
-  R3 = new THREE.WebGLRenderer({ canvas, antialias: !PHONE, powerPreference: 'high-performance' });
+  R3 = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // the edges are smoothed in the composer's own target
   R3.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); R3.shadowMap.enabled = true; R3.shadowMap.autoUpdate = false; R3.shadowMap.type = PHONE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   R3.toneMapping = THREE.ACESFilmicToneMapping; R3.outputColorSpace = THREE.SRGBColorSpace;
   scene = new THREE.Scene(); scene.fog = new THREE.Fog('#b8c8d8', 1500, 9000);
@@ -3073,7 +3074,7 @@ function init() {
   overlay.querySelector('#cv-glow').onchange = e => { glowOn = e.target.checked; };
   overlay.querySelector('#cv-film').onchange = e => { if (grade) grade.enabled = e.target.checked; };
   overlay.querySelector('#cv-rot').onchange = e => { autoRot = e.target.checked; };
-  overlay.querySelector('#cv-play').onclick = togglePlay;
+  overlay.querySelector('#cv-play').onclick = togglePlay; overlay.querySelector('#cv-bare').onclick = overlay.querySelector('#cv-back').onclick = () => overlay.classList.toggle('bare');
   overlay.querySelector('#cv-street').onclick = streetView;
   overlay.querySelector('#cv-over').onclick = () => { leaveStreet(true); flyCam(0, 0, built.Rc * 1.75, 0.8, 1.16); };
   overlay.querySelector('#cv-cmp').onclick = () => thenNow();
@@ -3082,7 +3083,7 @@ function init() {
   overlay.querySelector('#cv-info').onclick = () => { overlay.querySelector('#cv-notes').classList.toggle('show'); overlay.querySelector('#cv-card').classList.remove('open'); };
   overlay.querySelector('#cv-more').onclick = () => overlay.classList.toggle('more');
   window.addEventListener('resize', () => { if (active) resize(); });
-  window.addEventListener('keydown', e => { if (active && e.key === 'Escape') { e.stopPropagation(); const cw = overlay.querySelector('#cv-cmpw'); if (cw.classList.contains('open')) cw.className = 'cv-cmpw'; else close(); } }, true);
+  window.addEventListener('keydown', e => { if (active && /^h$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.nodeName || '')) overlay.classList.toggle('bare'); if (active && e.key === 'Escape') { e.stopPropagation(); if (overlay.classList.contains('bare')) { overlay.classList.remove('bare'); return; } const cw = overlay.querySelector('#cv-cmpw'); if (cw.classList.contains('open')) cw.className = 'cv-cmpw'; else close(); } }, true);
   canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', e => { if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5) clickPick(e); });
 }
@@ -3228,10 +3229,10 @@ function sunUpdate(force) {
   R3.toneMappingExposure = lerp(0.9, 0.55, day) + night * 0.35;
   if (bloom) { const near = Math.min(1, camD / 900); bloom.strength = lerp(lerp(0.32, 0.6, near), 0.07, day) * (sky.visible && dir.y > -0.25 && dir.y < 0.2 ? 0.35 : 1); bloom.threshold = lerp(lerp(0.82, 0.62, near), 0.97, day); bloom.radius = lerp(0.45, 0.3, day); }
   scene.background = null;
-  if (force || performance.now() - envTimer > 1500) { envTimer = performance.now(); const s2 = skyScene.userData.sky; s2.material.uniforms.sunPosition.value.copy(dir); s2.material.uniforms.turbidity.value = 3.2; s2.material.uniforms.rayleigh.value = 1.9;
+  const since = performance.now() - envTimer; if (force || since > 1500 || since > 70 && dir.distanceToSquared(envDir) > .0016) { envTimer = performance.now(); envDir.copy(dir); const s2 = skyScene.userData.sky; s2.material.uniforms.sunPosition.value.copy(dir); s2.material.uniforms.turbidity.value = 3.2; s2.material.uniforms.rayleigh.value = 1.9;
     if (envRT) envRT.dispose(); envRT = pmrem.fromScene(skyScene, 0, 1, 2000); scene.environment = envRT.texture; }
 }
-let shTick = 0, slow = 0, slowN = 0, eased = 0;
+const envDir = new THREE.Vector3(0, 9, 0); let shTick = 0, slow = 0, slowN = 0, eased = 0;
 function ease(ms) { if (document.hidden || ms > 900) return; slow += ms; if (++slowN < 45) return; const m = slow / slowN; slow = slowN = 0; if (m < 38 || eased > 6) return; eased++; // the average frame is too long
   const pr = R3.getPixelRatio(), dn = (m > 70 ? [1] : [1.5, 1.2, 1]).find(v => v < pr - .05); if (aoPass && aoPass.enabled) aoPass.enabled = false; else if (dn) { R3.setPixelRatio(dn); resize(); } else if (bloom && glowOn) { glowOn = false; const g = overlay.querySelector('#cv-glow'); if (g) g.checked = false; } else { R3.setPixelRatio(.75); resize(); } }
 // close by the detailed vehicles, lamps and leaves, from the air their simple stand-ins
@@ -3297,11 +3298,11 @@ function streetStep(dt) { const S = street; if (!S) return; S.t += dt;
   const pose = streetPose(S); camera.position.copy(pose.p); controls.target.copy(pose.t); camera.lookAt(pose.t); }
 function leaveStreet(quiet) { if (!street && !overlay.classList.contains('street')) return; street = null; overlay.classList.remove('street'); controls.enabled = true; lastInteract = performance.now(); if (!quiet && built) flyCam(0, 0, built.Rc * 1.75, 0.8, 1.16); }
 function walkHud(S) { let w = overlay.querySelector('#cv-walk'); if (!w) { w = document.createElement('div'); w.id = 'cv-walk'; w.className = 'cv-walk plate'; overlay.appendChild(w);
-    w.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k, T = street; if (k === 'x') return leaveStreet(); if (k === 'n') return streetView(); if (!T) return;
+    w.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k, T = street; if (k === 'x') return leaveStreet(); if (k === 'n') return streetView(); if (k === 'h') return overlay.classList.add('bare'); if (!T) return;
       if (k === 'w') T.walking = !T.walking; else if (k === 'l') T.yaw -= 0.5; else if (k === 'r') T.yaw += 0.5; else if (k === 'u') { T.dir *= -1; T.yaw = 0; } walkHud(T); }); }
   w.innerHTML = `<span class="wt">🚶 <b>${esc(cityName(city, year))}, ${year}</b><i>at street level · drag to look around</i></span>
     <button class="ib" data-k="l" title="Look left" aria-label="Look left">↶</button><button class="btn" data-k="w">${S.walking ? '❚❚ Stop' : '▶ Walk'}</button><button class="ib" data-k="r" title="Look right" aria-label="Look right">↷</button>
-    <button class="ib" data-k="u" title="Turn round" aria-label="Turn round">⇅</button>${S.n > 1 ? '<button class="btn" data-k="n">Another street</button>' : ''}<button class="btn" data-k="x">🛩 Back up</button>`; }
+    <button class="ib" data-k="u" title="Turn round" aria-label="Turn round">⇅</button>${S.n > 1 ? '<button class="btn" data-k="n">Another street</button>' : ''}<button class="ib" data-k="h" title="The picture alone: hide the panels (H)" aria-label="Hide the panels">👁</button><button class="btn" data-k="x">🛩 Back up</button>`; }
 const keysCv = {};
 addEventListener('keydown', e => { if (!active || !street) return; keysCv[e.key] = 1; if (e.key === 'ArrowUp' || e.key === 'w') { street.walking = true; walkHud(street); e.preventDefault(); } else if (e.key === 'ArrowDown' || e.key === 's') { street.walking = false; walkHud(street); e.preventDefault(); } else if (e.key === 'Escape') { leaveStreet(); e.stopImmediatePropagation(); } else if (e.key.startsWith('Arrow')) e.preventDefault(); }, true);
 addEventListener('keyup', e => { delete keysCv[e.key]; });
@@ -3349,7 +3350,13 @@ function worksHtml() {
       return `<div class="wk">${ic(w)}<b>${esc(w.n)}</b><em>${esc(w.d)}</em><button ${state.prod >= st.cost ? '' : 'disabled'} onclick="CityView.buildHere('${w.id}')">Build · ${fmtP(st.cost)} ⚒</button></div>`; }).join('') + '</div>';
   } catch (e) { return ''; } }
 function buildHere(id) { if (!city || typeof buildWork !== 'function') return; if (buildWork(city.n, id)) { setYear(year); const w = WORKS.find(x => x.id === id); const lm = { park: null }[id]; overlay.querySelector('#cv-notes').dataset.focus = 'Built: ' + w.n; hudNotes(); } }
-function hudNotes() { const el = overlay.querySelector('#cv-notes'), f = el.dataset.focus; el.innerHTML = (f ? `<div class="cv-focus">📍 ${esc(f)}</div>` : '') + `<div class="kicker">What you're seeing</div>` + [...new Set(built.notes.filter(Boolean))].map(n => `<div>· ${esc(n)}</div>`).join('') + `<div class="note">Generated from this city's real population, districts and geography for ${year}. ${built.realStreets ? 'Streets and blocks follow today\'s real plan (map data © OpenStreetMap contributors); the buildings on them are illustrative.' : 'Buildings and street layout are illustrative, not a survey.'}</div>`; }
+const NRANK = [[/^(Not founded|Only a small place|A small place)|of the people who lived here/, 0], [/^World wonder/, 1], [/^Famous sights/, 2], [/\b(walls?|ramparts?|bastions|citadel)\b/i, 3], [/^(Main roads on|Country roads on|Coastline|City outline|Real (plan|hills|block)|Streets and blocks|Canals and streams)/, 8]], nRank = n => (NRANK.find(q => q[0].test(n)) || [0, 5])[1];
+let notesAll = false;
+function hudNotes() { // the sights first, where the facts come from last; on a wide screen the picture keeps its room and the rest opens on demand
+  const el = overlay.querySelector('#cv-notes'), f = el.dataset.focus, wond = [], L = [...new Set(built.notes.filter(Boolean))].filter(n => { const m = /^World wonder: (.+)$/.exec(n); if (m) wond.push(m[1]); return !m; }); if (wond.length) L.push(`World wonder${wond.length > 1 ? 's' : ''}: ${wond.join(', ')}`);
+  const O = L.map((n, i) => [nRank(n), i, n]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), few = O.length > 9 ? 7 : 99; el.classList.toggle('all', notesAll);
+  el.innerHTML = (f ? `<div class="cv-focus">📍 ${esc(f)}</div>` : '') + `<div class="kicker">What you're seeing</div>` + O.map((q, i) => `<div${i >= few ? ' class="mo"' : ''}>· ${esc(q[2])}</div>`).join('') + `<div class="note mo">Generated from this city's real population, districts and geography for ${year}. ${built.realStreets ? 'Streets and blocks follow today\'s real plan; the buildings on them are illustrative.' : 'Buildings and street layout are illustrative, not a survey.'}</div>${built.realStreets ? '<div class="note">Streets: map data © OpenStreetMap contributors</div>' : ''}${few < 99 ? `<button class="cv-all" aria-expanded="${notesAll}">${notesAll ? 'Fewer notes ▴' : `All ${O.length} notes ▾`}</button>` : ''}`;
+  const b = el.querySelector('.cv-all'); if (b) b.onclick = () => { notesAll = !notesAll; hudNotes(); }; }
 function focus(k) { const lm = k.startsWith('S:') ? built.landmarks.find(l => l.sight === k.slice(2)) : k.startsWith('W:') ? built.landmarks.find(l => l.k === 'WONDER' && l.w.id === k.slice(2)) : built.landmarks.find(l => l.k === k); if (lm) focusLm(lm); }
 
 // ---------- open / close ----------
@@ -3360,7 +3367,7 @@ async function open(c, y) {
   if (!R3) { try { init(); } catch (e) { console.warn('city view unavailable:', e && e.message); window.toast && toast('Walking the city needs WebGL, which this browser has switched off.'); return; } }
   overlay.classList.add('open'); document.body.classList.add('cv-open'); overlay.querySelector('#cv-card').innerHTML = '<div class="kicker">Loading the city…</div>'; { const yy = Math.round(y || view.year); overlay.querySelector('#cv-year').textContent = yy; overlay.querySelector('#cv-slider').value = yy; }
   const seq = ++openSeq; await loadGeo(c); await Promise.all([loadStreets(c), loadCore(c), loadHills(c)]); if (seq !== openSeq) return;
-  city = c; year = Math.round(y || view.year); active = true; overlay.classList.add('open'); document.body.classList.add('cv-open');
+  city = c; year = Math.round(y || view.year); active = true; overlay.classList.add('open'); document.body.classList.add('cv-open'); if (document.activeElement && !overlay.contains(document.activeElement)) document.activeElement.blur();
   overlay.querySelector('#cv-notes').dataset.focus = ''; resize(); emitters = []; build(c, year);
   const Rc = built.Rc; controls.target.set(0, 0, 0); controls.maxDistance = Math.max(1200, Rc * 7);
   const away = built.away ?? (built.site.water ? Math.atan2(-built.site.water.z, -built.site.water.x) : 0.8); // look from land towards the water, or up at the mountains
@@ -3378,6 +3385,6 @@ async function open(c, y) {
   if (!seasonSet) { season = built.site.lat < 0 ? '355' : '172'; const q = overlay.querySelector('#cv-season'); if (q) q.value = season; } // midsummer on either side of the equator
   tod = bestHour(away); autoTime = overlay.querySelector('#cv-auto').checked; sunUpdate(true); hud(); last = performance.now(); raf = requestAnimationFrame(frame);
 }
-function close() { if (!overlay) return; openSeq++; leaveStreet(true); setTimeout(() => window.dispatchEvent(new Event('cityview-close')), 0); const cw = overlay.querySelector('#cv-cmpw'); if (cw._stopLapse) cw._stopLapse(); cw.className = 'cv-cmpw'; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
+function close() { if (!overlay) return; overlay.classList.remove('bare'); openSeq++; leaveStreet(true); setTimeout(() => window.dispatchEvent(new Event('cityview-close')), 0); const cw = overlay.querySelector('#cv-cmpw'); if (cw._stopLapse) cw._stopLapse(); cw.className = 'cv-cmpw'; active = false; cancelAnimationFrame(raf); if (playT) togglePlay(); overlay.classList.remove('open'); document.body.classList.remove('cv-open'); clearScene(); if (typeof draw === 'function') draw(); }
 window.cityStyle = (c, y) => { if (y !== undefined && AS[c.n]) { const s = styled(c, y); if (s !== c) { const k = '_r' + s.c + s.asReg; return c[k] || (c[k] = (() => { try { return siteOf(s, y).reg; } catch (e) { return 'med'; } })()); } } return c._reg || (c._reg = (() => { try { return siteOf(c).reg; } catch (e) { return 'med'; } })()); }; // the city's regional building style, for the world map's city models too
 window.CityView = { _site: siteOf, _dbg: () => ({ flocks: FLOCK, systems, pass: { ao: aoPass, bloom, grade, composer }, lite, thing, hour: () => bestHour(Math.atan2(camera.position.z - controls.target.z, camera.position.x - controls.target.x)), walk: k => { const sp = streetSpots(), q = sp[k % Math.max(1, sp.length)]; if (!q) return 0; controls.enabled = false; street = { l: q.l, v: q.v, dir: q.dir || 1, lat: q.lat || 0, yaw: q.yaw || 0, pitch: .06, walking: false, t: 0, n: sp.length }; controls.target.copy(streetPose(street).t); return sp.length; }, unwalk: () => { street = null; controls.enabled = true; }, camera, controls, R3, scene, spots: streetSpots, still: () => { autoTime = false; autoRot = false; last = performance.now(); shTick = 0; root.userData.cd = 0; envTimer = 0; }, time: t => { tod = t; }, info: () => ({ calls: R3.info.render.calls, tris: R3.info.render.triangles, geos: R3.info.memory.geometries }) }), buildHere, thenNow, _built: () => built, _top: (h = 1900) => { controls.target.set(0, 0, 0); camera.position.set(0, h, 1); controls.update(); },  open, close, focus, get active() { return active; } };
