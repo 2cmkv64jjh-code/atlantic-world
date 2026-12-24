@@ -1,7 +1,8 @@
 # Income per person (2011 international dollars) where the series leads astray. Run once after build_series.py: python3 tools/world/incomes.py
 # The base is the Maddison Project Database 2020. Before a country's first figure there the series had been carried back along a neighbour's or a region's growth, which led
 #   to riches from oil in the pearl-fishing sheikhdoms of 1700 (Qatar 28,000 dollars), to a rich Luxembourg of peasants, and in some forty countries below what a human being needs to live.
-# 1. INCOME: figures by hand. Russia follows Broadberry & Korchmina, "Catching-Up and Falling Behind" (Journal of Economic History 2024): as poor in the 1690s as in the 1880s, a peak in the 1760s.
+# 1. INCOME: figures by hand. Russia follows Broadberry & Korchmina, "Catching-Up and Falling Behind" (Journal of Economic History 2024): as poor in the 1690s as in the 1880s, a peak in the 1760s;
+#    the values are drawn through what the paper says in words (3% apart, 914 dollars of 1990 in the 1790s, nine tenths of Italy in the 1760s), not copied from its table of decades.
 #    Romania follows Maddison's own estimates of 2010 (the 2020 database has 344 dollars in 1862, half of bare subsistence). The Gulf before oil: a guess at the level of Oman and Bahrain.
 # 2. LOW: everything carried back before the first Maddison figure is pressed together so that nobody lives on less than about 650 dollars, or 92% of the first figure where that is lower.
 import json, math, os, sys
