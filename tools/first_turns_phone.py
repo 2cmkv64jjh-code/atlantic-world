@@ -17,5 +17,12 @@ async def main():
             for sel in ["text=What really happened", "button:has-text('Continue')", "button:has-text('Not now')", "button:has-text('Close')", "button:has-text('Later')"]:
                 el = p.locator(sel).first
                 if await el.count() and await el.is_visible(): await el.click(); await p.wait_for_timeout(1200)
+            # a neighbour's demand or offer has choices of its own: take the first
+            for _ in range(6):
+                el = p.locator('#modal.open .choices button').first
+                if not (await el.count() and await el.is_visible()): break
+                print('  card:', (await p.locator('#modal.open h2').first.inner_text())[:80]); await el.click(); await p.wait_for_timeout(1200)
+                el = p.locator("#modal.open button:has-text('Continue')").first
+                if await el.count() and await el.is_visible(): await el.click(); await p.wait_for_timeout(1200)
         print(errs); await ctx.close(); await br.close()
 asyncio.run(main())

@@ -53,9 +53,12 @@ function rel(pid) { if (state.rel[pid] == null) state.rel[pid] = baseRel(pid); r
 function relWord(r) { return r >= 75 ? 'Friendly' : r >= 55 ? 'Cordial' : r >= 40 ? 'Neutral' : r >= 25 ? 'Wary' : 'Hostile'; }
 
 // ---------- neighbours & regions ----------
+// land on the map that is no state to deal with: occupied, shared, or run by the League and the United Nations
+const NO_STATE = new Set(['Russian-occupied Ukraine', 'Moroccan-held Western Sahara', 'Israeli-occupied West Bank', 'Turkish Cypriot-administered area', 'Oregon Country', 'Saar', 'Free Territory of Trieste', 'Tangier International Zone']);
+const HELD_BY = { 'Moroccan-held Western Sahara': 'Morocco', 'Russian-occupied Ukraine': 'Russia', 'Israeli-occupied West Bank': 'Israel' }; // who speaks for it on a card
 function neighbourPids() {
   const si = snapIndex(state.year), mine = effSet(), cnt = {};
-  for (const i of mine) for (const j of neighbors(i)) { if (mine.has(j) || !isLand(j)) continue; const p = polAt(si, j); if (p < 0 || NATIVE.has(p) || isPlayerPid(p)) continue; cnt[p] = (cnt[p] || 0) + 1; }
+  for (const i of mine) for (const j of neighbors(i)) { if (mine.has(j) || !isLand(j)) continue; const p = polAt(si, j); if (p < 0 || NATIVE.has(p) || isPlayerPid(p) || NO_STATE.has(G.pnames[p])) continue; cnt[p] = (cnt[p] || 0) + 1; }
   return Object.entries(cnt).map(([p, n]) => ({ pid: +p, border: n })).filter(x => { const s = polityStats(x.pid, state.year); return s && s.pop > 0; }).sort((a, b) => b.border - a.border);
 }
 function regionOf(pid, n, fromSet) { // BFS into pid's tiles starting from tiles touching fromSet
@@ -168,8 +171,8 @@ function diplomacyAdvance(t, t2) { // after the year moved from t to t2
   const prev = new Set(nationHexesC(state.nat, t)), next = new Set(nationHexesC(state.nat, t2)), si2 = snapIndex(t2), groups = {};
   if (snapIndex(t) !== si2) for (const h of prev) { if (next.has(h) || state.lost[h] != null || state.gains[h] || !isLand(h)) continue; const p = POL[si2][h]; if (p < 0 || NATIVE.has(p) || state.nat.codes.includes(G.pnames[p])) continue; (groups[p] = groups[p] || []).push(h); }
   for (const p in groups) if (groups[p].length >= 6) state.squeue.push({ k: 'hold', pid: +p, hx: groups[p] });
-  // a strong, hostile neighbour may invade
-  if (t2 < 2060) { const mp = myPower(); for (const { pid } of neighbourPids()) { if ((state.allies || []).includes(pid)) continue; const ep = polPower(pid, t2);
+  // a strong, hostile neighbour may invade, but not in the first turn of a game
+  if (t2 < 2060 && t > state.nat.start) { const mp = myPower(); for (const { pid } of neighbourPids()) { if ((state.allies || []).includes(pid)) continue; const ep = polPower(pid, t2);
     if (ep > mp * 1.5 && rel(pid) < 25 && Math.random() < 0.15 * diffOf().foe) { state.squeue.push({ k: 'invade', pid }); break; } } }
   if (t2 < 2060) aiInitiatives();
 }
@@ -205,7 +208,7 @@ function aiInitiatives() {
     if (foe && relBase(G.pnames[ally], G.pnames[foe.pid], state.year) < 40 && polityStats(ally, state.year)) { state.squeue.push({ k: 'callToArms', pid: ally, foe: foe.pid }); return; } }
   for (const { pid } of nb) {
     const r = rel(pid), ep = polPower(pid), ally = (state.allies || []).includes(pid), tr = (state.trade || []).includes(pid);
-    if (!ally && ep > mp * 1.3 && r < 40 && R() < 0.08 * diffOf().foe) { const hx = frontierTiles(pid, few(3, .1)); if (hx.length) { state.squeue.push({ k: 'ultimatum', pid, hx }); return; } }
+    if (!ally && ep > mp * 1.3 && r < 40 && state.year > state.nat.start + 5 && R() < 0.08 * diffOf().foe) { const hx = frontierTiles(pid, few(3, .1)); if (hx.length) { state.squeue.push({ k: 'ultimatum', pid, hx }); return; } }
     if (!tr && r >= 50 && (state.trade || []).length < 3 && R() < 0.09) { state.squeue.push({ k: 'tradeOffer', pid }); return; }
     if (!ally && r >= 62 && (state.allies || []).length < 2 && R() < 0.08) { state.squeue.push({ k: 'allyOffer', pid }); return; }
     if (r >= 55 && R() < (state.year < 1920 ? 0.015 : 0.003) /* states sold land until the First World War, hardly ever since */) { const pp = purchasePlan(pid); if (pp.hx.length >= 2) { state.squeue.push({ k: 'landOffer', pid, hx: pp.hx, price: pp.cost * 0.85 }); return; } }
@@ -215,7 +218,7 @@ function frontierTiles(pid, n) { const si = snapIndex(state.year), mine = effSet
 function few(n, k) { return Math.max(1, Math.min(n, Math.ceil(effSet().size * k))); } // a small country never loses more than its share in one blow
 function battle(pid, extra = 0) { return Math.random() < odds(myPower() + extra, polPower(pid)); }
 function specialDef(e) {
-  const name = esc(pdisplay(e.pid, state.year)), mp = myPower(), ep = polPower(e.pid), p = odds(mp, ep), pc = Math.round(p * 100);
+  const name = esc(HELD_BY[G.pnames[e.pid]] || pdisplay(e.pid, state.year)), mp = myPower(), ep = polPower(e.pid), p = odds(mp, ep), pc = Math.round(p * 100);
   const done = (msg, log) => { toast(msg); logMsg(log || msg); };
   switch (e.k) {
     case 'hold': { const hp = odds(mp, ep * (1 + e.hx.length / 120)), hpc = Math.round(hp * 100), more = state.squeue.filter(q => q.k === 'hold' && q !== e).length; // the end of an empire can bring a dozen of these in one turn

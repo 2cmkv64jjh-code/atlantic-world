@@ -823,6 +823,7 @@ function showHelp(brief) {
   <li><b>Cities:</b> ${CITIES.length} urban areas compiled from Chandler (1987), Bairoch (1988), national censuses and UN World Urbanization Prospects 2018, with real founding years for towns founded after 1800 (Chicago 1833, Las Vegas 1905, Cancún 1970). 2060 is extrapolated. Districts reflect each city's real economic specialisations.</li>
   <li><b>Transport:</b> railways, roads and air routes with the years they opened, compiled from national railway, highway and airline histories. They are routed over the terrain on the map, so lines are approximate.</li>
   <li><b>What the borders show:</b> who governed a place, not who claimed it. A protectorate has the colour of the power that ran it, the Indian princely states keep their names until 1858, and land without a state carries the name of the people who lived there. The map of a year shows how things stood at its end, so the fronts of both World Wars, of the civil wars in America, Russia and Spain and of the war in Ukraine move from year to year. Where a conquest is still disputed the name says so: Russian-occupied Ukraine, Moroccan-held Western Sahara, the Israeli-occupied West Bank.</li>
+  <li><b>Relations between states:</b> follow the wars, treaties and alliances of each period. The dates are history, the points from 0 to 100 are this game's own estimate.</li>
   <li><b>Power stations:</b> WRI Global Power Plant Database v1.3 (CC BY 4.0), stations of 500 MW or more, plus landmark stations with their real opening and closing years (Pearl Street 1882, Niagara 1895, Hoover Dam 1936, Calder Hall 1956…). The database lists plants running around 2019, so earlier plants that closed are mostly missing; lines to cities are schematic.</li>
   <li><b>Battlefields:</b> positions from OpenStreetMap (historic=battlefield, © OpenStreetMap contributors, ODbL) where tagged; dates and notes compiled from histories. <b>Canals:</b> drawn through their real waypoints with opening and closing years.</li>
   <li><b>Sunlight in city views:</b> sun height and direction for the city's latitude, season and hour, using the method of SunCalc (Vladimir Agafonkin).</li>
@@ -838,7 +839,7 @@ function menu() {
 }
 // ===================== FEEDBACK (for playtesters) =====================
 // No account or server: the notes go out through the tester's own email app (or are copied), with the game details filled in
-const BUILD = '2026-12-21';
+const BUILD = '2026-12-24';
 const FB_TO = ['forehandg', 'icloud.com'].join('@'); // where playtest feedback goes (kept in pieces to deter address scrapers)
 const RECENT_ERRS = []; window.addEventListener('error', e => { RECENT_ERRS.push(String(e.message || e).slice(0, 160)); if (RECENT_ERRS.length > 5) RECENT_ERRS.shift(); });
 window.addEventListener('unhandledrejection', e => { RECENT_ERRS.push('promise: ' + String(e.reason && e.reason.message || e.reason).slice(0, 160)); if (RECENT_ERRS.length > 5) RECENT_ERRS.shift(); });
