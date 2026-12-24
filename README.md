@@ -4,7 +4,7 @@
 
 (Formerly "The Atlantic World". The repository keeps its old name so existing links still work.)
 
-A Civilization-style strategy game of North America and Europe, built from real public data:
+A Civilization-style strategy game of the whole world, built from real public data:
 borders, population, GDP and life expectancy follow real history from 1700, then UN projections to 2060.
 Your choices bend that timeline.
 
@@ -18,21 +18,24 @@ python3 -m http.server 8000
 ```
 
 Opening `index.html` straight from disk won't work, because the game loads its data with `fetch`.
-It is tuned for desktop browsers for now.
+It runs in desktop and phone browsers; without WebGL it falls back to painted flat maps.
 
 ## What's in it
 
 | File | What it does |
 | --- | --- |
 | `index.html` | Page, styles and HUD |
-| `content.js` | Nations, technologies, civics, wonders, events, City Works |
+| `content.js`, `world.js`, `worldcontent.js` | Nations, cities, technologies, civics, wonders, events, City Works, rulers, great people, railways and lanes |
+| `turningpoints.js` | 133 more dated events, so that every playable nation meets the turning points of its own history |
+| `relations.js` | How the states stood to each other, by date: where the attitudes in the Diplomacy panel come from |
+| `history.js`, `battles1.js`, `battles2.js`, `worldbattles.js` | 55 battles and 64 canals |
 | `engine.js` | Data loading, hex map, city population, polity stats |
 | `campaign.js` | Turns, research, events, new-age cards, City Works, scoring |
 | `diplomacy.js` | War, land purchase, trade, alliances, rival AI |
 | `view3d.js` | 3D map view (three.js) |
 | `cityview.js` | 3D city view: real geography, real street plans (`PLANS`), era styling |
 | `grid.json`, `series.json` | Hex grid and the historical/projected data series |
-| `borders.json` | Who held every land tile in every year from 1700 to 2012 (made by `tools/world/borders`) |
+| `borders.json` | Who held every land tile in every year from 1700 to 2026 (made by `tools/world/borders`) |
 | `geo/*.json` | Real coastlines, rivers, lakes, built-up area and roads for 145 cities |
 | `geo/streets/*.json` | Real city blocks, parks, main streets and building heights for 144 cities, from OpenStreetMap |
 | `vendor/` | three.js (MIT licence in `vendor/THREE_LICENSE.txt`) |
@@ -877,21 +880,22 @@ Everything one sees was drawn again; rules, numbers and data are unchanged. All 
 
 ## Borders for every year (24 Dec 2026)
 
-The owner asked for the borders to be true to history. Until now the game drew 16 source maps, up to 68 years apart (1715, then 1783), with corrections for 71 more years laid over them at load. Whatever no correction had touched stood still until the next source map, so states that had ended lived on: Tibet was a country of its own until 1993, the Maratha Confederacy until 1878. That is gone. **The game now has its own map for every year from 1700 to 2012**, 280 different ones, made from dated rules.
+The owner asked for the borders to be true to history. Until now the game drew 16 source maps, up to 68 years apart (1715, then 1783), with corrections for 71 more years laid over them at load. Whatever no correction had touched stood still until the next source map, so states that had ended lived on: Tibet was a country of its own until 1993, the Maratha Confederacy until 1878. That is gone. **The game now has its own map for every year from 1700 to 2026**, 286 different ones, made from dated rules.
 
 **Where it is**
-- `tools/world/borders/` holds the rules, one file for each part of the world (`asia_south.py`, `asia_west.py`, `asia_central.py`, `asia_east.py`, `asia_southeast.py`, `africa.py`, `europe.py`, `americas.py`, `oceania.py`, `peoples.py`) `tiles.py`, the places where an old border ran through a modern province, and `states.py`, governments that ruled for years without being recognised. A rule names a place (a modern province, a town, a box, a polygon or single tiles) and its owners with their years: `T(u('IN-PB'), 'MUG 1700|Sikh Misls 1763|Sikh Empire 1799|GBR 1849|IND 1947')`.
-- `python3 tools/world/borders/build.py` (20 seconds) turns them into `borders.json` (200 KB): the map of 1700, then for every year what changed. It reads the file back and compares it with the rules, year by year.
+- `tools/world/borders/` holds the rules, one file for each part of the world (`asia_south.py`, `asia_west.py`, `asia_central.py`, `asia_east.py`, `asia_southeast.py`, `africa.py`, `europe.py`, `americas.py`, `oceania.py`, `peoples.py`), `tiles.py`, the places where an old border ran through a modern province, `states.py`, governments that ruled for years without being recognised, and `wars.py`, land held only by armies (read last, so it lies on top). A rule names a place (a modern province, a town, a box, a polygon or single tiles) and its owners with their years: `T(u('IN-PB'), 'MUG 1700|Sikh Misls 1763|Sikh Empire 1799|GBR 1849|IND 1947')`.
+- `python3 tools/world/borders/build.py` (20 seconds) turns them into `borders.json` (208 KB): the map of 1700, then for every year what changed. It reads the file back and compares it with the rules, year by year.
 - `loadBorders()` in `engine.js` reads it. The map of a year is unrolled when it is first asked for (0.4 ms); `POL[snapIndex(year)]` works as before. The old corrections at load (`worldBorders()` and its kin) are removed; `grid.json` no longer carries the snapshots (1.2 MB → 0.66 MB). Old saved games open: the numbers of the old states are unchanged.
 - `STATE_ERA_NAMES` in `world.js` gives states their names through time (Upper Volta → Burkina Faso, Batavian Republic → Kingdom of Holland → Netherlands). States without a colour of their own get one that differs from every neighbour's (`colours.py`).
 
 **How the map decides**
 - A tile belongs to whoever governed it. A protectorate counts as the protecting power's (Tunisia is French from 1881, Bukhara Russian from 1873, Korea Japanese from 1910). India's princely states keep their names until 1858; after that the subcontinent is British.
 - Norway from 1814 to 1905 is part of "Sweden–Norway". Egypt keeps its name and colour from 1805 on, because it can be played.
-- The occupations of the Second World War are drawn (Germany in the west and east with the front lines of 1941, 1942 and 1943, Italy, Japan and their allies), those of the First are not. The zones of 1945–49 in Germany are drawn, those in Austria are not.
+- Both World Wars are drawn with their occupations and fronts: Germany in the west and east with the lines of 1914–17 and of 1941, 1942 and 1943, Austria-Hungary, Italy, the Ottoman east, Japan in China year by year from 1937, and their allies. So are the front lines of the Russian civil war (1918–22), the Spanish one (1936–38) and the American one, Russia's occupation of East Prussia 1758–62 and of Finland 1714–21, and Kuwait in 1990. The zones of 1945–49 in Germany are drawn, those in Austria are not.
+- Conquests that most states do not recognise are named as such: "Russian-occupied Ukraine" (2014, 2022, 2025 and 2026 lines), "Moroccan-held Western Sahara", "Israeli-occupied West Bank".
 - States that fought for their independence are on the map while they lasted: Vermont 1777–91, the Confederacy 1861–65 with the ground the Union armies took each year, the Taiping 1853–64, Texas, Serbia 1807–13, the Rif 1921–26. A playable nation does not lose the land to its rebels (`rebels` in the list of nations): the campaign asks about it in its own events. Not drawn: civil wars without a lasting line and secessions after 1945 that hardly anyone recognised (Katanga, Biafra).
-- Land without a state carries the name of its people: 1,190 states and peoples in all, from the Yolŋu to the Comanche, in a light wash. "Nobody" is left only where nobody lived.
-- After 2012 the borders are held as they were (Crimea and the Donbas are shown as in 2012), except for new names.
+- Land without a state carries the name of its people: 1,201 states and peoples in all, from the Yolŋu to the Comanche, in a light wash. "Nobody" is left only where nobody lived.
+- After 2026 the borders are held as they are now.
 
 **How it was checked**
 - All 691 towns of the game were read through their whole line of owners, then some 600 places between them, then every tile of Europe.

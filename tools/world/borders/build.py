@@ -1,4 +1,4 @@
-# python3 build.py  ->  borders.json: who held every land hex in every year in which a border moved, 1700-2012.
+# python3 build.py  ->  borders.json: who held every land hex in every year in which a border moved, 1700-2026.
 #   years    the years with a change; names  every state and people (the old order first, so that saved games keep their numbers); native  the peoples without a state
 #   first    the map of 1700 as runs [owner, length, ...] over the land hexes in order; diff[k]  what changed in years[k+1]: [hexes skipped, length, new owner, ...]
 #   cities   the tiles of towns that had to move off the tile of their coordinates to stand in their own country
@@ -18,8 +18,9 @@ nat |= {r[0] for r in peoples.ANCH} - AF_STATES
 nat |= {'Chukchi', 'Koryaks', 'Itelmen', 'Yenisei Kyrgyz', 'Ainu', 'Ainu and Nivkh', 'Turkmens', 'Kyrgyz', 'Kafiristan', 'Batak lands', 'Igorot', 'Formosan peoples', 'Papuans', 'Kanak', 'Chin', 'Central Highlands peoples', 'Tuareg', 'Toubou', 'Igbo', 'Inuit', 'Māori', 'Hawaiian chiefdoms', 'Khasi and Jaintia', 'Ni-Vanuatu', 'Solomon Islanders', 'Ewe', 'Bambara', 'Bambuk', 'Malinke'}
 used = {NAMES[k] for k in np.unique(Q) if k >= 0}; nat &= used
 
-# ---- names: the order of the maps before this one, then the new ones
-names = list(OLDN) + sorted(used - set(OLDN)); idx = {q: k for k, q in enumerate(names)}
+# ---- names: the order of the map before this one, then the new ones
+old_ = json.load(open(ROOT + '/borders.json'))['names'] if os.path.exists(ROOT + '/borders.json') else list(OLDN)   # a name keeps its number for good: saved games write land that was lost under that number
+names = old_ + sorted(used - set(old_)); idx = {q: k for k, q in enumerate(names)}
 lut = np.array([idx[q] if q in used else -9 for q in NAMES] + [-1], np.int32)
 def main():
     M = lut[Q]; assert M.min() >= -1

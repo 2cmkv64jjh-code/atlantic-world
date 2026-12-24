@@ -326,7 +326,7 @@ const WORLD_ERA_NAMES = {
   MUG: [[1700, 'Mughal Empire'], [1858, 'British India'], [1947, 'India']], IND: [[1700, 'India']], PAK: [[1700, 'Pakistan']],
   THA: [[1700, 'Ayutthaya Kingdom'], [1767, 'Siam'], [1939, 'Thailand']],
   MMR: [[1700, 'Toungoo Burma'], [1752, 'Konbaung Burma'], [1885, 'Burma'], [1989, 'Myanmar']],
-  VNM: [[1700, 'Đại Việt'], [1802, 'Vietnam'], [1887, 'Annam'], [1945, 'Vietnam']],
+  VNM: [[1700, 'Đại Việt'], [1802, 'Vietnam'], [1839, 'Đại Nam'], [1887, 'Annam'], [1945, 'Vietnam'], [1954, 'North Vietnam'], [1975, 'Vietnam']],
   IDN: [[1700, 'Indonesia']], AFG: [[1700, 'Afghanistan'], [1747, 'Durrani Empire'], [1823, 'Emirate of Afghanistan'], [1926, 'Kingdom of Afghanistan'], [1973, 'Afghanistan']],
   SAU: [[1700, 'Emirate of Nejd'], [1932, 'Saudi Arabia']],
   EGY: [[1700, 'Egypt'], [1867, 'Khedivate of Egypt'], [1914, 'Sultanate of Egypt'], [1922, 'Kingdom of Egypt'], [1953, 'Egypt'], [1958, 'United Arab Republic'], [1972, 'Egypt']],
@@ -344,15 +344,15 @@ const STATE_ERA_NAMES = {
   'Kingdom of Hawaii': [[1700, 'Kingdom of Hawaii'], [1894, 'Republic of Hawaii']], 'Rif Republic': [[1700, 'Republic of the Rif']], Parma: [[1700, 'Duchy of Parma']], Modena: [[1700, 'Duchy of Modena']], Oldenburg: [[1700, 'Duchy of Oldenburg'], [1815, 'Grand Duchy of Oldenburg']], Tuscany: [[1700, 'Grand Duchy of Tuscany'], [1801, 'Kingdom of Etruria'], [1814, 'Grand Duchy of Tuscany']], Genoa: [[1700, 'Republic of Genoa'], [1797, 'Ligurian Republic']], Venice: [[1700, 'Republic of Venice']], Mantua: [[1700, 'Duchy of Mantua']],
   Lorraine: [[1700, 'Duchy of Lorraine']], Hanover: [[1700, 'Electorate of Hanover'], [1814, 'Kingdom of Hanover']], Saxony: [[1700, 'Electorate of Saxony'], [1806, 'Kingdom of Saxony']], Bavaria: [[1700, 'Electorate of Bavaria'], [1806, 'Kingdom of Bavaria']],
   'Württemberg': [[1700, 'Duchy of Württemberg'], [1806, 'Kingdom of Württemberg']], Baden: [[1700, 'Margraviate of Baden'], [1806, 'Grand Duchy of Baden']], Palatinate: [[1700, 'Electoral Palatinate']], Courland: [[1700, 'Duchy of Courland']],
-  Serbia: [[1700, 'Revolutionary Serbia'], [1815, 'Principality of Serbia'], [1882, 'Kingdom of Serbia'], [1992, 'Serbia and Montenegro'], [2006, 'Serbia']], Montenegro: [[1700, 'Montenegro'], [1910, 'Kingdom of Montenegro'], [2006, 'Montenegro']], Romania: [[1700, 'United Principalities'], [1866, 'Principality of Romania'], [1881, 'Kingdom of Romania'], [1947, 'Romania']],
-  Bulgaria: [[1700, 'Principality of Bulgaria'], [1908, 'Kingdom of Bulgaria'], [1946, 'Bulgaria']], Greece: [[1700, 'Kingdom of Greece'], [1924, 'Greece']], Yugoslavia: [[1700, 'Kingdom of Serbs, Croats and Slovenes'], [1929, 'Yugoslavia']], Hungary: [[1700, 'Hungary']],
+  Serbia: [[1700, 'Revolutionary Serbia'], [1815, 'Principality of Serbia'], [1882, 'Kingdom of Serbia'], [1992, 'FR Yugoslavia'], [2003, 'Serbia and Montenegro'], [2006, 'Serbia']], Montenegro: [[1700, 'Montenegro'], [1852, 'Principality of Montenegro'], [1910, 'Kingdom of Montenegro'], [2006, 'Montenegro']], Romania: [[1700, 'United Principalities'], [1866, 'Principality of Romania'], [1881, 'Kingdom of Romania'], [1947, 'Romania']],
+  Bulgaria: [[1700, 'Principality of Bulgaria'], [1908, 'Kingdom of Bulgaria'], [1946, 'Bulgaria']], Greece: [[1700, 'Hellenic State'], [1832, 'Kingdom of Greece'], [1924, 'Greece'], [1935, 'Kingdom of Greece'], [1973, 'Greece']], Yugoslavia: [[1700, 'Kingdom of Serbs, Croats and Slovenes'], [1929, 'Yugoslavia']], Hungary: [[1700, 'Hungary'], [1920, 'Kingdom of Hungary'], [1946, 'Hungary']],
   Croatia: [[1700, 'Independent State of Croatia'], [1991, 'Croatia']], Slovakia: [[1700, 'Slovak State'], [1993, 'Slovakia']], Macedonia: [[1700, 'Macedonia'], [2019, 'North Macedonia']], Ireland: [[1700, 'Irish Free State'], [1937, 'Ireland']], Iceland: [[1700, 'Kingdom of Iceland'], [1944, 'Iceland']],
   Algiers: [[1700, 'Regency of Algiers']], Tunis: [[1700, 'Beylik of Tunis']], Tripolitania: [[1700, 'Karamanli Tripolitania']], Morocco: [[1700, 'Alaouite Morocco'], [1956, 'Morocco']], Libya: [[1700, 'Kingdom of Libya'], [1969, 'Libya']],
   Mali: [[1700, 'Kangaba (Mali)'], [1960, 'Mali']], 'Burkina Faso': [[1700, 'Upper Volta'], [1984, 'Burkina Faso']], Benin: [[1700, 'Dahomey'], [1975, 'Benin']], 'DR Congo': [[1700, 'Congo (Léopoldville)'], [1971, 'Zaire'], [1997, 'DR Congo']],
   'Central African Republic': [[1700, 'Central African Republic'], [1976, 'Central African Empire'], [1979, 'Central African Republic']], Zimbabwe: [[1700, 'Rhodesia'], [1980, 'Zimbabwe']], Tanzania: [[1700, 'Tanganyika'], [1964, 'Tanzania']], Eswatini: [[1700, 'Swaziland'], [2018, 'Eswatini']],
   Rwanda: [[1700, 'Kingdom of Rwanda'], [1961, 'Rwanda']], Burundi: [[1700, 'Kingdom of Burundi'], [1966, 'Burundi']], Comoros: [[1700, 'Comoro sultanates'], [1975, 'Comoros']], 'Tippu Tip': [[1700, 'Tippu Tip\'s state']], 'Rabih az-Zubayr': [[1700, 'Rabih az-Zubayr\'s empire']], Kongo: [[1700, 'Kingdom of Kongo']],
   Yemen: [[1700, 'Qasimid Yemen'], [1918, 'Kingdom of Yemen'], [1962, 'North Yemen'], [1990, 'Yemen']], Oman: [[1700, 'Oman'], [1856, 'Muscat and Oman'], [1970, 'Oman']], Jordan: [[1700, 'Transjordan'], [1949, 'Jordan']], Iraq: [[1700, 'Kingdom of Iraq'], [1958, 'Iraq']], SAU: [[1700, 'Emirate of Nejd'], [1902, 'Saudi Nejd'], [1932, 'Saudi Arabia']],
-  Khiva: [[1700, 'Khanate of Khiva']], Bukhara: [[1700, 'Khanate of Bukhara'], [1785, 'Emirate of Bukhara']], Kokand: [[1700, 'Khanate of Kokand']], Mongolia: [[1700, 'Mongolia']], Kashgaria: [[1700, 'Yaqub Beg\'s Kashgaria']],
+  Khiva: [[1700, 'Khanate of Khiva']], Bukhara: [[1700, 'Khanate of Bukhara'], [1785, 'Emirate of Bukhara']], Kokand: [[1700, 'Khanate of Kokand']], Mongolia: [[1700, 'Mongolia']], 'Russian State': [[1700, 'Russian State (the Whites)']], Saar: [[1700, 'Saar Basin (League of Nations)'], [1945, 'Saar Protectorate']], 'West Ukraine': [[1700, 'West Ukrainian Republic']], Mataram: [[1700, 'Mataram'], [1755, 'Yogyakarta and Surakarta']], 'Congo Free State': [[1700, 'Congo Association'], [1885, 'Congo Free State']], Kashgaria: [[1700, 'Yaqub Beg\'s Kashgaria']],
   Sindh: [[1700, 'Kalhora Sindh'], [1783, 'Talpur Sindh']], Kandy: [[1700, 'Kingdom of Kandy']], Nepal: [[1700, 'Nepalese hill kingdoms'], [1768, 'Kingdom of Nepal'], [2008, 'Nepal']], 'Sri Lanka': [[1700, 'Ceylon'], [1972, 'Sri Lanka']], Kalat: [[1700, 'Khanate of Kalat']],
   Malaysia: [[1700, 'Malaya'], [1963, 'Malaysia']], Cambodia: [[1700, 'Cambodia'], [1970, 'Khmer Republic'], [1975, 'Democratic Kampuchea'], [1979, 'Kampuchea'], [1990, 'Cambodia']], Laos: [[1700, 'Kingdom of Laos'], [1975, 'Laos']], IDN: [[1700, 'Republic of Indonesia'], [1950, 'Indonesia']], Taiwan: [[1700, 'Taiwan (Republic of China)']],
 };
@@ -365,7 +365,7 @@ if (typeof POLITY_COLORS !== 'undefined') for (const k in WORLD_COLORS) if (!POL
 
 // ---------- playable nations beyond the Atlantic ----------
 const WORLD_NATIONS = [
-  { id: 'CHN', n: 'Qing China', codes: ['CHN'], rebels: ['Taiping Heavenly Kingdom', 'Dali Sultanate'], start: 1700, blurb: 'The largest economy and a third of humanity under the Kangxi Emperor. Real history: a century of humiliation, then the fastest rise ever recorded.', diff: 'Hard' },
+  { id: 'CHN', n: 'Qing China', codes: ['CHN'], rebels: ['Taiping Heavenly Kingdom', 'Dali Sultanate'], start: 1700, blurb: 'About a quarter of humanity under the Kangxi Emperor, and growing fast. Real history: a century of humiliation, then the fastest rise ever recorded.', diff: 'Hard' },
   { id: 'JPN', n: 'Japan', codes: ['JPN'], start: 1700, blurb: 'The shogun\'s closed and peaceful realm, with one of the largest cities on Earth. Real history: it industrialised in a generation after 1868.', diff: 'Normal' },
   { id: 'MUG', n: 'Mughal Empire → India', codes: ['MUG', 'IND'], start: 1700, blurb: 'Aurangzeb\'s empire holds a quarter of world output and is about to break apart. Real history: conquest by a trading company, then independence in 1947.', diff: 'Very hard' },
   { id: 'IRN', n: 'Persia', codes: ['IRN'], start: 1700, blurb: 'Safavid Isfahan is one of the great cities of the age, and its dynasty has twenty years left.', diff: 'Hard' },
@@ -381,8 +381,8 @@ WORLD_NATIONS.push(
   { id: 'VNM', n: 'Vietnam', codes: ['VNM'], start: 1700, blurb: 'Đại Việt: one emperor, two warring houses of lords, and a frontier moving south. Real history: a thousand years of resisting empires, and it kept on.', diff: 'Hard' },
   { id: 'MMR', n: 'Burma', codes: ['MMR'], start: 1700, blurb: 'The kingdom of Ava on the Irrawaddy. Real history: the Konbaung kings conquered their neighbours, then met British India.', diff: 'Hard' },
   { id: 'AFG', n: 'Afghanistan', codes: ['AFG'], start: 1747, blurb: 'Ahmad Shah Durrani\'s new empire between Persia and India. Real history: the buffer that great powers could invade and never hold.', diff: 'Very hard' },
-  { id: 'CHL', n: 'Chile', codes: ['CHL'], start: 1818, blurb: 'A narrow republic between the Andes and the Pacific, with copper and nitrate still in the ground.', diff: 'Normal' },
-  { id: 'COL', n: 'Gran Colombia → Colombia', codes: ['COL'], start: 1821, blurb: 'Bolívar\'s union of New Granada, Venezuela and Quito. Real history: it lasted eleven years.', diff: 'Hard' },
+  { id: 'CHL', n: 'Chile', codes: ['CHL'], start: 1818, blurb: 'A narrow republic between the Andes and the Pacific. The copper is still in the ground, and the nitrate desert belongs to others.', diff: 'Normal' },
+  { id: 'COL', n: 'Gran Colombia → Colombia', codes: ['COL'], start: 1821, blurb: 'Bolívar\'s union of New Granada, Venezuela and Quito. Real history: it broke apart in 1830.', diff: 'Hard' },
   { id: 'PER', n: 'Peru', codes: ['PER'], start: 1824, blurb: 'The last stronghold of Spain in South America, freed at Ayacucho. Guano is about to make it rich, briefly.', diff: 'Hard' },
   { id: 'NZL', n: 'New Zealand', codes: ['NZL'], start: 1907, blurb: 'A new dominion at the far end of the world\'s trade routes, the first country where women voted.', diff: 'Easy' },
   { id: 'ZAF', n: 'South Africa', codes: ['ZAF'], start: 1910, blurb: 'Four colonies joined in a union on the richest goldfield on Earth, with most of its people shut out of power.', diff: 'Hard' },
@@ -450,7 +450,7 @@ const WORLD_EVENTS = [
   // Korea
   {y:1724, who:['KOR'], t:'The Policy of Impartiality', x:'Court factions have been killing each other for a generation. King Yeongjo could appoint from all of them.', c:[{t:'Balance the factions', h:1, eff:{stab:4}}, {t:'Rule through one', eff:{stab:-3}}]},
   {y:1801, who:['KOR'], t:'Western Learning', x:'Catholic books have arrived by way of Beijing, with astronomy and mathematics.', c:[{t:'Persecute the converts', h:1, eff:{stab:1, sci:-2}}, {t:'Tolerate the learning', eff:{sci:3, stab:-3}}]},
-  {y:1866, who:['KOR'], t:'Foreign Ships', x:'French and then American warships appear off Ganghwa Island.', c:[{t:'Drive them off and stay closed', h:1, eff:{stab:2, sci:-2}}, {t:'Open the ports', eff:{e:2, sci:3, stab:-4}}]},
+  {y:1866, who:['KOR'], t:'Foreign Ships', x:'After the killing of French priests a French fleet lands on Ganghwa Island. The Americans will follow in 1871.', c:[{t:'Drive them off and stay closed', h:1, eff:{stab:2, sci:-2}}, {t:'Open the ports', eff:{e:2, sci:3, stab:-4}}]},
   {y:1876, who:['KOR'], t:'The Treaty of Ganghwa', x:'Japan uses on Korea the gunboat diplomacy once used on Japan.', c:[{t:'Sign', h:1, eff:{e:1, stab:-3}}, {t:'Refuse', eff:{e:-2, stab:-2}}]},
   {y:1894, who:['KOR'], t:'The Donghak Uprising', x:'Peasants rise against taxes and foreigners.', c:[{t:'Ask Qing for troops', h:1, eff:{stab:-6, e:-2}}, {t:'Grant the peasants\' reforms', eff:{stab:-2, e:-1}}]},
   {y:1905, who:['KOR'], t:'The Protectorate Treaty', x:'Japanese troops surround the palace while ministers are pressed to sign away foreign policy.', c:[{t:'It is signed', h:1, eff:{stab:-8}}, {t:'Refuse and appeal to the powers', eff:{stab:-5, e:-3}}]},
@@ -516,7 +516,7 @@ const WORLD_EVENTS = [
   // Australia
   {y:1901, who:['AUS'], t:'Who May Come', x:'The first parliament debates immigration.', c:[{t:'The Immigration Restriction Act', h:1, eff:{stab:2, pop:-2, cul:-3}}, {t:'Open immigration', eff:{pop:3, e:2, stab:-3}}]},
   {y:1915, who:['AUS'], t:'Australia and the Great War', x:'Britain is at war, and so Australia is at war.', c:[{t:'Send the volunteers overseas', h:1, eff:{pop:-1, e:-2, cul:3, stab:1}}, {t:'Home defence only', eff:{stab:-2}}]},
-  {y:1931, who:['AUS'], t:'The Depression', x:'A third of workers have no job and London wants its interest paid.', c:[{t:'The Premiers\' Plan: cut wages and spending', h:1, eff:{e:-5, stab:-3}}, {t:'Suspend the interest payments', eff:{e:-3, stab:-5}}]},
+  {y:1931, who:['AUS'], t:'The Depression', x:'Almost a third of workers have no job, and London wants its interest paid.', c:[{t:'The Premiers\' Plan: cut wages and spending', h:1, eff:{e:-5, stab:-3}}, {t:'Suspend the interest payments', eff:{e:-3, stab:-5}}]},
   {y:1942, who:['AUS'], t:'The Fall of Singapore', x:'The fortress has surrendered and Darwin has been bombed.', c:[{t:'Bring the divisions home and look to America', h:1, eff:{stab:2, e:-2}}, {t:'Leave them where Churchill wants them', eff:{stab:-4}}]},
   {y:1947, who:['AUS'], t:'Populate or Perish', x:'Seven million people hold a continent.', c:[{t:'Mass migration from all of Europe', h:1, eff:{pop:5, e:3, cul:2}}, {t:'British migrants only', eff:{pop:2}}]},
   {y:1967, who:['AUS'], t:'The Referendum', x:'Should Aboriginal people be counted in the census, and the Commonwealth make laws for them?', c:[{t:'Yes, by 90.8%', h:1, eff:{cul:4, stab:2}}, {t:'It fails', eff:{cul:-2, stab:-2}}]},
@@ -580,7 +580,7 @@ WORLD_EVENTS.push(
   {y:1938, who:['SAU'], t:'Dammam No. 7', x:'After five dry years an American crew strikes oil at 1,440 metres.', c:[{t:'Keep the American concession', h:1, eff:{e:8}}, {t:'Demand a state company', eff:{e:4, stab:-1}}]},
   {y:1973, who:['SAU'], t:'The Oil Weapon', x:'War on the Suez Canal. The Arab producers can cut supply to the backers of Israel.', c:[{t:'Embargo', h:1, eff:{e:10, stab:2}}, {t:'Keep pumping', eff:{e:3}}]},
   {y:1979, who:['SAU'], t:'The Seizure of the Grand Mosque', x:'Armed zealots hold the holiest site in Islam for two weeks.', c:[{t:'Give the clergy more power', h:1, eff:{stab:2, cul:-3}}, {t:'Loosen their grip instead', eff:{stab:-4, cul:2}}]},
-  {y:2016, who:['SAU'], t:'Vision 2030', x:'Oil will not last for ever. The crown prince proposes tourism, entertainment and new cities.', c:[{t:'Diversify', h:1, eff:{e:3, cul:3, stab:-1}}, {t:'Stay with oil', eff:{stab:1}}]},
+  {y:2016, who:['SAU'], t:'Vision 2030', x:'Oil will not last for ever. Deputy Crown Prince Mohammed bin Salman proposes tourism, entertainment and new cities.', c:[{t:'Diversify', h:1, eff:{e:3, cul:3, stab:-1}}, {t:'Stay with oil', eff:{stab:1}}]},
   // Indonesia
   {y:1946, who:['IDN'], t:'The Dutch Return', x:'The Netherlands means to take back its colony.', c:[{t:'Fight, and negotiate', h:1, eff:{pop:-1, e:-4, stab:2, cul:4}}, {t:'A federation under the Dutch crown', eff:{stab:-3}}]},
   {y:1965, who:['IDN'], t:'The Thirtieth of September', x:'Six generals are murdered in a failed coup blamed on the Communist Party.', c:[{t:'General Suharto takes over, with a purge', h:1, eff:{pop:-1, stab:-5, cul:-4, e:2}}, {t:'Sukarno keeps the balance', eff:{stab:-4, e:-3}}]},
@@ -596,7 +596,7 @@ if (typeof EVENTS !== 'undefined') EVENTS.push(...WORLD_EVENTS);
 
 // ---------- wonders of the wider world ----------
 const WORLD_WONDERS = [
-  {id:'todaiji', n:'Great Buddha Hall of Tōdai-ji', y:1709, lat:34.689, lon:135.8398, tech:null, by:['JPN'], b:{cul:4, stab:1}, d:'Rebuilt at Nara after a century in ruins; for almost three centuries the largest wooden building in the world.'},
+  {id:'todaiji', n:'Great Buddha Hall of Tōdai-ji', y:1709, lat:34.689, lon:135.8398, tech:null, by:['JPN'], b:{cul:4, stab:1}, d:'Rebuilt at Nara 142 years after war burned it down; for almost three centuries the largest wooden building in the world.'},
   {id:'chehelsotoun', n:'Chehel Sotoun', y:1706, lat:32.6577, lon:51.672, tech:null, by:['IRN'], b:{cul:3}, d:'The Safavid palace of forty columns at Isfahan, restored after a fire.'},
   {id:'fasilghebbi', n:'Castles of Gondar', y:1730, lat:12.608, lon:37.47, tech:null, by:['ETH'], b:{cul:3, stab:2}, d:'The royal enclosure of Fasil Ghebbi, finished with the castles of Bakaffa and Empress Mentewab.'},
   {id:'jantarmantar', n:'Jantar Mantar', y:1734, lat:26.9247, lon:75.8246, tech:null, by:['MUG'], b:{sci:2, cul:2}, d:'Jai Singh II\'s observatory at Jaipur, with a sundial 27 metres high.'},

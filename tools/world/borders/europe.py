@@ -11,7 +11,7 @@ T(u('FR-RE'), 'FRA 1700'); T(u('FR-GF'), 'FRA 1700')
 T(c('ESP'), 'ESP 1700'); T(c('PRT'), 'PRT 1700')
 T(c('NLD'), 'NLD 1700|FRA 1810|NLD 1814')
 T(c('BEL'), 'ESP 1700|AUT 1714|FRA 1795|NLD 1815|BEL 1830'); T(city('Liège') if 'Liège' in CITY else u('BE-WLG') & lat(50.4), 'HRE 1700|FRA 1795|NLD 1815|BEL 1830')
-T(c('CHE'), 'CHE 1700'); T(u('CH-GE'), 'CHE 1700|FRA 1798|CHE 1814')
+T(c('CHE'), 'CHE 1700'); T(u('CH-GE'), 'Republic of Geneva 1700|FRA 1798|CHE 1814')
 # ---- Germany
 de = c('DEU')
 END = '|DEU 1871'
@@ -43,7 +43,7 @@ V(de, [
 east = u('DE-BB', 'DE-BE', 'DE-MV', 'DE-SN', 'DE-ST', 'DE-TH')
 usz = u('DE-BY', 'DE-HE', 'DE-HB') | (u('DE-BW') & lat(48.55)); frz = u('DE-RP') | (u('DE-BW') & lat(0, 48.55))
 R('SOV', 1945, 1949, east); R('DDR', 1949, 1990, east); R('USA', 1945, 1949, usz); R('FRA', 1945, 1949, frz); R('GBR', 1945, 1949, u('DE-NI', 'DE-NW', 'DE-SH', 'DE-HH'))
-for q, z in (('Wolfsburg', 'GBR'), ('Salzgitter', 'GBR'), ('Brunswick', 'GBR'), ('Lübeck', 'GBR'), ('Kassel', 'USA')): R(z, 1945, 1949, city(q)); R('DEU', 1949, 2013, city(q))
+for q, z in (('Wolfsburg', 'GBR'), ('Salzgitter', 'GBR'), ('Brunswick', 'GBR'), ('Lübeck', 'GBR'), ('Kassel', 'USA')): R(z, 1945, 1949, city(q)); R('DEU', 1949, 2099, city(q))
 # ---- Italy
 it = c('ITA')
 def I(w, line): T(w, line)

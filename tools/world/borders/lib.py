@@ -1,11 +1,11 @@
-# The yearly political map, 1700-2012, on the game's hexes, and the small language the rule files are written in.
+# The yearly political map, 1700-2026, on the game's hexes, and the small language the rule files are written in.
 #   T(where, 'MUG 1700|Bengal 1717|GBR 1765|PAK 1947')   a place changes hands: owner and first year, in order. '-' = nobody, '~' = the people of the place, '*' = leave what is there
 #   R('CHN', 1720, 1912, where, only=[...], no=[...])      one owner for some years, optionally only over some owners / never over some
 # where: c('IND') a present-day country, u('IN-MH') a present-day province, box / poly (lon, lat), city('Pune', 1), clio('Maratha Empire', 1760); combine with | & ~
 import json, os, pickle
 import numpy as np
 D = os.environ.get('BORDERS_DATA', '/tmp/hist')   # only for clio(): Cliopatria's polygons laid on the hexes, a check, not a source
-Y0, Y1 = 1700, 2012
+Y0, Y1 = 1700, 2026
 # base.npz: every land hex of the grid with its place, its present-day country and province (Natural Earth, public domain), the towns, and the source map of 1700/1715 for the names of peoples
 _b = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'base.npz')); META = json.loads(str(_b['meta'])); COLS, ROWS, CTAB = META['cols'], META['rows'], META['ctab']
 LAND = _b['land']; PX = _b['px']; PY = _b['py']; CT = _b['cty']; n = len(LAND); IX = {int(h): k for k, h in enumerate(LAND)}

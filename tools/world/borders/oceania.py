@@ -8,7 +8,7 @@ for y0 in (1715, 1700):
 h = au & (Q[0] < 0)
 R('Aboriginal peoples', 1700, 1901, h & ~u('AU-TAS')); R('Palawa', 1700, 1830, u('AU-TAS'))
 R('Kaurna', 1700, 1901, city('Adelaide'))
-def G(y, w): R('GBR', y, 1901, w & au); R('AUS', 1901, 2013, w & au)
+def G(y, w): R('GBR', y, 1901, w & au); R('AUS', 1901, 2099, w & au)
 N, V_, QL, SA_, WA_, NT, TA_ = (u('AU-' + q) for q in ('NSW', 'VIC', 'QLD', 'SA', 'WA', 'NT', 'TAS'))
 G(1788, city('Sydney', r=1)); G(1813, N & box(149.0, -35.2, 152.5, -32.0)); G(1825, N & lon(147.0)); G(1836, N & lon(143.5) ); G(1850, N | u('AU-ACT')); G(1825, u('AU-ACT'))
 G(1803, city('Hobart', r=1)); G(1830, TA_)
