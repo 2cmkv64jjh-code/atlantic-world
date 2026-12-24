@@ -10,7 +10,7 @@ import americas, oceania, peoples
 powers = {'GBR', 'FRA', 'ESP', 'PRT', 'NLD', 'DNK', 'RUS', 'USA', 'CAN', 'MEX', 'AUS', 'NZL', '-'}
 am = americas.AMER; au = c('AUS', 'NZL')
 inA = {NAMES[k] for k in np.unique(Q[:200][:, am]) if k >= 0}; inO = {NAMES[k] for k in np.unique(Q[:, au]) if k >= 0}
-AM_STATES = {'Miskito Kingdom', 'Jesuit missions', 'Chan Santa Cruz', 'Kingdom of Hawaii', 'Oregon Country', 'Federal Republic of Central America', 'Republic of Texas', 'Republic of Yucatán', 'Haiti', 'Dominican Republic', 'Cuba', 'Guatemala', 'Honduras', 'El Salvador', 'Nicaragua', 'Costa Rica', 'Panama', 'Belize', 'Jamaica', 'Bahamas', 'Barbados', 'Guyana', 'Suriname', 'Trinidad and Tobago'}
+AM_STATES = {'Confederate States', 'Vermont Republic', 'Miskito Kingdom', 'Jesuit missions', 'Chan Santa Cruz', 'Kingdom of Hawaii', 'Oregon Country', 'Federal Republic of Central America', 'Republic of Texas', 'Republic of Yucatán', 'Haiti', 'Dominican Republic', 'Cuba', 'Guatemala', 'Honduras', 'El Salvador', 'Nicaragua', 'Costa Rica', 'Panama', 'Belize', 'Jamaica', 'Bahamas', 'Barbados', 'Guyana', 'Suriname', 'Trinidad and Tobago'}
 nat = {q for q in inA if q not in powers and q not in AM_STATES and not (len(q) == 3 and q.isupper())} | {q for q in inO if q not in powers}
 AF_STATES = {'Trarza', 'Brakna', 'Adrar', 'Idaw Aish', 'Shilluk Kingdom', 'Wanga Kingdom', 'Shambaa Kingdom', 'Bamum Kingdom', 'Isaaq Sultanate', 'Warsangali Sultanate', 'Nejd towns', 'Oromo states', 'Busoga', 'Gyaman', 'Gonja', 'Jukun', 'Ovimbundu', 'Bukhara', 'Imbangala',
              'Flores kingdoms', 'Sumbawa kingdoms', 'Songhai', 'Tawana', 'Azande', 'Tswana', 'Sotho', 'Ngoni', 'Wolayta', 'Mangbetu', 'Bemba', 'Luba', 'Harar', 'Yam of Najran', 'Bani Yas', 'Gorontalo', 'Banggai'}

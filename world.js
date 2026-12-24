@@ -357,7 +357,7 @@ const STATE_ERA_NAMES = {
   Malaysia: [[1700, 'Malaya'], [1963, 'Malaysia']], Cambodia: [[1700, 'Cambodia'], [1970, 'Khmer Republic'], [1975, 'Democratic Kampuchea'], [1979, 'Kampuchea'], [1990, 'Cambodia']], Laos: [[1700, 'Kingdom of Laos'], [1975, 'Laos']], IDN: [[1700, 'Republic of Indonesia'], [1950, 'Indonesia']], Taiwan: [[1700, 'Taiwan (Republic of China)']],
 };
 Object.assign(WORLD_ERA_NAMES, STATE_ERA_NAMES);
-const WORLD_COLORS = { CHN: '#d4a017', JPN: '#e0879b', KOR: '#5b8fd6', PRK: '#a04a4a', IND: '#ea7634', MUG: '#3f9a6b', PAK: '#2f7d4f', BRA: '#3fae5a', ARG: '#7ec3e6', AUS: '#a8743f',
+const WORLD_COLORS = { 'Confederate States': '#bd8f58', CHN: '#d4a017', JPN: '#e0879b', KOR: '#5b8fd6', PRK: '#a04a4a', IND: '#ea7634', MUG: '#3f9a6b', PAK: '#2f7d4f', BRA: '#3fae5a', ARG: '#7ec3e6', AUS: '#a8743f',
   NZL: '#3f5fa8', EGY: '#c9b458', ETH: '#4596a6', THA: '#8e6bd1', MMR: '#c96f9a', VNM: '#b5483a', AFG: '#b08a52', PER: '#c44f3a', CHL: '#4a6fd1', COL: '#4a8fd0', VEN: '#b85fd1',
   BOL: '#5fb08a', ECU: '#e3a33f', PRY: '#d15f8a', URY: '#d8a24a', ZAF: '#dca03a', IDN: '#2f9aa0', SAU: '#3f8a4f' };
 if (typeof ERA_NAMES !== 'undefined') Object.assign(ERA_NAMES, Object.fromEntries(Object.entries(WORLD_ERA_NAMES).filter(([k]) => !ERA_NAMES[k] || STATE_ERA_NAMES[k])));
