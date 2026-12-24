@@ -947,4 +947,8 @@ The population of a state used to be the sum of its parts of present-day countri
 
 **Peoples without a state** are not in any of these series. The Prosperity, Growth, Economic density, Life expectancy and Literacy lenses leave their land grey (`hexC`), and the panel of such a people shows only an estimated number of people. Before, the Cherokee of 1776 had the income and the schooling of the United States.
 
+**Checked in the game.** `tools/balance.py`: 108 of 111 grades within the targets; France and Denmark with a casual player stay at D as before (+4%, +1%), Afghanistan is one step above (A instead of B). `tools/event_check.py`, `hold_check.py`, `hold_check_empires.py`, `first_turns_phone.py`, `coach_check.py`: no errors. `tools/release_check.py`: 37 nations, 55 battles, 24 cities, 0 errors. A game saved by the version before opens and plays on. The lenses were looked at on the flat and on the 3D map. Not repeated: the sweep through all 691 city views.
+
+**Small things.** The "Capital" tag on the 3D map follows the dates of Dhaka, Vientiane, Bratislava, Zagreb, Ljubljana and Uzhhorod (`GOV_END` may now hold [ended, began again]).
+
 **What stays uncertain.** Before the first census every figure is an estimate; for Africa before 1900, for Persia, Siam, Burma and the peoples without a state the literature itself differs by a third and more. Regions before their first census keep its pattern unless something else is known. Income per person is still one figure for a whole present-day country.
