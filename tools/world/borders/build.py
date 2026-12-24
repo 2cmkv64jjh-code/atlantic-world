@@ -15,7 +15,7 @@ nat = {q for q in inA if q not in powers and q not in AM_STATES and not (len(q) 
 AF_STATES = {'Trarza', 'Brakna', 'Adrar', 'Idaw Aish', 'Shilluk Kingdom', 'Wanga Kingdom', 'Shambaa Kingdom', 'Bamum Kingdom', 'Isaaq Sultanate', 'Warsangali Sultanate', 'Nejd towns', 'Oromo states', 'Busoga', 'Gyaman', 'Gonja', 'Jukun', 'Ovimbundu', 'Bukhara', 'Imbangala',
              'Flores kingdoms', 'Sumbawa kingdoms', 'Songhai', 'Tawana', 'Azande', 'Tswana', 'Sotho', 'Ngoni', 'Wolayta', 'Mangbetu', 'Bemba', 'Luba', 'Harar', 'Yam of Najran', 'Bani Yas', 'Gorontalo', 'Banggai'}
 nat |= {r[0] for r in peoples.ANCH} - AF_STATES
-nat |= {'Chukchi', 'Koryaks', 'Itelmen', 'Yenisei Kyrgyz', 'Ainu', 'Ainu and Nivkh', 'Turkmens', 'Kyrgyz', 'Kafiristan', 'Batak lands', 'Igorot', 'Formosan peoples', 'Papuans', 'Kanak', 'Chin', 'Central Highlands peoples', 'Tuareg', 'Toubou', 'Igbo', 'Inuit', 'Māori', 'Hawaiian chiefdoms', 'Khasi and Jaintia', 'Ni-Vanuatu', 'Solomon Islanders', 'Ewe'}
+nat |= {'Chukchi', 'Koryaks', 'Itelmen', 'Yenisei Kyrgyz', 'Ainu', 'Ainu and Nivkh', 'Turkmens', 'Kyrgyz', 'Kafiristan', 'Batak lands', 'Igorot', 'Formosan peoples', 'Papuans', 'Kanak', 'Chin', 'Central Highlands peoples', 'Tuareg', 'Toubou', 'Igbo', 'Inuit', 'Māori', 'Hawaiian chiefdoms', 'Khasi and Jaintia', 'Ni-Vanuatu', 'Solomon Islanders', 'Ewe', 'Bambara', 'Bambuk', 'Malinke'}
 used = {NAMES[k] for k in np.unique(Q) if k >= 0}; nat &= used
 
 # ---- names: the order of the maps before this one, then the new ones

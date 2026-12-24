@@ -11,8 +11,8 @@ T(u('KZ-VOS') & lat(0, 49.0), 'Dzungar Khanate 1700|CHN 1757|RUS 1822|SOV 1922|K
 T(u('KZ-VOS') & lon(83.0) & lat(47.2), 'Dzungar Khanate 1700|CHN 1757|RUS 1864|SOV 1922|Kazakhstan 1991')
 T(u('KZ-ZHA', 'KZ-ALA') & lon(0, 75.0) & lat(0, 44.5), 'Dzungar Khanate 1700|Kazakh Hordes 1757|Kokand 1814|RUS 1864|SOV 1922|Kazakhstan 1991')
 T(u('KZ-MAN'), 'Turkmens 1700|Khiva 1790|RUS 1834|SOV 1922|Kazakhstan 1991')
-for q, y in (('Oral', 1700), ('Atyrau', 1700), ('Petropavl', 1752), ('Semey', 1718), ('Pavlodar', 1720), ('Öskemen', 1720)):
-    if q in CITY: T(city(q), f'RUS {y}|SOV 1922|Kazakhstan 1991')
+T(kz & lon(0, 52.0) & lat(46.4, 51.9), 'RUS 1700|SOV 1922|Kazakhstan 1991')                                            # the Yaik Cossacks' line, Uralsk and Guryev, and the steppe west of it
+T(kz & poly((75.3, 54.4), (76.6, 52.4), (78.6, 50.9), (80.2, 50.1), (82.4, 49.7), (83.9, 49.9), (83.9, 51.2), (80.2, 51.6), (77.8, 53.6), (76.6, 54.6)), 'Kazakh Hordes 1700|RUS 1720|SOV 1922|Kazakhstan 1991')   # the Irtysh line: Pavlodar, Semipalatinsk, Ust-Kamenogorsk
 T(kz & lat(53.6), 'Kazakh Hordes 1700|RUS 1752|SOV 1922|Kazakhstan 1991')
 # Transoxiana
 uz, tm, kg, tj = c('UZB'), c('TKM'), c('KGZ'), c('TJK')

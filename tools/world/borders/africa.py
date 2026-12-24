@@ -36,7 +36,7 @@ R('Israel', 1967, 1980, u('EG-JS', 'EG-SIN'))                                   
 # ---- the Nile, Darfur, Ethiopia, the Horn
 sd = c('SDN'); ss = c('SDS')
 T(sd, 'Funj 1700|EGY 1821|Mahdist State 1885|GBR 1898|Sudan 1956')
-T(u('SD-NO') & lon(30.0), 'TUR 1700|Funj 1720|EGY 1820|Mahdist State 1885|GBR 1896|Sudan 1956')
+T(u('SD-NO') & lon(30.0), 'TUR 1700|Funj 1720|EGY 1820|Mahdist State 1885|GBR 1896|Sudan 1956'); T(u('SD-NO') & lon(30.0) & lat(21.0), 'TUR 1700|EGY 1805|Mahdist State 1885|GBR 1896|Sudan 1956')
 T((u('SD-NO') & lon(0, 30.0)) | (u('SD-DN') & lat(16.2)) | (u('SD-KN') & lat(16.0)), '- 1700|EGY 1874|Mahdist State 1885|GBR 1899|Sudan 1956')
 T(u('SD-RS'), '- 1700|EGY 1841|Mahdist State 1885|GBR 1898|Sudan 1956')
 T(u('SD-RS') & lon(36.8) & lat(18.0, 20.0), 'TUR 1700|EGY 1865|GBR 1886|Sudan 1956')                                  # Suakin
@@ -65,7 +65,7 @@ T(so, '- 1700|ITA 1908|Somalia 1960')
 T(so & lat(8.0), 'Majeerteen Sultanate 1700|ITA 1889|Somalia 1960'); T(so & lat(4.0, 8.0) & lon(46.0), 'Majeerteen Sultanate 1700|Hobyo 1884|ITA 1889|Somalia 1960')
 ben = so & ((lon(45.2) & lat(2.0, 3.4)) | box(42.0, -1.7, 45.2, 1.9))
 T(ben, 'Geledi Sultanate 1700|ITA 1905|Somalia 1960'); T(city('Mogadishu'), 'Geledi Sultanate 1700|Oman 1843|Zanzibar 1856|ITA 1892|Somalia 1960')
-T(u('SO-JH', 'SO-JD') & lon(0, 42.6), '- 1700|GBR 1895|ITA 1925|Somalia 1960')
+T(u('SO-JH', 'SO-JD') & lon(0, 42.6), '- 1700|GBR 1895|ITA 1925|Somalia 1960'); T(u('SO-JH') & lon(0, 42.9) & lat(-91, 0.4), 'Geledi Sultanate 1700|Zanzibar 1856|GBR 1895|ITA 1925|Somalia 1960')
 T(c('SOL'), '- 1700|GBR 1884|Somalia 1960')
 R('GBR', 1941, 1950, so)
 # ---- East Africa
@@ -122,7 +122,7 @@ gh = c('GHA')
 T(gh, '- 1700|Asante 1744|GBR 1898|Ghana 1957')
 T(u('GH-UW'), '- 1700|GBR 1898|Ghana 1957')
 T(u('GH-AH', 'GH-BA') | (u('GH-WP') & lat(5.8)) | (u('GH-EP') & lat(6.6)), 'Akan states 1700|Asante 1701|GBR 1896|Ghana 1957')
-T(u('GH-CP') | (u('GH-WP') & lat(0, 5.8)) | (u('GH-EP') & lat(0, 6.6)), 'Akan states 1700|Fante 1730|GBR 1874|Ghana 1957')
+T(u('GH-CP') | (u('GH-WP') & lat(0, 5.8)) | (u('GH-EP') & lat(0, 6.6)), 'Akan states 1700|Fante 1730|GBR 1844|Ghana 1957')
 T(u('GH-AA'), 'Akan states 1700|Asante 1742|GBR 1831|Ghana 1957')
 T(u('GH-TV'), 'Ewe 1700|DEU 1890|GBR 1914|Ghana 1957')
 # ---- the western Sudan and the coast from the Senegal to the Bandama
@@ -148,11 +148,11 @@ T(c('MRT'), '- 1700|FRA 1904|Mauritania 1960'); T(u('MR-07', 'MR-11', 'MR-01'), 
 sn = c('SEN')
 T(sn, 'Wolof states 1700|FRA 1886|Senegal 1960')
 T(u('SN-DK'), 'Wolof states 1700|FRA 1857|Senegal 1960')
-T(u('SN-SL') & lon(-20, -15.6), 'FRA 1700|GBR 1758|FRA 1779|GBR 1809|FRA 1817|Senegal 1960')
+T(u('SN-SL', 'SN-LG') & lon(-20, -15.9) & lat(15.4), 'FRA 1700|GBR 1758|FRA 1779|GBR 1809|FRA 1817|Senegal 1960')
 T(u('SN-MT') | (u('SN-SL') & lon(-15.6)), 'Futa Toro 1700|FRA 1881|Senegal 1960'); T(u('SN-TC', 'SN-KE'), 'Bundu 1700|FRA 1886|Senegal 1960')
 T(u('SN-KD', 'SN-SE'), 'Kaabu 1700|FRA 1893|Senegal 1960'); T(u('SN-ZG'), '- 1700|FRA 1865|Senegal 1960')
-T(c('GMB'), 'Kaabu 1700|GBR 1889|Gambia 1965')
-T(c('GNB'), 'Kaabu 1700|PRT 1886|Guinea-Bissau 1974'); T(u('GW-CA') | (c('GNB') & lon(-20, -15.4)), 'PRT 1700|Guinea-Bissau 1974')
+T(c('GMB'), 'Kaabu 1700|GBR 1889|Gambia 1965'); T(c('GMB') & lon(-20, -15.9), 'Kaabu 1700|GBR 1816|Gambia 1965')
+T(c('GNB'), 'Kaabu 1700|PRT 1886|Guinea-Bissau 1974'); T(u('GW-CA') | (c('GNB') & lon(-20, -15.1) & lat(0, 12.3)), 'PRT 1700|Guinea-Bissau 1974')
 gn = c('GIN')
 T(gn, '- 1700|Futa Jallon 1727|FRA 1896|Guinea 1958')
 T(u('GN-K', 'GN-KE', 'GN-KO', 'GN-MD', 'GN-SI', 'GN-DB', 'GN-FA', 'GN-KS', 'GN-DI'), 'Mali 1700|Wassoulou Empire 1878|FRA 1892|Guinea 1958')
@@ -195,7 +195,7 @@ T(mz, '- 1700|PRT 1891|Mozambique 1975')
 T(u('MZ-G', 'MZ-S', 'MZ-B') | (u('MZ-I') & lon(0, 34.6)), '- 1700|Gaza Empire 1824|PRT 1895|Mozambique 1975')
 T(u('MZ-B', 'MZ-T') & lat(-18.6, -14) & lon(0, 33.6), 'Mutapa 1700|PRT 1885|Mozambique 1975')
 T(city('Beira', r=1) if 'Beira' in CITY else u('MZ-S') & lon(34.5) & lat(-91, -19), 'PRT 1700|Mozambique 1975')
-T((u('MZ-Q') & lon(36.3) & lat(-91, -17.0)) | (u('MZ-N') & lon(40.0)) | (u('MZ-P') & lon(40.0)) | (u('MZ-T') & lon(33.4) & lat(-16.9, -15.8)), 'PRT 1700|Mozambique 1975')
+T((u('MZ-Q') & lon(36.3) & lat(-91, -17.0)) | (u('MZ-N') & lon(40.0)) | (u('MZ-P') & lon(40.0)) | (u('MZ-T', 'MZ-S', 'MZ-Q') & poly((32.9, -15.7), (34.0, -15.8), (36.4, -17.3), (36.4, -18.9), (35.0, -18.3), (32.9, -16.7))), 'PRT 1700|Mozambique 1975')   # the Zambezi with Quelimane, Sena and Tete
 T(u('MZ-I') & lon(34.9) & lat(-24.4, -23), '- 1700|PRT 1731|Mozambique 1975'); T(city('Maputo'), '- 1700|PRT 1781|Mozambique 1975')
 T(c('ZMB'), '- 1700|GBR 1895|Zambia 1964')
 T(u('ZM-01') | (u('ZM-07') & lon(0, 26.0)), 'Lozi 1700|GBR 1890|Zambia 1964'); T(u('ZM-05', 'ZM-10') & lon(0, 32.0), 'Bemba 1700|GBR 1898|Zambia 1964')
@@ -231,3 +231,12 @@ T(un('MDG', 'Betsiboka', 'Boeny', 'Sofia', 'Diana', 'Bongolava', 'Anosy'), 'Saka
 T(AN, 'Merina Kingdom 1700|FRA 1896|Madagascar 1960')
 T(c('MUS'), 'NLD 1700|- 1710|FRA 1715|GBR 1810|Mauritius 1968'); T(c('COM'), 'Comoros 1700|FRA 1886|Comoros 1975')
 T(c('CPV'), 'PRT 1700|Cape Verde 1975'); T(c('STP'), 'PRT 1700|São Tomé and Príncipe 1975')
+
+R('GBR', 1795, 1803, c('ZAF', 'NAM'), only=['NLD'])                                                    # the first British occupation took the whole Cape Colony
+# the Mali empire of 1700 was no more than Kangaba on the upper Niger: its old lands by their own names
+def rename(name, y0, y1, anchors):
+    k = np.nonzero((Q[y0 - Y0:y1 - Y0] == nm(name)).any(0))[0]; x = np.array([a[0] for a in anchors]); y = np.array([a[1] for a in anchors])
+    b = ((PX[k][:, None] - x[None]) ** 2 + (PY[k][:, None] - y[None]) ** 2).argmin(1); S = Q[y0 - Y0:y1 - Y0][:, k]
+    for j, a in enumerate(anchors): m = S == nm(name); m[:, b != j] = False; S[m] = nm(a[2])
+    Q[y0 - Y0:y1 - Y0][:, k] = S
+rename('Mali', 1700, 1900, [(-8.4, 12.0, 'Mali'), (-7.8, 12.9, 'Mali'), (-10.9, 14.4, 'Khasso'), (-9.2, 14.6, 'Khasso'), (-11.4, 12.9, 'Bambuk'), (-9.6, 13.0, 'Bambuk'), (-6.3, 13.4, 'Bambara'), (-5.2, 13.8, 'Bambara'), (-9.6, 10.6, 'Malinke'), (-8.3, 9.6, 'Malinke'), (-10.6, 10.2, 'Malinke'), (-11.4, 11.6, 'Malinke')])

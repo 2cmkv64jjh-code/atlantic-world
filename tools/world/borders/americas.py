@@ -32,7 +32,7 @@ R('Comanche', 1720, 1900, C_)                                                   
 was = lambda *q: (us | ca) & np.isin(Q[0], [nm(x) for x in q])
 T(was('Fox'), 'Meskwaki 1700'); T(was('Flathead'), 'Bitterroot Salish 1700'); T(was('Seneca'), 'Iroquois 1700'); T(was("Mi'kma'ki"), "Mi'kmaq 1700"); T(was('Inupiaq'), 'Inupiat 1700')
 e_ = was('Erie'); T(e_ & lon(-181, -81.3), 'Iroquois 1700|Wyandot 1738'); T(e_ & lon(-81.3), 'Iroquois 1700|Lenape 1740')   # the Erie were destroyed in 1656; the Ohio country filled again from the 1730s
-T(was('Timucua'), 'Timucua 1700|Muscogee 1706'); T(was('Apalachee'), 'Apalachee 1700|Muscogee 1704'); T(was('Yuchi'), 'Yuchi 1700|Cherokee 1714'); T(was('Monacan') & lon(-181, -80.3), 'Shawnee 1700')
+T(was('Timucua'), 'Timucua 1700|Muscogee 1706'); T(was('Apalachee'), 'Apalachee 1700|Muscogee 1704'); T(was('Yuchi'), 'Yuchi 1700|Cherokee 1714'); T(was('Monacan') & lon(-181, -80.3) & lat(37.0), 'Shawnee 1700'); T((was('Monacan') & lon(-181, -80.0) & lat(0, 37.0)) | (was('Tuscarora') & lon(-181, -79.0)), 'Catawba 1700'); T(city('Columbia'), 'Catawba 1700')
 T(was('Wyandot') & lat(0, 41.9), 'Iroquois 1700|Wyandot 1738'); T(city('Memphis'), 'Chickasaw 1700'); T(city('Bakersfield'), 'Yokuts 1700'); T(city('Baton Rouge'), 'Houma 1700'); T(city('Jackson'), 'Choctaw 1700'); T(city('Anchorage'), "Dena'ina 1700")
 T(was('Illinois') & lat(38.8), 'Illinois 1700|Kickapoo 1769')
 k_, l_, a_, c_ = was('Kiowa'), was('Lakota'), was('Arapaho'), was('Cheyenne')
@@ -64,6 +64,7 @@ R('GBR', 1763, 1949, CA_('NL') & ~nfld)
 bay = ca & ((lat(51.0, 57.6) & lon(-95.0, -78.3) & (CA_('ON') | CA_('MB'))) | (CA_('QC') & lat(50.8, 53.0) & lon(-181, -76.8))) & (lat(52.6) | lon(-84.0)) 
 R('FRA', 1700, 1713, bay & CA_('MB')); R('GBR', 1713, 1870, bay); R('GBR', 1700, 1713, bay & ~CA_('MB') & lat(0, 53.5))
 # ---- British North America and Canada
+R('GBR', 1717, 1870, ca & box(-95.5, 58.0, -93.0, 59.3))                                                             # Prince of Wales Fort, Churchill
 def dom(w, a, b): R('GBR', a, b, w); R('CAN', b, 2013, w)
 dom(CA_('NB'), 1763, 1867); dom(CA_('NS'), 1758, 1867); dom(CA_('PE'), 1758, 1873)
 dom(CA_('QC') & lat(0, 52.0), 1763, 1867); dom(CA_('ON') & lat(0, 48.6) & lon(-85.0), 1783, 1867); dom(CA_('QC') & lat(52.0), 1783, 1870); dom(CA_('ON') & ~(lat(0, 48.6) & lon(-85.0)), 1783, 1870)
@@ -154,6 +155,10 @@ T(u('BR-BA') & ~coastal, '~ 1700|PRT 1730' + B_); T(u('BR-PI', 'BR-CE', 'BR-PE')
 T(u('BR-RS') & lon(-51.8), '~ 1700|PRT 1737' + B_); T(u('BR-RS') & lon(-181, -53.8), 'Jesuit missions 1700|ESP 1768|PRT 1801' + B_); T(u('BR-RS') & lon(-53.8, -51.8), '~ 1700|PRT 1777' + B_); T(u('BR-SC') & lon(-49.8), 'PRT 1700' + B_)
 T(u('BR-AC'), '~ 1700|BOL 1825|BRA 1903'); T(u('BR-AP') & lon(-181, -49.9), '~ 1700|PRT 1777|BRA 1822'); T(u('BR-AP') & lat(2.0), '~ 1700|BRA 1900')
 T(u('BR-MS') & lat(-91, -20.4) & lon(-181, -55.0), '~ 1700|PRY 1811|BRA 1870'); T(city('Manaus') if 'Manaus' in CITY else u('BR-AM') & box(-60.6, -3.6, -59.6, -2.8), 'PRT 1700' + B_)
+T(u('BR-TO'), '~ 1700|PRT 1740' + B_); T(u('BR-MA') & lat(-91, -4.5) & lon(-44.2), '~ 1700|PRT 1720' + B_); T(u('BR-AP') & box(-51.9, -0.6, -49.9, 1.2), '~ 1700|PRT 1738' + B_)
+T(u('BR-RS') & box(-52.9, -33.9, -51.8, -31.3), '~ 1700|PRT 1737|ESP 1763|PRT 1776' + B_)                                  # the town of Rio Grande, 1737; Spanish 1763-76
+cn = (u('BO-S') & box(-64.0, -21.0, -62.3, -19.0)) | (u('BO-T') & lon(-63.8)) | (u('BO-H') & lon(-63.9)); T(cn, 'Chiriguano 1700|BOL 1892')
+for q in ('Chiriguano', 'Chiquitano'): R('Chaco peoples', 1700, 1935, py, only=[q])
 # the Guianas, the Falklands
 gy = c('GUY'); T(gy, '~ 1700|GBR 1831|Guyana 1966'); T(gy & lat(5.6), 'NLD 1700|GBR 1796|NLD 1802|GBR 1803|Guyana 1966')
 sr = c('SUR'); T(sr, '~ 1700|NLD 1863|Suriname 1975'); T(sr & lat(4.6), 'NLD 1700|GBR 1799|NLD 1802|GBR 1804|NLD 1816|Suriname 1975')

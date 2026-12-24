@@ -1,6 +1,6 @@
 'use strict';
 // ===================== TERRITORY, DIPLOMACY & WAR =====================
-// The player's territory = historical borders (from the snapshots) + tiles won − tiles lost.
+// The player's territory = historical borders (of the year) + tiles won − tiles lost.
 // Wars, purchases and contested treaties redraw the map; population and GDP follow the tiles.
 
 // ---------- effective territory ----------
