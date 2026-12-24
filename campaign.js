@@ -866,7 +866,7 @@ function toggleAuto() { state.autoResearch = state.autoResearch === false ? true
 
 // ===================== BOOT =====================
 window.addEventListener('resize', resize);
-window.addEventListener('keydown', e => { if (/input|select|textarea/i.test(e.target.tagName) || window.CityView && CityView.active || window.BV_OPEN) return; /* a city or a battle covers the map: its keys are not meant for the game behind */ if (e.key === 't' || e.key === 'T') { window.toggle3D && toggle3D(); return; } if (e.key === 'Escape') closePanel(); if (e.key === 'Enter' && mode === 'campaign' && !$('#modal').classList.contains('open')) endTurn(); });
+window.addEventListener('keydown', e => { if (/input|select|textarea/i.test(e.target.tagName) || document.body.classList.contains('cv-open') || window.BV_OPEN) return; /* a city or a battle covers the map: its keys are not meant for the game behind */ if (e.key === 't' || e.key === 'T') { window.toggle3D && toggle3D(); return; } if (e.key === 'Escape') closePanel(); if (e.key === 'Enter' && mode === 'campaign' && !$('#modal').classList.contains('open')) endTurn(); });
 // body.mode-start marks the title screen (only the hero itself, not the nation picker or help shown in the same overlay)
 function syncStartClass() { const st = document.getElementById('start'); document.body.classList.toggle('mode-start', !!st && st.classList.contains('open') && !!st.querySelector('.hero')); }
 new MutationObserver(syncStartClass).observe(document.getElementById('start'), { attributes: true, attributeFilter: ['class'], childList: true });
