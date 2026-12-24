@@ -2,11 +2,11 @@
 // Dates are real historical dates; entries marked proj:true are projections (roadmaps / forecasts), not facts.
 
 const POLITY_COLORS = {
-  GBR:'#d03a3a', FRA:'#2847a8', ESP:'#e2ad1f', PRT:'#2e9e5b', NLD:'#f07f1e', PRU:'#66708a', DEU:'#66708a', DDR:'#8a8f9c',
-  AUT:'#efe3c2', HRE:'#c9b98a', RUS:'#3d8a59', SOV:'#b3202a', SWE:'#8fcbea', DNK:'#a83250', TUR:'#7b4bb0', USA:'#4f86d6',
-  CAN:'#c2185b', MEX:'#8bc34a', POL:'#f28c8c', ITA:'#5fb563', IRN:'#26a69a', SAR:'#5fb563', CHE:'#e05555', ISL:'#7fa7c9',
+  GBR:'#d03a3a', FRA:'#2847a8', ESP:'#e2ad1f', PRT:'#2e9e5b', NLD:'#f07f1e', PRU:'#66708a', DEU:'#66708a', DDR:'#94605c',
+  AUT:'#efe3c2', HRE:'#b0985c', RUS:'#3d8a59', SOV:'#b3202a', SWE:'#8fcbea', DNK:'#a83250', TUR:'#7b4bb0', USA:'#4f86d6',
+  CAN:'#c2185b', MEX:'#8bc34a', POL:'#f28c8c', ITA:'#5fb563', IRN:'#35aebb', SAR:'#5fb563', CHE:'#e05555', ISL:'#7fa7c9',
   NOR:'#c96a4a', FIN:'#b8d8f0', IRL:'#3fae5f', BEL:'#d8c040', GRC:'#5a8fd0', ROU:'#d8a830', UKR:'#e8c84a', BLR:'#9db88a',
-  Morocco:'#b85c38', Algiers:'#9c6b3c', Egypt:'#c8a060', 'Kingdom of the Two Sicilies':'#a0c060', 'Papal States':'#f0e8a0',
+  Morocco:'#b85c38', Algiers:'#9c6b3c', Egypt:'#c8a060', 'Kingdom of the Two Sicilies':'#a0c060', 'Papal States':'#e6d655',
 };
 
 const ERA_NAMES = {

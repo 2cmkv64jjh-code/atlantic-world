@@ -83,10 +83,10 @@ const NAT_AMB = {
   PRU: [{n:'Unite early', d:'Hold more land than history in 1850', y:1850, k:'land', x:1.15}, {n:'Spared the ruin', d:'An economy 10% above history in 1950', y:1950, k:'gdp', x:1.1}],
   AUT: [{n:'Outlast 1918', d:'Hold more land than history in 1925', y:1925, k:'land', x:1.3}, {n:'Danubian prosperity', d:'Richer per person than Germany in 1913', y:1913, k:'pcvs', vs:'PRU'}],
   RUS: [{n:'Catch up with the West', d:'Half Britain\'s income per person in 1913', y:1913, k:'pcvs', vs:'GBR', x:0.5}, {n:'No collapse', d:'An economy 20% above history in 1995', y:1995, k:'gdp', x:1.2}],
-  NLD: [{n:'The Golden Age lasts', d:'The richest people of all nations in 1870', y:1870, k:'richest'}, {n:'Keep Belgium', d:'Hold more land than history in 1840', y:1840, k:'land', x:1.15}],
+  NLD: [{n:'The Golden Age lasts', d:'The richest people of all nations in 1870', y:1870, k:'richest'}, {n:'Keep Belgium', d:'Hold more land than history in 1840', y:1840, k:'land', x:1.04}],
   SWE: [{n:'Baltic empire', d:'Hold more land than history in 1730', y:1730, k:'land', x:1.15}, {n:'Late bloomer', d:'Richer per person than the United States in 1970', y:1970, k:'pcvs', vs:'USA'}],
   PRT: [{n:'Golden age', d:'An economy 10% above history in 1800', y:1800, k:'gdp', x:1.1}, {n:'Overtake Spain', d:'Richer per person than Spain in 1950', y:1950, k:'pcvs', vs:'ESP'}],
-  TUR: [{n:'Hold the Balkans', d:'Hold more land than history in 1880', y:1880, k:'land', x:1.15}, {n:'Survive intact', d:'Hold more land than history in 1925', y:1925, k:'land', x:1.3}],
+  TUR: [{n:'Hold the Balkans', d:'Hold more land than history in 1880', y:1880, k:'land', x:1.05}, {n:'Survive intact', d:'Hold more land than history in 1925', y:1925, k:'land', x:1.3}],
   USA: [{n:'Manifest destiny, early', d:'Hold more land than history in 1830', y:1830, k:'land', x:1.15}, {n:'The American century, early', d:'The largest economy of all nations in 1870', y:1870, k:'largest'}],
   MEX: [{n:'Keep the north', d:'Hold more land than history in 1855', y:1855, k:'land', x:1.3}, {n:'Mexican miracle', d:'Richer per person than Spain in 1970', y:1970, k:'pcvs', vs:'ESP'}],
   CAN: [{n:'Northern tiger', d:'Richer per person than the United States in 1950', y:1950, k:'pcvs', vs:'USA'}, {n:'Peopling the prairies', d:'Population 10% above history in 1950', y:1950, k:'pop', x:1.1}],
@@ -434,10 +434,8 @@ const HOLD_REGIONS = {
   'Algeria': ([lon, lat]) => lat < 37.3 && lon > -2.3 && lon < 9,
   'the southern provinces (Belgium)': ([lon, lat]) => lon > 2.5 && lon < 6.5 && lat > 49.4 && lat < 51.5,
   'Norway': ([lon, lat]) => lat > 57.9 && lon > 4 && (lat > 69.1 || lon < lerpLon([[58.9, 11.4], [61, 12.5], [63, 12.2], [65, 14.2], [67, 16.3], [68.4, 18.6], [69.1, 20.6]], lat)) };
-const HOLD_ALSO = { 'Norway': ['NOR'] }; // the data shows the Swedish–Norwegian union as two states: keeping the union takes Norway's own tiles
-function holdRegion(name) { const f = HOLD_REGIONS[name]; if (!f) return; const t0 = state.year - 1, si = snapIndex(t0), also = new Set((HOLD_ALSO[name] || []).map(c => G.pnames.indexOf(c)));
-  const cand = new Set(effHexes(t0)); if (also.size) for (let i = 0; i < N; i++) if (also.has(polAt(si, i))) cand.add(i); // as the borders stood the year before
-  const hx = [...cand].filter(h => isLand(h) && f(llOf(h)));
+function holdRegion(name, y) { const f = HOLD_REGIONS[name]; if (!f) return;
+  const hx = [...effHexes(y - 1)].filter(h => isLand(h) && f(llOf(h))); // as the borders stood the year before the event
   for (const h of hx) if (state.gains[h] == null) state.gains[h] = 1; terrChanged(); logMsg(`You keep ${name}: ${hx.length} tiles stay in your nation.`); toast(`${name} stays in your nation · ${hx.length} tiles`); }
 function cedeRegion(name) { const pid = G.pnames.indexOf(name), f = CEDE_REGIONS[name]; if (pid < 0 || !f) return;
   const hx = effHexes(state.year).filter(h => isLand(h) && f(llOf(h))); if (!hx.length) return;
@@ -447,7 +445,7 @@ function chooseEvent(k, j) {
   const e = EVENTS[k], c = e.c[j]; state.evDone[k] = 1; state.queue.shift();
   if (!c.h && e.c.some(x => x.h)) mark(e.y, 'div', `${e.t}: ${c.t}`);
   applyEff(relEff(e, c), /War|Invade|Revolution|Revolt/.test(e.t)); logMsg(`${e.t}: ${c.t}${c.h ? '' : ' (history diverges)'}.`);
-  if (c.cede) cedeRegion(c.cede); if (c.hold) holdRegion(c.hold);
+  if (c.cede) cedeRegion(c.cede); if (c.hold) holdRegion(c.hold, e.y);
   saveGame(); refreshHUD(); nextEvent();
 }
 

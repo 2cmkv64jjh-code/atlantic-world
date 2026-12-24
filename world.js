@@ -323,7 +323,7 @@ const WORLD_ERA_NAMES = {
   CHN: [[1700, 'Qing Empire'], [1912, 'Republic of China'], [1949, 'China']],
   JPN: [[1700, 'Tokugawa Japan'], [1868, 'Empire of Japan'], [1947, 'Japan']],
   KOR: [[1700, 'Joseon Korea'], [1897, 'Korean Empire'], [1910, 'Korea'], [1948, 'South Korea']], PRK: [[1700, 'North Korea']],
-  MUG: [[1700, 'Mughal Empire']], IND: [[1700, 'India']], PAK: [[1700, 'Pakistan']],
+  MUG: [[1700, 'Mughal Empire'], [1858, 'British India'], [1947, 'India']], IND: [[1700, 'India']], PAK: [[1700, 'Pakistan']],
   THA: [[1700, 'Ayutthaya Kingdom'], [1767, 'Siam'], [1939, 'Thailand']],
   MMR: [[1700, 'Toungoo Burma'], [1752, 'Konbaung Burma'], [1885, 'Burma'], [1989, 'Myanmar']],
   VNM: [[1700, 'Đại Việt'], [1802, 'Vietnam'], [1887, 'Annam'], [1945, 'Vietnam']],
@@ -337,125 +337,32 @@ const WORLD_ERA_NAMES = {
   PER: [[1700, 'Peru']], CHL: [[1700, 'Chile']], VEN: [[1700, 'Venezuela']], BOL: [[1700, 'Bolivia']], ECU: [[1700, 'Ecuador']], PRY: [[1700, 'Paraguay']], URY: [[1700, 'Uruguay']],
   AUS: [[1700, 'Australia']], NZL: [[1700, 'New Zealand']], BEL: [[1700, 'Belgium']], BIH: [[1700, 'Bosnia and Herzegovina']], BLR: [[1700, 'Belarus']],
 };
-const WORLD_COLORS = { CHN: '#d4a017', JPN: '#c8475a', KOR: '#5b8fd6', PRK: '#a04a4a', IND: '#e08a2e', MUG: '#3f9a6b', PAK: '#2f7d4f', BRA: '#3fae5a', ARG: '#7ec3e6', AUS: '#c9783a',
-  NZL: '#3f5fa8', EGY: '#c9b458', ETH: '#7a9a3a', THA: '#8e6bd1', MMR: '#c96f9a', VNM: '#d6c23a', AFG: '#6f7f5a', PER: '#c44f3a', CHL: '#4a6fd1', COL: '#e0c13a', VEN: '#b85fd1',
-  BOL: '#5fb08a', ECU: '#d19a3a', PRY: '#d15f8a', URY: '#6fb6d6', ZAF: '#4fae8a', IDN: '#d15a3a', SAU: '#3f8a4f' };
-if (typeof ERA_NAMES !== 'undefined') for (const k in WORLD_ERA_NAMES) if (!ERA_NAMES[k]) ERA_NAMES[k] = WORLD_ERA_NAMES[k];
+// states the map writes by their short English name: what they were called in each age
+const STATE_ERA_NAMES = {
+  HRE: [[1700, 'Holy Roman Empire'], [1806, 'Confederation of the Rhine']], SWE: [[1700, 'Swedish Empire'], [1721, 'Sweden'], [1814, 'Sweden–Norway'], [1905, 'Sweden']],
+  'Cisalpine Republic': [[1700, 'Cisalpine Republic'], [1802, 'Italian Republic'], [1805, 'Kingdom of Italy']], 'Kingdom of the Two Sicilies': [[1700, 'Naples and Sicily'], [1816, 'Kingdom of the Two Sicilies']],
+  Parma: [[1700, 'Duchy of Parma']], Tuscany: [[1700, 'Grand Duchy of Tuscany'], [1801, 'Kingdom of Etruria'], [1814, 'Grand Duchy of Tuscany']], Genoa: [[1700, 'Republic of Genoa'], [1797, 'Ligurian Republic']], Venice: [[1700, 'Republic of Venice']], Mantua: [[1700, 'Duchy of Mantua']],
+  Lorraine: [[1700, 'Duchy of Lorraine']], Hanover: [[1700, 'Electorate of Hanover'], [1814, 'Kingdom of Hanover']], Saxony: [[1700, 'Electorate of Saxony'], [1806, 'Kingdom of Saxony']], Bavaria: [[1700, 'Electorate of Bavaria'], [1806, 'Kingdom of Bavaria']],
+  'Württemberg': [[1700, 'Duchy of Württemberg'], [1806, 'Kingdom of Württemberg']], Baden: [[1700, 'Margraviate of Baden'], [1806, 'Grand Duchy of Baden']], Palatinate: [[1700, 'Electoral Palatinate']], Courland: [[1700, 'Duchy of Courland']],
+  Serbia: [[1700, 'Principality of Serbia'], [1882, 'Kingdom of Serbia'], [1992, 'Serbia and Montenegro'], [2006, 'Serbia']], Montenegro: [[1700, 'Montenegro']], Romania: [[1700, 'United Principalities'], [1881, 'Kingdom of Romania'], [1947, 'Romania']],
+  Bulgaria: [[1700, 'Principality of Bulgaria'], [1908, 'Kingdom of Bulgaria'], [1946, 'Bulgaria']], Greece: [[1700, 'Kingdom of Greece'], [1924, 'Greece']], Yugoslavia: [[1700, 'Kingdom of Serbs, Croats and Slovenes'], [1929, 'Yugoslavia']], Hungary: [[1700, 'Hungary']],
+  Croatia: [[1700, 'Independent State of Croatia'], [1991, 'Croatia']], Slovakia: [[1700, 'Slovak State'], [1993, 'Slovakia']], Macedonia: [[1700, 'Macedonia'], [2019, 'North Macedonia']], Ireland: [[1700, 'Irish Free State'], [1937, 'Ireland']], Iceland: [[1700, 'Kingdom of Iceland'], [1944, 'Iceland']],
+  Algiers: [[1700, 'Regency of Algiers']], Tunis: [[1700, 'Beylik of Tunis']], Tripolitania: [[1700, 'Karamanli Tripolitania']], Morocco: [[1700, 'Alaouite Morocco'], [1956, 'Morocco']], Libya: [[1700, 'Kingdom of Libya'], [1969, 'Libya']],
+  Mali: [[1700, 'Kangaba (Mali)'], [1960, 'Mali']], 'Burkina Faso': [[1700, 'Upper Volta'], [1984, 'Burkina Faso']], Benin: [[1700, 'Dahomey'], [1975, 'Benin']], 'DR Congo': [[1700, 'Congo (Léopoldville)'], [1971, 'Zaire'], [1997, 'DR Congo']],
+  'Central African Republic': [[1700, 'Central African Republic'], [1976, 'Central African Empire'], [1979, 'Central African Republic']], Zimbabwe: [[1700, 'Rhodesia'], [1980, 'Zimbabwe']], Tanzania: [[1700, 'Tanganyika'], [1964, 'Tanzania']], Eswatini: [[1700, 'Swaziland'], [2018, 'Eswatini']],
+  Rwanda: [[1700, 'Kingdom of Rwanda'], [1961, 'Rwanda']], Burundi: [[1700, 'Kingdom of Burundi'], [1966, 'Burundi']], Comoros: [[1700, 'Comoro sultanates'], [1975, 'Comoros']], 'Tippu Tip': [[1700, 'Tippu Tip\'s state']], 'Rabih az-Zubayr': [[1700, 'Rabih az-Zubayr\'s empire']], Kongo: [[1700, 'Kingdom of Kongo']],
+  Yemen: [[1700, 'Qasimid Yemen'], [1918, 'Kingdom of Yemen'], [1962, 'North Yemen'], [1990, 'Yemen']], Oman: [[1700, 'Oman'], [1856, 'Muscat and Oman'], [1970, 'Oman']], Jordan: [[1700, 'Transjordan'], [1949, 'Jordan']], Iraq: [[1700, 'Kingdom of Iraq'], [1958, 'Iraq']], SAU: [[1700, 'Emirate of Nejd'], [1902, 'Saudi Nejd'], [1932, 'Saudi Arabia']],
+  Khiva: [[1700, 'Khanate of Khiva']], Bukhara: [[1700, 'Khanate of Bukhara'], [1785, 'Emirate of Bukhara']], Kokand: [[1700, 'Khanate of Kokand']], Mongolia: [[1700, 'Mongolia']], Kashgaria: [[1700, 'Yaqub Beg\'s Kashgaria']],
+  Sindh: [[1700, 'Kalhora Sindh'], [1783, 'Talpur Sindh']], Kandy: [[1700, 'Kingdom of Kandy']], Nepal: [[1700, 'Nepalese hill kingdoms'], [1768, 'Kingdom of Nepal'], [2008, 'Nepal']], 'Sri Lanka': [[1700, 'Ceylon'], [1972, 'Sri Lanka']], Kalat: [[1700, 'Khanate of Kalat']],
+  Malaysia: [[1700, 'Malaya'], [1963, 'Malaysia']], Cambodia: [[1700, 'Cambodia'], [1970, 'Khmer Republic'], [1975, 'Democratic Kampuchea'], [1979, 'Kampuchea'], [1990, 'Cambodia']], Laos: [[1700, 'Kingdom of Laos'], [1975, 'Laos']], IDN: [[1700, 'Republic of Indonesia'], [1950, 'Indonesia']], Taiwan: [[1700, 'Taiwan (Republic of China)']],
+};
+Object.assign(WORLD_ERA_NAMES, STATE_ERA_NAMES);
+const WORLD_COLORS = { CHN: '#d4a017', JPN: '#e0879b', KOR: '#5b8fd6', PRK: '#a04a4a', IND: '#ea7634', MUG: '#3f9a6b', PAK: '#2f7d4f', BRA: '#3fae5a', ARG: '#7ec3e6', AUS: '#a8743f',
+  NZL: '#3f5fa8', EGY: '#c9b458', ETH: '#4596a6', THA: '#8e6bd1', MMR: '#c96f9a', VNM: '#b5483a', AFG: '#b08a52', PER: '#c44f3a', CHL: '#4a6fd1', COL: '#4a8fd0', VEN: '#b85fd1',
+  BOL: '#5fb08a', ECU: '#e3a33f', PRY: '#d15f8a', URY: '#d8a24a', ZAF: '#dca03a', IDN: '#2f9aa0', SAU: '#3f8a4f' };
+if (typeof ERA_NAMES !== 'undefined') Object.assign(ERA_NAMES, Object.fromEntries(Object.entries(WORLD_ERA_NAMES).filter(([k]) => !ERA_NAMES[k] || STATE_ERA_NAMES[k])));
 if (typeof POLITY_COLORS !== 'undefined') for (const k in WORLD_COLORS) if (!POLITY_COLORS[k]) POLITY_COLORS[k] = WORLD_COLORS[k];
 
-// ---------- border corrections for the wider world ----------
-// The source maps are snapshots decades apart. Each fix below adds the year a real change happened (cloned from the
-// snapshot before it) or edits a snapshot, and carries forward until the next source map takes over.
-const WORLD_SRC_YEARS = [1700, 1715, 1783, 1800, 1815, 1878, 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1994, 2000, 2010];
-function worldBorders() {
-  if (!G.world) return;
-  const Y = G.years, SRC = new Set(WORLD_SRC_YEARS), C = c => CTAB.indexOf(c);
-  const P = n => { let k = G.pnames.indexOf(n); if (k < 0) { G.pnames.push(n); k = G.pnames.length - 1; } return k; };
-  const add = y => { if (Y.includes(y)) return Y.indexOf(y); const s = snapIndex(y); Y.splice(s + 1, 0, y); POL.splice(s + 1, 0, POL[s].slice()); return s + 1; };
-  const from = (y, fn) => { const k = add(y); for (let j = k; j < Y.length && (j === k || !SRC.has(Y[j])); j++) { const a = POL[j]; for (let i = 0; i < N; i++) { const v = fn(i, a[i]); if (v !== undefined) a[i] = v; } } };
-  const before = (y, fn) => { for (let j = 0; j < Y.length && Y[j] < y; j++) { const a = POL[j]; for (let i = 0; i < N; i++) { const v = fn(i, a[i], j); if (v !== undefined) a[i] = v; } } };
-  const inC = (...codes) => { const s = new Set(codes.map(C).filter(k => k >= 0)); return i => s.has(CTY[i]); };
-  const ESP = P('ESP'), PRT = P('PRT'), GBR = P('GBR'), CHN = P('CHN'), JPN = P('JPN'), BRA = P('BRA'), ETH = P('ETH');
-  // small islands the source maps leave unowned (Indonesia's outer islands, the Aleutians, Japan's and New Zealand's smaller islands): each patch of up to
-  // 12 unowned land hexes goes to whoever holds most of its present-day country that year, if one state holds at least 60% of it
-  { const seen = new Uint8Array(N);
-    Y.forEach((y, j) => { const arr = POL[j]; seen.fill(0); const own = {}, tot = {};
-      for (let i = 0; i < N; i++) { const c = CTY[i]; if (c < 0 || TER[i] < 3) continue; tot[c] = (tot[c] || 0) + 1; if (arr[i] >= 0) { const o = own[c] || (own[c] = {}); o[arr[i]] = (o[arr[i]] || 0) + 1; } }
-      const best = {}; for (const c in own) { let bp = -1, bn = 0; for (const q in own[c]) if (own[c][q] > bn) { bn = own[c][q]; bp = +q; } if (bn >= 0.6 * tot[c]) best[c] = bp; }
-      for (let i = 0; i < N; i++) { if (seen[i] || arr[i] >= 0 || TER[i] < 3 || CTY[i] < 0) continue;
-        const comp = [i]; seen[i] = 1; for (let k = 0; k < comp.length && comp.length <= 12; k++) for (const n of neighbors(comp[k])) if (!seen[n] && arr[n] < 0 && TER[n] >= 3 && CTY[n] === CTY[i]) { seen[n] = 1; comp.push(n); }
-        if (comp.length <= 12 && best[CTY[i]] !== undefined) for (const h of comp) arr[h] = best[CTY[i]]; } }); }
-  // colonies the source names on their own: put them under the power that held them
-  const recode = (name, code, y0 = 0, y1 = 9999) => { const a = G.pnames.indexOf(name); if (a < 0) return; const b = P(code); Y.forEach((y, j) => { if (y >= y0 && y < y1) { const arr = POL[j]; for (let i = 0; i < N; i++) if (arr[i] === a) arr[i] = b; } }); };
-  recode('Cape Colony', 'GBR'); recode('Natal', 'GBR'); recode('Griqualand West', 'GBR'); recode('Dutch settlements', 'NLD'); recode('Angola', 'PRT', 0, 1975); recode('Portuguese East Africa', 'PRT');
-  recode('Portuguese Guinea', 'PRT'); recode('Sierra Leone', 'GBR', 0, 1961); recode('Senegal', 'FRA', 0, 1960); recode('Delagoa Bay', 'PRT');
-  // the Dutch Cape Colony dates from 1652 and Portuguese Luanda from 1575: the earliest maps leave them out
-  { const k83 = Y.indexOf(1783), NLD = P('NLD'), za = inC('ZAF'); if (k83 >= 0) { const a83 = POL[k83]; before(1783, (i, p) => za(i) && a83[i] === NLD && p < 0 ? NLD : undefined); }
-    const lu = CITIES.find(c => c.n === 'Luanda'); if (lu) { const hs = new Set([lu.h, ...neighbors(lu.h).filter(j => TER[j] >= 3)]); before(1815, (i, p) => hs.has(i) ? PRT : undefined); } }
-  // Ethiopia is missing from the 1700 map: give it its 1715 borders
-  { const k15 = Y.indexOf(1715); if (k15 >= 0) { const a15 = POL[k15]; before(1715, (i, p) => a15[i] === ETH ? ETH : undefined); } }
-  // Taiwan was a Qing prefecture from 1683 until Japan took it in 1895
-  { const tw = inC('TWN'); before(1895, (i, p) => tw(i) && p !== JPN ? CHN : undefined); }
-  // Brazil: independent of Portugal in 1822
-  { const br = inC('BRA'); from(1822, (i, p) => br(i) && p === PRT ? BRA : undefined); }
-  // Spanish America: Chile 1818, Gran Colombia 1819-21 (it split in 1831), Peru 1824, Bolivia 1825, Uruguay 1828
-  { const chl = inC('CHL'), gc = inC('COL', 'VEN', 'ECU', 'PAN'), ven = inC('VEN'), ecu = inC('ECU'), per = inC('PER'), bol = inC('BOL'), ury = inC('URY');
-    from(1818, (i, p) => chl(i) && p === ESP ? P('CHL') : undefined);
-    from(1821, (i, p) => gc(i) && p === ESP ? P('COL') : undefined);
-    from(1824, (i, p) => per(i) && p === ESP ? P('PER') : undefined);
-    from(1825, (i, p) => bol(i) && p === ESP ? P('BOL') : undefined);
-    from(1828, (i, p) => ury(i) && (p === ESP || p === PRT || p === BRA || p === P('ARG')) ? P('URY') : undefined);
-    from(1831, (i, p) => p === P('COL') ? (ven(i) ? P('VEN') : ecu(i) ? P('ECU') : undefined) : undefined); }
-  // Australia federated in 1901; New Zealand became a dominion in 1907; the Union of South Africa formed in 1910
-  { const au = inC('AUS'), nz = inC('NZL'), za = inC('ZAF');
-    from(1901, (i, p) => au(i) && p === GBR ? P('AUS') : undefined);
-    from(1907, (i, p) => nz(i) && p === GBR ? P('NZL') : undefined);
-    from(1910, (i, p) => za(i) && p === GBR ? P('ZAF') : undefined); }
-  // Ahmad Shah Durrani founded Afghanistan in 1747; Ibn Saud proclaimed Saudi Arabia in 1932. Both take the borders of the next source map.
-  { const k83 = Y.indexOf(1783), AFG = P('AFG'); if (k83 >= 0) { const a = POL[k83].slice(); from(1747, i => a[i] === AFG ? AFG : undefined); } }
-  { const k45 = Y.indexOf(1945), SAU = P('SAU'); if (k45 >= 0) { const a = POL[k45].slice(); from(1932, i => a[i] === SAU ? SAU : undefined); } }
-  // Arabia in the 1930s: the 1938 map still names Hejaz, Hail and the northern emirate apart; all were Saudi by 1932
-  { const k45 = Y.indexOf(1945), SAU = P('SAU'); if (k45 >= 0) { const a = POL[k45]; Y.forEach((y, j) => { if (y >= 1932 && y < 1945) { const arr = POL[j]; for (let i = 0; i < N; i++) if (a[i] === SAU) arr[i] = SAU; } }); } }
-  // Manchuria was Qing and then Chinese, apart from the Japanese puppet state of 1932-45 (which the source gives to Japan)
-  recode('Manchuria', 'CHN');
-  // Colonial rule. From the 1920 map on, the source names most colonies as the countries they later became. Each row puts a
-  // modern country's land under the power that ruled it between two years, unless a great power already holds the tile.
-  { const POWERS = new Set(['GBR', 'FRA', 'DEU', 'ITA', 'PRT', 'ESP', 'BEL', 'NLD', 'USA', 'JPN', 'TUR', 'RUS', 'SOV', 'AUS', 'NZL', 'ZAF'].map(c => G.pnames.indexOf(c)).filter(k => k >= 0));
-    const COLONIES = [
-      ['NGA', 'GBR', 1900, 1960], ['GHA', 'GBR', 1896, 1957], ['KEN', 'GBR', 1896, 1963], ['UGA', 'GBR', 1896, 1962], ['TZA', 'DEU', 1885, 1919], ['TZA', 'GBR', 1919, 1961], ['ZMB MWI', 'GBR', 1890, 1964], ['ZWE', 'GBR', 1890, 1980],
-      ['BWA LSO SWZ', 'GBR', 1885, 1966], ['SDN SDS', 'GBR', 1899, 1956], ['SLE', 'GBR', 1896, 1961], ['GMB', 'GBR', 1890, 1965], ['SOM', 'ITA', 1890, 1960], ['SOL', 'GBR', 1885, 1960], ['ERI', 'ITA', 1890, 1941], ['ERI', 'GBR', 1941, 1952],
-      ['ERI', 'ETH', 1952, 1993], ['SEN MLI BFA NER TCD CAF COG GAB CIV GIN BEN MRT MDG', 'FRA', 1896, 1960], ['DJI', 'FRA', 1885, 1977], ['TGO CMR', 'DEU', 1885, 1916], ['TGO CMR', 'FRA', 1916, 1960], ['COD', 'BEL', 1885, 1960],
-      ['RWA BDI', 'DEU', 1890, 1916], ['RWA BDI', 'BEL', 1916, 1962], ['AGO MOZ GNB', 'PRT', 1885, 1975], ['NAM', 'DEU', 1885, 1916], ['NAM', 'ZAF', 1916, 1990], ['GNQ', 'ESP', 1885, 1968], ['MMR', 'GBR', 1885, 1948], ['LKA', 'GBR', 1815, 1948],
-      ['MYS BRN', 'GBR', 1896, 1957], ['SGP', 'GBR', 1830, 1965], ['HKG', 'GBR', 1842, 1997], ['PNG', 'AUS', 1906, 1975], ['PHL', 'USA', 1899, 1946], ['VNM', 'FRA', 1885, 1945], ['LAO', 'FRA', 1896, 1953], ['KHM', 'FRA', 1866, 1953],
-      ['TWN', 'JPN', 1896, 1945], ['KOR PRK', 'JPN', 1910, 1945], ['TLS', 'PRT', 1700, 1975], ['FJI SLB VUT', 'GBR', 1885, 1975], ['NCL', 'FRA', 1860, 9999], ['WSM', 'NZL', 1919, 1962]];
-    const yrs = new Set(); for (const [, , a, b] of COLONIES) { if (a > 1700) yrs.add(a); if (b < 2061) yrs.add(b); }
-    [...yrs].sort((a, b) => a - b).forEach(add);
-    for (const [codes, power, y0, y1] of COLONIES) { const own = inC(...codes.split(' ')), pw = P(power);
-      Y.forEach((y, j) => { if (y < y0 || y >= y1) return; const arr = POL[j]; for (let i = 0; i < N; i++) if (own(i) && TER[i] >= 3 && !POWERS.has(arr[i])) arr[i] = pw; }); }
-    // Indochina was French, not Japanese, on the 1938 map
-    { const ic = inC('VNM', 'LAO', 'KHM'), FRA = P('FRA'); Y.forEach((y, j) => { if (y >= 1896 && y < 1945) { const arr = POL[j]; for (let i = 0; i < N; i++) if (ic(i) && arr[i] === JPN) arr[i] = FRA; } }); } }
-  // Africa 1821-1885: the source has no map between 1830 and 1878, so these changes are added by date
-  { const LA = new Array(N), la = i => LA[i] || (LA[i] = llOf(i));
-    const span = (y0, y1, fn) => { add(y0); Y.forEach((y, j) => { if (y < y0 || y >= y1) return; const arr = POL[j]; for (let i = 0; i < N; i++) { if (TER[i] < 3) continue; const v = fn(i, arr[i], la(i)); if (v !== undefined) arr[i] = v; } }); };
-    const EGY = P('EGY'), sdn = inC('SDN', 'SSD'), zaf = inC('ZAF'), lbr = inC('LBR'), sok = G.pnames.indexOf('Fulani Empire'), oyo = G.pnames.indexOf('Oyo');
-    span(1821, 1885, (i, p, [lon, lat]) => sdn(i) && lat > 11 && lon > 27.5 && lon < 38.5 ? EGY : undefined); // Muhammad Ali takes Sennar and Kordofan
-    span(1874, 1885, (i, p, [lon, lat]) => sdn(i) && lat > 9.5 && lon <= 27.5 ? EGY : undefined); // and Darfur in 1874, until the Mahdi's revolt
-    span(1836, 1885, (i, p) => p === oyo && oyo >= 0 ? -1 : undefined); // Old Oyo falls in 1836
-    if (sok >= 0) { const SOK = P('Sokoto Caliphate'); Y.forEach((y, j) => { const arr = POL[j]; for (let i = 0; i < N; i++) if (arr[i] === sok) arr[i] = SOK; }); } // one name and colour for Sokoto
-    span(1847, 1880, (i, p) => lbr(i) && p < 0 ? P('Liberia') : undefined); // the republic of 1847
-    span(1852, 1878, (i, p, [lon, lat]) => zaf(i) && p < 0 && lat > -27.1 && lat < -22.3 && lon > 25.5 && lon < 31.9 ? P('Transvaal') : undefined); // the South African Republic, 1852
-    span(1854, 1878, (i, p, [lon, lat]) => zaf(i) && p < 0 && lat > -30.6 && lat <= -27.1 && lon > 24.6 && lon < 29.4 ? P('Orange Free State') : undefined); } // and the Orange Free State, 1854
-  // India and Pakistan: the source's 1945 map already shows them independent; that came in August 1947
-  { const k45 = Y.indexOf(1945), IND = P('IND'), PAK = P('PAK');
-    if (k45 >= 0) { const orig = POL[k45].slice(), raj = i => orig[i] === IND || orig[i] === PAK;
-      for (let i = 0; i < N; i++) if (raj(i)) POL[k45][i] = GBR;
-      for (let j = k45 + 1; j < Y.length && !SRC.has(Y[j]); j++) for (let i = 0; i < N; i++) if (raj(i) && Y[j] < 1947) POL[j][i] = GBR;
-      from(1947, (i, p) => raj(i) ? orig[i] : undefined); } }
-  // 1942, the high tide of the Axis: occupied land is drawn under the occupier until the 1945 map. The eastern front is traced
-  // through real positions of mid-November 1942; Vichy France, Thailand and Indochina (French-run until March 1945) keep their own colours.
-  { const DEU = P('DEU'), ITA = P('ITA'), ROU = P('Romania'), BGR = P('Bulgaria'), HRV = P('Croatia'), SVK = P('Slovakia'), SOV = P('SOV');
-    const LL = new Array(N); const ll = i => LL[i] || (LL[i] = llOf(i));
-    const occ = inC('POL', 'CZE', 'DNK', 'NOR', 'NLD', 'BEL', 'LUX', 'EST', 'LVA', 'LTU', 'BLR', 'SRB', 'SVN'), fra = inC('FRA'), ukr = inC('UKR'), mda = inC('MDA'), rus = inC('RUS'), grc = inC('GRC'), svk = inC('SVK'),
-      ndh = inC('HRV', 'BIH'), itaB = inC('ALB', 'MNE', 'XKX', 'KOS'), mkd = inC('MKD'), jpA = inC('PHL', 'MYS', 'BRN', 'SGP', 'HKG', 'IDN', 'MMR', 'TLS', 'SLB'), png = inC('PNG'), chn = inC('CHN'), ind = inC('IND');
-    const gz = [113.26, 23.13], FIN = P('Finland');
-    // [latitude, longitude] of the line, north to south: south of Leningrad, Kirishi, Novgorod, the Demyansk pocket, Kholm, Velikiye Luki, Rzhev, Gzhatsk, Vyazma,
-    // Kirov, Zhizdra, Mtsensk, Novosil, Kastornoye, Voronezh, down the Don by Pavlovsk, Boguchar, Serafimovich and Kletskaya to Stalingrad, Elista, Mozdok, the Caucasus crest
-    const FRONT = [[59.8, 0], [59.79, 31.3], [59.45, 32.1], [58.5, 31.6], [57.85, 33.1], [57.6, 33.0], [57.2, 31.8], [56.4, 31.0], [56.3, 34.6], [55.55, 35.1], [55.0, 34.8], [54.2, 34.4],
-      [53.7, 35.3], [53.25, 36.7], [52.95, 37.1], [52.4, 37.4], [51.85, 38.3], [51.65, 39.25], [51.0, 39.5], [50.45, 40.2], [49.9, 41.2], [49.6, 42.8], [49.3, 43.1], [48.7, 44.55],
-      [47.8, 44.7], [46.3, 45.3], [45.0, 44.9], [44.2, 44.9], [43.7, 44.7], [43.45, 42.5], [43.4, 0]];
-    const frontLon = lat => { if (lat >= FRONT[0][0] || lat <= FRONT[FRONT.length - 1][0]) return 0; for (let k = 1; k < FRONT.length; k++) if (lat >= FRONT[k][0]) { const [a0, b0] = FRONT[k - 1], [a1, b1] = FRONT[k]; if (!b0 || !b1) return b0 || b1; return b1 + (b0 - b1) * (lat - a1) / (a0 - a1); } return 0; };
-    from(1942, (i, p) => { if (TER[i] < 3 || p < 0) return; const [lon, lat] = ll(i);
-      if (occ(i)) return DEU; if (svk(i)) return p === ROU ? undefined : (G.pnames[p] === 'Hungary' ? undefined : SVK); if (ndh(i)) return HRV; if (itaB(i)) return ITA; if (mkd(i)) return BGR; if (mda(i)) return ROU;
-      if (fra(i) && lon > -6 && lon < 9 && lat > 42 && lat < 52 && (lat > 46.8 || lon < -0.3)) return DEU;
-      if (grc(i)) return lat < 35.8 || (lat > 40.2 && lon > 22 && lon < 24) ? DEU : (lat > 40.6 && lon >= 24 ? BGR : ITA);
-      if (ukr(i)) return lon < 30.6 && lat < 48.4 && lat > 45.3 ? ROU : DEU;
-      if (rus(i) && p === SOV && lon > 26 && lon < 46) { // the front of mid-November 1942, traced through real positions, German to its west
-        if (lat > 60.8 && lat < 64.6 && lon < (lat < 62.5 ? 35.8 : 34.5 - (lat - 62.5))) return FIN; // Finnish-occupied East Karelia, to the Svir and Maaselkä
-        const lim = frontLon(lat); if (lon < lim && !(lon >= 37.9 && lon < 41.5 && lat < 44.55 - 0.25 * (lon - 37.9))) return DEU; } // the Black Sea coast from Tuapse to Sochi stayed Soviet
-      if (jpA(i)) return JPN; if (png(i) && lat > -7.3) return JPN; if (ind(i) && lon > 92 && lat < 14) return JPN;
-      if (chn(i) && p === CHN) { if ((lon >= 113 && lat >= 29.5 && lat <= 42.5) || (lon >= 110.5 && lat >= 34.6 && lat <= 42.5) || (lon >= 119.5 && lat >= 28) || (lat < 20.3 && lon > 108.4 && lon < 111.3) || (Math.abs(lon - gz[0]) < 1.6 && Math.abs(lat - gz[1]) < 1.3)) return JPN; }
-    }); }
-}
 // ---------- playable nations beyond the Atlantic ----------
 const WORLD_NATIONS = [
   { id: 'CHN', n: 'Qing China', codes: ['CHN'], start: 1700, blurb: 'The largest economy and a third of humanity under the Kangxi Emperor. Real history: a century of humiliation, then the fastest rise ever recorded.', diff: 'Hard' },
@@ -525,6 +432,7 @@ const WORLD_EVENTS = [
   {y:1757, who:['MUG'], t:'Plassey', x:'The Company has beaten the Nawab of Bengal, the empire\'s richest province, with bribery and 3,000 men.', c:[{t:'Bengal is beyond Delhi\'s reach', h:1, eff:{e:-6, stab:-4}}, {t:'Send the imperial army east', eff:{e:-3, stab:-2, prod:-10}}]},
   {y:1765, who:['MUG'], t:'The Diwani of Bengal', x:'Beaten at Buxar, the emperor is asked to grant the Company the right to collect Bengal\'s taxes.', c:[{t:'Grant it for a pension', h:1, eff:{e:-6, stab:-3}}, {t:'Fight on with Awadh', eff:{e:-3, stab:-6}}]},
   {y:1857, who:['MUG'], t:'The Great Rebellion', x:'Mutinous sepoys ride into Delhi and ask the old emperor to lead them.', c:[{t:'Accept the leadership', h:1, eff:{stab:-8, cul:4}}, {t:'Stay out of it', eff:{stab:-3}}]},
+  {y:1858, who:['MUG'], t:'The End of Company Rule', x:'The rebellion is put down, the old emperor is sent to Rangoon, and the Company is abolished. In history the Crown took its place. From here the India that Britain rules is counted with your land, until independence.', c:[{t:'Work within the new order', h:1, eff:{stab:3, e:1}}, {t:'Build schools, presses and societies of your own', eff:{cul:4, stab:-1, e:-1}}]},
   {y:1947, who:['MUG'], t:'Independence and Partition', x:'Britain is leaving within months. The Muslim League demands a separate Pakistan.', c:[{t:'Accept partition', h:1, eff:{pop:-1, stab:-5, cul:5}}, {t:'Hold out for one federation', eff:{stab:-8}}]},
   {y:1950, who:['MUG'], t:'The Republic of India', x:'Ambedkar\'s constitution offers universal suffrage in a country where five in six adults cannot read.', c:[{t:'Every adult votes', h:1, eff:{stab:5, cul:3}}, {t:'Extend the vote in stages', eff:{stab:1}}]},
   {y:1966, who:['MUG'], t:'The Green Revolution', x:'Two failed monsoons. High-yield wheat from Mexico could end the dependence on food aid.', c:[{t:'Plant the new seeds', h:1, eff:{pop:3, e:3, le:1}}, {t:'Keep traditional farming', eff:{stab:1}}]},

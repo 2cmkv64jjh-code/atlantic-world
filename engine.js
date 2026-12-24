@@ -15,11 +15,24 @@ function unrle(a) { const o = new Int16Array(N); let k = 0; for (let i = 0; i < 
 
 // data URL with the build stamp, if the page has one (GitHub Pages copy; tools/stamp_build.py)
 window.vq = u => { const m = document.querySelector('meta[name="build"]'); return m ? u + (u.includes('?') ? '&' : '?') + 'v=' + m.content : u; };
+// ---- who held every land tile in every year in which a border moved, 1700-2012 (borders.json; made and explained in tools/world/borders): the map of 1700, then
+// what changed. The map of a year is unrolled when it is first asked for; the last few dozen are kept.
+let LANDH; // every land tile, in order
+function loadBorders(b) {
+  LANDH = new Int32Array(b.land); let k = 0; for (let i = 0; i < N; i++) if (TER[i] >= 3) { if (k < b.land) LANDH[k] = i; k++; } if (k !== b.land) throw new Error(`borders.json was made for ${b.land} land tiles, the grid has ${k}`);
+  G.years = b.years; G.pnames = b.names; NATIVE = new Set(b.native);
+  const first = new Int16Array(N).fill(-1); for (let q = 0, i = 0; q < b.first.length; q += 2) for (let e = i + b.first[q + 1]; i < e; i++) first[LANDH[i]] = b.first[q];
+  const keep = new Map([[0, first]]); let last = 0, map = first;
+  const unroll = si => { let a = keep.get(si); if (a) return a; let k = si; while (!keep.has(k)) k--; a = keep.get(k).slice(); // from the nearest earlier map still kept
+    while (k < si) { const d = b.diff[k++]; for (let q = 0, i = 0; q < d.length; q += 3) { i += d[q]; for (let e = i + d[q + 1]; i < e; i++) a[LANDH[i]] = d[q + 2]; } }
+    if (keep.size > 48) for (const o of keep.keys()) if (o) { keep.delete(o); break; } keep.set(si, a); return a; };
+  POL = []; POL.colors = b.colors; b.years.forEach((y, si) => Object.defineProperty(POL, si, { enumerable: true, get: () => { if (si !== last) { map = unroll(si); last = si; } return map; } }));
+}
 async function loadData() {
-  const [g, s] = await Promise.all([fetch(vq('grid.json')).then(r => r.json()), fetch(vq('series.json')).then(r => r.json())]);
+  const [g, s, b] = await Promise.all(['grid.json', 'series.json', 'borders.json'].map(f => fetch(vq(f)).then(r => r.json())));
   G = g; S = s; COLS = g.cols; ROWS = g.rows; N = COLS * ROWS; R = g.R; HW = Math.sqrt(3) * R;
   HEXAREA = 2.598 * R * R; TER = new Uint8Array(N); for (let i = 0; i < N; i++) TER[i] = g.terrain.charCodeAt(i) - 97;
-  CTY = unrle(g.country); POL = g.polity.map(unrle); CTAB = g.ctab;
+  CTY = unrle(g.country); CTAB = g.ctab;
   HX = new Float32Array(N); HY = new Float32Array(N);
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const i = r * COLS + c; HX[i] = HW * (c + 0.5 * (r & 1)); HY[i] = 1.5 * R * r + R; }
   // country hex counts
@@ -33,147 +46,18 @@ async function loadData() {
       if (used.has(h)) { const alt = neighbors(h).filter(j => !used.has(j) && TER[j] >= 3).sort((a, b) => Math.hypot(HX[a] - x, HY[a] - y) - Math.hypot(HX[b] - x, HY[b] - y))[0]; if (alt === undefined) continue; h = alt; }
       used.add(h); have.add(n); CITIES.push({ n, c, x, y: y - R, h, p, d, extra: 1, f: typeof FOUNDED !== 'undefined' ? FOUNDED[n] : undefined }); } }
   { // a border city whose tile belongs to the neighbouring country (Buffalo, El Paso, Tijuana, Geneva, Malmö…), or that shares a tile: move it to the nearest free tile of its own country
+    const AT = b.cities; for (const c of CITIES) if (AT[c.n] != null) c.h = AT[c.n]; // the few whose tile was chosen by hand or by an older border
     const used = new Map(); for (const c of CITIES) if (!used.has(c.h)) used.set(c.h, c);
-    const LAST = POL[POL.length - 1], COLD = POL[(() => { let k = 0; G.years.forEach((y, i) => { if (y <= 1975) k = i; }); return k; })()];
-    const SIDE = { Wolfsburg: 'DEU', Salzgitter: 'DEU' }; // West German towns a few km from the inner border: on a 78 km grid their tile can fall in the East
-    const polOk = (c, j) => (G.pnames.indexOf(c.c) < 0 || G.pnames[LAST[j]] === c.c) && (!SIDE[c.n] || G.pnames[COLD[j]] === SIDE[c.n]); // where the state's own name is a polity, today's border must agree too
-    for (const c of CITIES) { const want = CTAB.indexOf(c.c), dup = used.get(c.h) !== c; if (!dup && (want < 0 || CTY[c.h] === want && polOk(c, c.h))) continue;
+    for (const c of CITIES) { const want = CTAB.indexOf(c.c), dup = used.get(c.h) !== c; if (AT[c.n] != null || !dup && (want < 0 || CTY[c.h] === want)) continue;
       const ring = new Set([c.h]); let frontier = [c.h]; for (let d = 0; d < 3; d++) { const nx = []; for (const h of frontier) for (const j of neighbors(h)) if (!ring.has(j)) { ring.add(j); nx.push(j); } frontier = nx; }
-      const ok = [...ring].filter(j => !used.has(j) && (want < 0 ? TER[j] >= 3 : CTY[j] === want)).sort((a, b) => (polOk(c, b) - polOk(c, a)) || Math.hypot(HX[a] - HX[c.h], HY[a] - HY[c.h]) - Math.hypot(HX[b] - HX[c.h], HY[b] - HY[c.h]));
+      const ok = [...ring].filter(j => !used.has(j) && (want < 0 ? TER[j] >= 3 : CTY[j] === want)).sort((a, b) => Math.hypot(HX[a] - HX[c.h], HY[a] - HY[c.h]) - Math.hypot(HX[b] - HX[c.h], HY[b] - HY[c.h]));
       if (!ok.length) continue; if (!dup) used.delete(c.h); c.h = ok[0]; used.set(c.h, c); } }
   CITIES.forEach((c, k) => { c.k = k; c.y += R; CHEX[c.h] = c;
-    if (TER[c.h] < 3) { // city sits on a coast/lake tile: make it land, borrowing owner/country from land neighbours
-      const nb = neighbors(c.h).filter(j => TER[j] >= 3); TER[c.h] = 3;
-      const maj = arr => { const m = {}; nb.forEach(j => { if (arr[j] >= 0) m[arr[j]] = (m[arr[j]] || 0) + 1; }); const e = Object.entries(m).sort((a, b) => b[1] - a[1])[0]; return e ? +e[0] : -1; };
-      if (CTY[c.h] < 0) CTY[c.h] = maj(CTY); POL.forEach(arr => { arr[c.h] = maj(arr); }); } });
-  { const che = G.pnames.indexOf('CHE'), s60 = G.years.indexOf(1960); // the source map drops Switzerland from its 1994–2010 snapshots: carry the 1960 borders forward
-    if (che >= 0 && s60 >= 0) G.years.forEach((y, s) => { if (y > 1960 && !POL[s].includes(che)) for (let i = 0; i < N; i++) if (POL[s60][i] === che && POL[s][i] < 0) POL[s][i] = che; }); }
-  // coarse hexes put a few capitals on the wrong side of a strait: fix them
-  for (const [cn, pc] of [['Copenhagen', 'DNK']]) { const c = CITIES.find(x => x.n === cn), d = G.pnames.indexOf(pc), ci = CTAB.indexOf(pc); if (!c || d < 0) continue;
-    POL.forEach(arr => { if (G.pnames[arr[c.h]] === 'SWE') arr[c.h] = d; }); if (ci >= 0) CTY[c.h] = ci; }
-  // Belgium: the source map leaves it Austrian from 1815 to 1878. It was French 1795–1814, Dutch 1815–30 and independent from 1830.
-  { const bel = CTAB.indexOf('BEL'), Y = G.years, s00 = Y.indexOf(1800), s15 = Y.indexOf(1815), s78 = Y.indexOf(1878), at = n => CITIES.find(x => x.n === n);
-    const par = at('Paris'), ams = at('Amsterdam'), bru = at('Brussels');
-    if (bel >= 0 && s00 >= 0 && s15 >= 0 && s78 >= 0 && par && ams && bru && !Y.includes(1831)) {
-      const fra = POL[s00][par.h], nl = POL[s15][ams.h], be = POL[s78][bru.h], b31 = POL[s15].slice();
-      for (let i = 0; i < N; i++) if (CTY[i] === bel) { if (POL[s00][i] >= 0) POL[s00][i] = fra; if (POL[s15][i] >= 0) POL[s15][i] = nl; if (b31[i] >= 0) b31[i] = be; }
-      Y.splice(s15 + 1, 0, 1831); POL.splice(s15 + 1, 0, b31); } }
-  // ---- border corrections: the source snapshots are decades apart and miss some real changes. Each fix edits a snapshot or adds one
-  // at the year it happened, cloned from the one before so earlier fixes carry forward. Boxes are rough, on a coarse grid.
-  { const Y = G.years, C = code => CTAB.indexOf(code), at = n => CITIES.find(x => x.n === n), LL = i => llOf(i);
-    const pidAt = (y, lon, lat) => { const s = Y.indexOf(y); if (s < 0) return -1; const [x, yy] = projectLL(lon, lat); return POL[s][pickHex(x, yy)]; };
-    const SRC = new Set(Y.filter(y => y !== 1831)); // the source's own years; 1831 was added above for Belgium
-    const apply = (k, fn) => { const arr = POL[k]; for (let i = 0; i < N; i++) { const v = fn(i, arr[i], LL(i)); if (v !== undefined) arr[i] = v; } };
-    const follow = (k, fn) => { for (let j = k + 1; j < Y.length && !SRC.has(Y[j]); j++) apply(j, fn); }; // carry a fix into added snapshots up to the next source one
-    const edit = (y, fn) => { const s = Y.indexOf(y); if (s >= 0) { apply(s, fn); follow(s, fn); } };
-    const add = (y, fn) => { if (Y.includes(y)) return; const s = snapIndex(y); Y.splice(s + 1, 0, y); POL.splice(s + 1, 0, POL[s].slice()); apply(s + 1, fn); follow(s + 1, fn); };
-    const usa = C('USA'), can = C('CAN'), mex = C('MEX'), box = ([lo, la], a, b, c, d) => lo >= a && lo <= b && la >= c && la <= d;
-    const FRA = y => pidAt(y, 2.35, 48.86), ESP = pidAt(1783, -99.1, 19.4), GB15 = pidAt(1715, -85, 55), USP = pidAt(1878, -77, 38.9);
-    const MXP = pidAt(1878, -99.1, 19.4), GRE = pidAt(1878, 23.7, 37.98), ITA = pidAt(1878, 12.5, 41.9), DEU = pidAt(1878, 13.4, 52.5), CANP = pidAt(1878, -75.7, 45.4);
-    const RUS = pidAt(1815, 37.6, 55.75), CUB = pidAt(1914, -82.4, 23.1), NOR = pidAt(1914, 10.75, 59.9), CSK = pidAt(1960, 14.4, 50.1), ALK = pidAt(1815, -150, 61.2);
-    const P78 = POL[Y.indexOf(1878)].slice(), P94 = POL[Y.indexOf(1994)];
-    const fla = (c, l) => c === usa && l[1] < 31 && l[0] > -87.6, wfl = (c, l) => c === usa && l[1] < 31.3 && l[0] > -91.7 && l[0] <= -87.6, orl = l => l[0] <= -89.6;
-    const nf = (c, l) => c === can && box(l, -80.5, -60.5, 42.4, 49.6), lou = (c, l) => c === usa && box(l, -93.8, -88, 29, 33.8);
-    // New France (1700, 1715): the St Lawrence valley and lower Louisiana were French
-    for (const y of [1700, 1715]) edit(y, (i, v, l) => v < 0 && (nf(CTY[i], l) || (y === 1715 && lou(CTY[i], l))) ? FRA(y) : undefined);
-    // the British seaboard colonies between the coast and the Appalachians (Georgia from 1733, so only north of Carolina in 1700)
-    for (const y of [1700, 1715]) edit(y, (i, v, l) => v < 0 && CTY[i] === usa && l[0] > (l[1] < 35 ? -83.2 : l[1] < 37 ? -81.5 : -80.3) && l[1] > (y === 1700 ? 32.5 : 30.8) && l[1] < 45.2 ? GB15 : undefined);
-    // 1763 Treaty of Paris: Canada and Florida to Britain, Louisiana west of the Mississippi and New Orleans to Spain
-    add(1763, (i, v, l) => { const c = CTY[i]; if (v === FRA(1715) && c === can) return GB15; if (v === FRA(1715) && c === usa) return l[0] <= -91.2 || (l[1] < 31.3 && orl(l)) ? ESP : GB15; if (fla(c, l) || (wfl(c, l) && !orl(l))) return GB15; });
-    // 1783: Spain regains the Floridas; Montreal stays British
-    edit(1783, (i, v, l) => fla(CTY[i], l) || wfl(CTY[i], l) ? ESP : CTY[i] === can && v === ESP && l[0] > -80 ? GB15 : undefined);
-    // 1800: Louisiana back to France (with New Orleans); the Floridas Spanish; France holds the left bank of the Rhine
-    { const F = FRA(1800); edit(1800, (i, v, l) => wfl(CTY[i], l) ? (orl(l) ? F : ESP) : fla(CTY[i], l) ? ESP : CTY[i] === C('DEU') && l[0] < 7.5 && l[1] > 49.1 && l[1] < 51.9 ? F : undefined);
-      add(1803, (i, v) => v === F && CTY[i] === usa ? USP : v === F && CTY[i] === can ? GB15 : undefined); } // the Louisiana Purchase
-    add(1776, (i, v, l) => v === GB15 && CTY[i] === usa && l[1] >= 30.7 && l[1] < 47.5 && l[0] > (l[1] < 35 ? -83.2 : l[1] < 37 ? -81.5 : -80.6) ? USP : undefined); // the Thirteen Colonies declare independence: the seaboard up to the Appalachians, without Florida
-    add(1809, (i, v) => CTY[i] === C('FIN') && v >= 0 ? RUS : undefined); // Finland to Russia
-    { // Poland: the source jumps from 1783 to 1800 and leaves Prussia in Warsaw until 1815. Add the Second (1793) and Third (1795) Partitions as they were, and the Duchy of Warsaw (1807–1815)
-      add(1742, () => undefined); // Prussia takes Silesia (filled in below)
-      const pol = C('POL'), PL = G.pnames.indexOf('POL'), PR = G.pnames.indexOf('PRU'), AU = G.pnames.indexOf('AUT'), RU = G.pnames.indexOf('RUS');
-      const k83 = Y.indexOf(1783);
-      if (pol >= 0 && k83 >= 0 && PL >= 0 && PR >= 0 && AU >= 0 && RU >= 0) {
-        let DW = G.pnames.indexOf('Duchy of Warsaw'); if (DW < 0) { G.pnames.push('Duchy of Warsaw'); DW = G.pnames.length - 1; }
-        { const deu = C('DEU'), S00 = POL[Y.indexOf(1800)]; if (S00) for (const y of Y.filter(y => y >= 1742 && y < 1800)) edit(y, (i, v, l) => (CTY[i] === pol || CTY[i] === deu) && S00[i] === PR && (v === -1 || (v === AU && box(l, 15.0, 19.2, 50.0, 51.9))) ? PR : undefined); } // Silesia, Breslau included, was Prussian from 1742
-        { const deu = C('DEU'), PAL = G.pnames.indexOf('Palatinate'); // the source's German borders before 1800 are coarse
-          if (PAL >= 0) edit(1783, (i, v, l) => CTY[i] === deu && v === PR && l[0] < 7.3 && l[1] < 51.36 ? PAL : undefined); // Cologne, Aachen and Düsseldorf (Jülich-Berg) were not Prussian until 1815
-          const hb = new Set(['Halle', 'Bielefeld'].map(n => at(n)).filter(Boolean).map(c => c.h));
-          for (const y of Y.filter(y => y >= 1783 && y < 1871)) edit(y, (i, v, l) => CTY[i] === deu && v >= 0 && v !== PR && (hb.has(i) || box(l, 8.2, 9.0, 51.9, 52.3) || box(l, 11.7, 12.2, 51.35, 51.65)) && !(y >= 1807 && y < 1815) ? PR : undefined); } // Ravensberg (Bielefeld, Prussian since 1614) and Halle (Magdeburg, since 1680)
-        const sil = l => l[0] < 15.9 || (l[0] < 19.2 && (l[1] < 51.75 - (l[0] - 15.9) * 0.27 || l[1] < 50.65)); // Prussian Silesia and the lands west of Greater Poland
-        edit(1783, (i, v, l) => CTY[i] === pol && v === PR && !sil(l) && l[1] < 52.85 ? PL : undefined); // Greater Poland (Poznań) stayed Polish until 1793
-        const was = new Set(); for (let i = 0; i < N; i++) if (CTY[i] === pol && POL[k83][i] === PL) was.add(i); // still Polish after the First Partition
-        add(1793, (i, v, l) => was.has(i) && l[0] < 20.4 && l[1] > 50.6 ? PR : undefined); // Second Partition: Greater Poland, Łódź and Częstochowa become "South Prussia"
-        const wg = l => l[0] > 19.6 && l[0] > 19.7 + (l[1] - 50.4) * 0.93 && (l[1] < 51.95 || (l[0] > 21.6 && l[1] < 52.4)), WG = new Set(); // east of the Pilica and south of the Bug
-        edit(1800, (i, v, l) => CTY[i] === pol && v === PR && was.has(i) && wg(l) ? (WG.add(i), AU) : undefined); // Third Partition: Kraków, Radom and Lublin were Austria's "West Galicia"
-        add(1807, (i, v, l) => CTY[i] === pol && v === PR && !sil(l) && l[1] < 53.4 ? (box(l, 22.4, 24.5, 52.6, 54.5) ? RU : DW) : undefined); // Treaty of Tilsit: Prussia's Polish gains become the Duchy of Warsaw; Białystok goes to Russia
-        edit(1809, (i, v) => WG.has(i) && v === AU ? DW : undefined); // Treaty of Schönbrunn: West Galicia, Kraków included, joins the Duchy
-        { // Savoy-Sardinia: the island from 1720 (the source has it Austrian, then ownerless), Savoy and Nice until 1792 and again 1815–1860, and not Geneva
-          const SA = G.pnames.indexOf('SAR'), ita = C('ITA'), fra = C('FRA'), che = C('CHE');
-          if (SA >= 0) { const sard = l => box(l, 8.0, 10.0, 38.8, 41.4), savoy = l => box(l, 5.6, 7.2, 45.05, 46.45) || box(l, 6.6, 7.75, 43.45, 44.35);
-            add(1720, () => undefined); add(1860, () => undefined);
-            for (const y of Y.filter(y => y >= 1720)) edit(y, (i, v, l) => CTY[i] === ita && sard(l) && v !== SA && y < 1861 ? SA : undefined); // Treaty of The Hague: Sardinia for Sicily
-            for (const y of Y.filter(y => y >= 1700 && y < 1870)) { const own = (y < 1792 || (y >= 1815 && y < 1860)) ? SA : FRA(y) >= 0 ? FRA(y) : FRA(1800);
-              edit(y, (i, v, l) => CTY[i] === fra && savoy(l) && v >= 0 && v !== own ? own : undefined); } // Nice and Savoy: Savoyard, French 1792–1814, French for good from 1860
-            for (const y of Y.filter(y => y < 1815)) { const be = pidAt(y, 7.45, 46.95); if (be >= 0) edit(y, (i, v) => CTY[i] === che && v === SA ? be : undefined); } } } // Geneva was a free republic allied to the Swiss
-        { // Naples and Sicily: Spanish in 1700; Naples Austrian from 1714, Sicily Savoyard 1713–20 then Austrian; both to the Spanish Bourbons in 1735. The Spanish Netherlands were Spain's in 1700
-          const TS = G.pnames.indexOf('Kingdom of the Two Sicilies'), LX = G.pnames.indexOf('Luxembourg'), SPN = pidAt(1700, -3.7, 40.42), k83b = Y.indexOf(1783);
-          if (TS >= 0 && SPN >= 0 && k83b >= 0) { const NAP = new Set(); for (let i = 0; i < N; i++) if (POL[k83b][i] === TS) NAP.add(i); const sic = l => box(l, 12.3, 15.7, 36.6, 38.4);
-            edit(1700, (i, v) => NAP.has(i) || (LX >= 0 && v === LX) ? SPN : undefined);
-            edit(1720, (i, v, l) => NAP.has(i) && sic(l) ? AU : undefined); // Sicily to Austria, Sardinia to Savoy
-            add(1735, (i, v) => NAP.has(i) ? TS : undefined); } } // the Bourbon kingdom of Naples and Sicily
-        { let WE = G.pnames.indexOf('Kingdom of Westphalia'); if (WE < 0) { G.pnames.push('Kingdom of Westphalia'); WE = G.pnames.length - 1; } const deu = C('DEU');
-          edit(1807, (i, v, l) => CTY[i] === deu && v === PR && l[0] < 11.7 ? WE : undefined); } } } // Tilsit: Prussia's lands west of the Elbe (Magdeburg, Halle, Ravensberg) go to Napoleon's Kingdom of Westphalia
-    edit(1815, (i, v, l) => fla(CTY[i], l) || wfl(CTY[i], l) ? ESP : undefined);
-    add(1821, (i, v, l) => v === ESP && (CTY[i] === mex || (CTY[i] === usa && l[0] < -93.5)) ? MXP : v === ESP && CTY[i] === usa ? USP : undefined); // Mexico independent; Florida to the USA
-    { const ALG = pidAt(1815, 3.06, 36.75), SRB = pidAt(1878, 20.46, 44.82), ROU = pidAt(1878, 26.1, 44.43);
-      add(1830, (i, v, l) => v === ALG && box(l, 1.8, 4.3, 35.8, 37.2) ? FRA(1831) : P78[i] === SRB && CTY[i] === C('SRB') && l[1] > 43.6 ? SRB : undefined); // French Algiers; autonomous Principality of Serbia (Ottoman suzerainty)
-      add(1859, (i, v, l) => P78[i] === ROU && CTY[i] === C('ROU') && !(l[0] > 28.0 && l[1] < 45.3) ? ROU : undefined); } // United Principalities (Romania), without Dobruja
-    add(1832, (i, v) => P78[i] === GRE && CTY[i] === C('GRC') ? GRE : undefined); // Greece independent
-    let TX = G.pnames.indexOf('Republic of Texas'); if (TX < 0) { G.pnames.push('Republic of Texas'); TX = G.pnames.length - 1; } if (G.pnames.indexOf('Confederate States') < 0) G.pnames.push('Confederate States'); // only on the map if you let the South go
-    add(1836, (i, v, l) => v === MXP && CTY[i] === usa && box(l, -106.6, -93.5, 25.8, 36.6) ? TX : undefined);
-    add(1846, (i, v) => v === TX ? USP : undefined); // Texas joins the Union (Dec 1845)
-    add(1848, (i, v) => v === MXP && CTY[i] === usa ? USP : undefined); // the Mexican Cession
-    { const ALG = pidAt(1815, 3.06, 36.75); edit(1848, (i, v) => v === ALG ? FRA(1831) : undefined); } // the Regency of Algiers conquered by 1847
-    { const AL = G.pnames.indexOf('Algeria'); if (AL >= 0) { const was = new Set(); for (const y of Y) { const k = Y.indexOf(y); if (y > 1848) for (let i = 0; i < N; i++) if (POL[k][i] === AL) was.add(i); }
-      for (const y of [...Y]) if (y > 1848 && y < 1962) edit(y, (i, v) => v === AL ? FRA(y) : undefined); add(1962, (i, v) => was.has(i) && v >= 0 ? AL : undefined); } } // French Algeria until the Évian Accords (independence July 1962)
-    add(1861, (i, v, l) => P78[i] === ITA && CTY[i] === C('ITA') && !(l[0] > 10.6 && l[1] > 44.9) && !box(l, 11.4, 14.0, 41.2, 42.85) ? ITA : undefined); // Kingdom of Italy, without Venetia and Rome
-    add(1867, (i, v, l) => v === ALK && CTY[i] === usa ? USP : CTY[i] === can && v >= 0 && v !== USP ? CANP : P78[i] === ITA && CTY[i] === C('ITA') && l[0] > 10.6 && l[1] > 44.9 ? ITA : undefined); // Alaska, Canada, Venetia
-    add(1871, (i, v) => P78[i] === DEU ? DEU : P78[i] === ITA && CTY[i] === C('ITA') ? ITA : undefined); // German Empire; Rome to Italy
-    { const PR = G.pnames.indexOf('PRU'), DK = G.pnames.indexOf('DNK'), deu = C('DEU'), ann = new Set(['Hanover', 'Electoral Hesse', 'Nassau'].map(n => G.pnames.indexOf(n)).filter(k => k >= 0)), fr = at('Frankfurt');
-      if (PR >= 0) { add(1864, (i, v) => CTY[i] === deu && v === DK ? PR : undefined); // the Second Schleswig War: Schleswig and Holstein taken from Denmark
-        add(1866, (i, v) => CTY[i] === deu && (ann.has(v) || (fr && i === fr.h)) ? PR : undefined); } } // the Austro-Prussian War: Prussia annexes Hanover, Hesse-Kassel, Nassau and Frankfurt
-    { // Newfoundland and Labrador stayed a separate British colony (a dominion from 1907) until 1949
-      const UKP = pidAt(1920, -52.7, 47.56), nfl = (c, l) => c === can && (box(l, -59.6, -52.4, 46.6, 51.7) || (l[1] > 52 && l[0] > -66.5) || (l[1] > 51.4 && l[0] > -64)) && l[1] < 60.5;
-      for (const y of Y.filter(y => y >= 1867 && y <= 1945)) edit(y, (i, v, l) => v >= 0 && nfl(CTY[i], l) ? UKP : undefined);
-      add(1949, (i, v, l) => v >= 0 && nfl(CTY[i], l) ? CANP : undefined); }
-    edit(1900, (i, v) => CTY[i] === C('CUB') && v >= 0 ? USP : undefined); add(1902, (i, v) => CTY[i] === C('CUB') && v >= 0 ? CUB : undefined); // US occupation, then Cuba
-    add(1905, (i, v) => CTY[i] === C('NOR') && v >= 0 ? NOR : undefined); // Norway independent
-    add(1991, (i) => (CTY[i] === C('CZE') || CTY[i] === C('SVK')) && P94[i] >= 0 ? CSK : P94[i]); // USSR gone, Germany reunited; Czechoslovakia until 1993
-    // one-snapshot flickers in the source (found by scanning every tile for A → B → A): put the odd snapshot right
-    { const P = nm => G.pnames.indexOf(nm), K = y => Y.indexOf(y);
-      const flick = (y, A, B) => { const k = K(y), a = P(A), b = P(B), out = []; if (k < 1 || k >= Y.length - 1 || a < 0 || b < 0) return out; for (let i = 0; i < N; i++) if (POL[k - 1][i] === a && POL[k][i] === b && POL[k + 1][i] === a) out.push(i); return out; };
-      const setIn = (hx, y0, y1, from, to) => { const f = P(from), t = P(to); if (f < 0 || t < 0) return; for (let k = 0; k < Y.length; k++) if (Y[k] >= y0 && Y[k] <= y1) for (const i of hx) if (POL[k][i] === f) POL[k][i] = t; };
-      const mid = (y, A, B) => setIn(flick(y, A, B), y, y, B, A); // the middle snapshot was wrong
-      { const k = K(1930), k2 = K(1938), r = P('RUS'), sv = P('SOV'); if (k >= 0 && k2 >= 0 && r >= 0 && sv >= 0) for (let i = 0; i < N; i++) if (POL[k][i] === r && POL[k2][i] === sv) POL[k][i] = sv; } // in 1930 the Soviet Union, Ukraine and Belarus included, does not revert to 'Russia'
-      mid(1800, 'GBR', 'FRA'); // Canada was British from 1763
-      mid(1815, 'USA', 'ESP'); // New Orleans was American from 1803
-      mid(1914, 'FRA', 'ITA'); // Corsica: French since 1768, not Italian in 1914
-      { const bih = C('BIH'), BI = G.pnames.indexOf('BIH'), AT = G.pnames.indexOf('AUT'); if (bih >= 0 && BI >= 0 && AT >= 0) for (const y of Y.filter(y => y >= 1878 && y < 1914)) edit(y, (i, v) => CTY[i] === bih && v === BI ? AT : undefined); } // Bosnia-Herzegovina: run by Austria-Hungary from 1878, annexed 1908
-      { const deu = C('DEU'), DK = G.pnames.indexOf('DNK'), PR = G.pnames.indexOf('PRU'), DE = G.pnames.indexOf('DEU'); if (deu >= 0 && DK >= 0) for (const y of Y.filter(y => y >= 1864)) { const to = y < 1871 ? PR : DE; if (to >= 0) edit(y, (i, v) => CTY[i] === deu && v === DK ? to : undefined); } } // Schleswig-Holstein: lost by Denmark in 1864 (North Schleswig, back in 1920, is Danish land on this map)
-      { const rou = C('ROU'), AT = G.pnames.indexOf('AUT'); if (rou >= 0 && AT >= 0) for (const y of Y.filter(y => y >= 1700 && y < 1918)) edit(y, (i, v, l) => { // Transylvania was Habsburg from 1699 to 1918, its border on the Carpathian crest; the Banat from 1718
-        if (CTY[i] !== rou || v === AT || v < 0) return undefined; const [lo, la] = l, tr = la >= 45.45 && la < 47.75 && lo <= (la >= 46.2 ? 26.0 : 26.25), ban = y >= 1718 && la >= 44.6 && lo < 22.6; return tr || ban ? AT : undefined; }); }
-      mid(1878, 'USA', 'RUS'); // Alaska was American from 1867
-      mid(1878, 'EGY', 'TUR'); // the Khedivate kept its own government under nominal Ottoman rule
-      mid(1938, 'Iceland', 'DNK'); // the Kingdom of Iceland, sovereign since 1918
-      mid(1938, 'TUR', 'Greece'); // Izmir was Turkish again from 1922
-      { const hx = flick(1878, 'TUR', 'Bulgaria'); setIn(hx, 1879, 1990, 'TUR', 'Bulgaria'); } // Bulgaria autonomous 1878, independent 1908
-      { const hx = flick(1878, 'TUR', 'Greece'); setIn(hx, 1881, 1990, 'TUR', 'Greece'); } // Thessaly, Greek from 1881
-      { const hx = flick(1914, 'Morocco', 'ESP'); setIn(hx, 1915, 1955, 'Morocco', 'ESP'); } // the Spanish protectorate, 1912–1956
-      { const hx = flick(1914, 'FRA', 'DEU'); setIn(hx, 1871, 1913, 'FRA', 'DEU'); } // Strasbourg and Alsace were German 1871–1918
-      { const hx = flick(1938, 'GBR', 'EGY'); setIn(hx, 1923, 1955, 'GBR', 'EGY'); } // Egypt independent from 1922
-      { const k49 = K(1949), k60 = K(1960), de = C('DEU'); if (k49 >= 0 && k60 >= 0 && de >= 0) for (let i = 0; i < N; i++) if (CTY[i] === de) POL[k49][i] = POL[k60][i]; } // the occupation zones end in 1949: West and East Germany
-      { const ch = P('CHE'), cc = C('CHE'); if (ch >= 0 && cc >= 0) for (let k = 0; k < Y.length; k++) if (Y[k] >= 1815) for (let i = 0; i < N; i++) if (CTY[i] === cc && POL[k][i] !== ch) POL[k][i] = ch; } // Switzerland's borders, Geneva included, unchanged since 1815
-    }
-  }
+    if (TER[c.h] < 3) { // city sits on a coast/lake tile: make it land, of the country of most of its land neighbours
+      const m = {}; for (const j of neighbors(c.h)) if (TER[j] >= 3 && CTY[j] >= 0) m[CTY[j]] = (m[CTY[j]] || 0) + 1; TER[c.h] = 3;
+      if (CTY[c.h] < 0) { const e = Object.entries(m).sort((a, b) => b[1] - a[1])[0]; CTY[c.h] = e ? +e[0] : -1; } } });
+  { const c = CITIES.find(x => x.n === 'Copenhagen'), ci = CTAB.indexOf('DNK'); if (c && ci >= 0) CTY[c.h] = ci; } // a coarse tile puts it on the wrong side of the strait
+  loadBorders(b);
   // Population series corrections, applied once at load: [year, factor] points, linear between, 1 after the last
   //  DEU: before 1945 the series counts the German Empire of 1913 (Posen, Silesia, East and West Prussia, Pomerania beyond the Oder, Alsace-Lorraine),
   //       which are present-day Poland, Russia and France here and carry their own people
@@ -185,17 +69,8 @@ async function loadData() {
     CZE: [[1700, .65], [1750, .66], [1800, .83], [1850, 1.09], [1870, 1.15], [1890, 1.22], [1900, 1.27], [1910, 1.31], [1920, 1.26], [1930, 1.29], [1940, 1.3], [1946, 1.0], [1950, 1]] };
   for (const code in POP_FIX) { const d = S.countries[code], B = POP_FIX[code]; if (!d || !d.pop || d._fixed) continue; d._fixed = 1; const end = B[B.length - 1][0];
     d.pop = d.pop.map((v, i) => { const y = YRS0 + i * YSTEP; let f = 1; if (y < end) { f = B[0][1]; for (let k = 1; k < B.length; k++) if (y >= B[k - 1][0]) f = y >= B[k][0] ? B[k][1] : B[k - 1][1] + (B[k][1] - B[k - 1][1]) * (y - B[k - 1][0]) / (B[k][0] - B[k - 1][0]); } return v * f; }); }
-  if (typeof worldBorders === 'function') worldBorders();
   CINFO = CTAB.map(code => ({ code, n: 0, s: S.countries[code] }));
   for (let i = 0; i < N; i++) if (CTY[i] >= 0) CINFO[CTY[i]].n++;
-  // natives: polities mostly in Americas that are not states
-  const STATES = new Set(['USA','CAN','MEX','GBR','FRA','ESP','PRT','NLD','DNK','RUS','SWE','Cuba','Haiti','Guatemala','Honduras','Nicaragua','Costa Rica','Panama','El Salvador','Belize','Dominican Republic','Jamaica','Puerto Rico','Colombia','Venezuela','Bahamas','Iceland']);
-  const sumx = {}, cnt = {};
-  POL.forEach(arr => { for (let i = 0; i < N; i++) { const p = arr[i]; if (p >= 0) { sumx[p] = (sumx[p] || 0) + HX[i]; cnt[p] = (cnt[p] || 0) + 1; } } });
-  const xAt52 = projectLL(-52, 50)[0];
-  { const oz = projectLL(112, -10), oz2 = projectLL(154, -44), sumy = {}; POL.forEach(arr => { for (let i = 0; i < N; i++) { const p = arr[i]; if (p >= 0) sumy[p] = (sumy[p] || 0) + HY[i]; } });
-    G.pnames.forEach((nm, p) => { if (!cnt[p] || STATES.has(nm) || /^[A-Z]{3}$/.test(nm)) return; const mx = sumx[p] / cnt[p], my = sumy[p] / cnt[p];
-      if (mx < xAt52 || (mx > oz[0] && mx < oz2[0] && my > oz[1] && my < oz2[1]) || /hunter-gatherers|cultures$|Papuans|Chukchi|Koryak|Yakut|Evenk|Samoyed|Khoi|San$|Inuit|Ainu/i.test(nm)) NATIVE.add(p); }); } // peoples without a state: the Americas, Australia, the far north
   WONDERS.forEach(w => { const [x, y] = projectLL(w.lon, w.lat); w.x = x; w.yy = y; w.h = pickHex(x, y); });
   CITIES.forEach(c => c.pop = t => cityPop(c, t));
 }
@@ -244,14 +119,16 @@ function cityPop(c, t) {
     return Math.exp(Math.log(a) * (1 - u) + Math.log(Math.max(b, 0.1)) * u); }
   return c.p[8];
 }
-function snapIndex(t) { let k = 0; G.years.forEach((y, j) => { if (t >= y) k = j; }); return k; }
+let SNAP = null; // for every year from 1700, the number of the map in force
+function snapIndex(t) { if (!SNAP || SNAP.of !== G.years) { const Y = G.years, o = new Uint16Array(Y[Y.length - 1] - YRS0 + 1); for (let i = 0, k = 0; i < o.length; i++) { while (k + 1 < Y.length && Y[k + 1] <= YRS0 + i) k++; o[i] = k; } o.of = Y; SNAP = o; }
+  const i = Math.floor(t) - YRS0; return i <= 0 ? 0 : SNAP[i < SNAP.length ? i : SNAP.length - 1]; }
 
 // polity aggregates (cached per snapshot)
 const shareCache = {};
 function polityShares(si) {
   if (shareCache[si]) return shareCache[si];
   const arr = POL[si], m = {};
-  for (let i = 0; i < N; i++) { const p = arr[i], c = CTY[i]; if (p < 0 || c < 0) continue; (m[p] = m[p] || {}); m[p][c] = (m[p][c] || 0) + 1; }
+  for (const i of LANDH) { const p = arr[i], c = CTY[i]; if (p < 0 || c < 0) continue; (m[p] = m[p] || {}); m[p][c] = (m[p][c] || 0) + 1; }
   const out = {};
   const cin = {}; for (const c of CITIES) { const p = arr[c.h], k = CTY[c.h]; if (p < 0 || k < 0) continue; ((cin[p] = cin[p] || {})[k] = cin[p][k] || []).push(c); }
   for (const p in m) out[p] = Object.entries(m[p]).map(([c, n]) => [+c, n / CINFO[c].n, (cin[p] && cin[p][c]) || []]);
@@ -281,26 +158,17 @@ function pdisplay(p, t) { const c = pcode(p); return ERA_NAMES[c] ? eraName(c, t
 function hashCol(str, native) { let h = 0; for (const ch of str) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return native ? `hsl(${25 + h % 30},${18 + h % 14}%,${38 + (h >> 4) % 16}%)` : `hsl(${h % 360},${45 + (h >> 3) % 25}%,${48 + (h >> 6) % 14}%)`; }
 const pcolCache = {};
-function pcolor(p) { if (pcolCache[p]) return pcolCache[p]; const c = pcode(p); return (pcolCache[p] = POLITY_COLORS[c] || hashCol(c, NATIVE.has(p))); }
+function pcolor(p) { if (pcolCache[p]) return pcolCache[p]; const c = pcode(p); return (pcolCache[p] = POLITY_COLORS[c] || POL.colors[p] || hashCol(c, NATIVE.has(p))); }
 
-// nation territory (handles nations before they appear in the border snapshots)
+// ---- the land of a nation: every tile the map gives to its names. Where a nation was ruled or occupied by others for a while, it is measured by the land of the year named here
+const LAND_OF_YEAR = { PRU: [[1945, 1949, 1949]], AUT: [[1938, 1945, 1937]], NLD: [[1810, 1814, 1809], [1940, 1945, 1939]], DNK: [[1940, 1945, 1939]], ETH: [[1936, 1941, 1935]], KOR: [[1910, 1945, 1909]], VNM: [[1884, 1945, 1883]],
+  MMR: [[1886, 1948, 1948]], MUG: [[1803, 1858, 1802]] }; // the last Mughals kept only Delhi under the Company; from 1858 to 1947 the nation is the India that Britain ruled
+function landYear(nat, t) { let y = Math.max(t, nat.start); for (const [a, b, m] of LAND_OF_YEAR[nat.id] || []) if (y >= a && y < b) y = m; return y; }
+const isRaj = (nat, y) => nat.id === 'MUG' && y >= 1858 && y < 1947;
 function nationHexes(nat, t) {
-  const codes = new Set(nat.codes);
-  let si = snapIndex(t);
-  const pid = new Set(G.pnames.map((n, k) => codes.has(n) ? k : -1).filter(k => k >= 0));
-  const out = [];
-  if (nat.id === 'USA' && t < 1776) si = G.years.indexOf(1776); // the Thirteen Colonies of 1776 (its own snapshot); the 1783 treaty adds the West
-  if (nat.id === 'PRU' && t < 1783) si = G.years.indexOf(1783); // Brandenburg-Prussia sits inside the Holy Roman Empire polygon in earlier snapshots
-  if (nat.id === 'CAN' && t < 1878) si = G.years.indexOf(1878);
-  if (nat.id === 'PRU' && G.years[si] === 1945) si = G.years.indexOf(1960); // occupied Germany has no polygon in the 1945 snapshot: use West Germany
-  const scan = s => { const arr = POL[s], o = []; for (let i = 0; i < N; i++) if (pid.has(arr[i])) o.push(i); return o; };
-  let res = scan(si);
-  if (nat.id === 'SAR' && t < 1861) res = res.filter(i => llOf(i)[0] < 11.5); // the source map gives Sicily to Savoy; it was Spanish, then Austrian, then Bourbon Naples (Savoy held it only 1713–20)
-  if (nat.id === 'PRU' && t < 1772) { const pl = CTAB.indexOf('POL'), de = CTAB.indexOf('DEU'); res = res.filter(i => { const [lo, la] = llOf(i), c = CTY[i]; // the 1783 borders, without what came later
-    if (c === pl && ((lo >= 16.3 && lo < 19.7 && la > 52.85 && la < 54.45 && !(lo < 17.7 && la > 53.9)) || (lo >= 19.7 && lo < 21 && la > 53.6 && la < 54.35))) return false; // West Prussia, the Netze District and Warmia: the First Partition of 1772
-    if (t < 1742 && (c === pl || c === de) && lo >= 15 && lo < 19.2 && la > 49.9 && la < 51.9) return false; // Silesia, conquered 1740–42
-    return true; }); }
-  for (let d = 1; !res.length && t >= nat.start && d < G.years.length; d++) { if (si + d < G.years.length) res = scan(si + d); if (!res.length && si - d >= 0) res = scan(si - d); } // gap in the data: borrow the nearest snapshot
+  const y = landYear(nat, t), codes = new Set(isRaj(nat, y) ? ['GBR'] : nat.codes), pid = new Set(G.pnames.map((n, k) => codes.has(n) ? k : -1).filter(k => k >= 0));
+  const raj = isRaj(nat, y) && new Set(['IND', 'PAK', 'BGD'].map(c => CTAB.indexOf(c))), scan = s => { const arr = POL[s], o = []; for (const i of LANDH) if (pid.has(arr[i]) && (!raj || raj.has(CTY[i]))) o.push(i); return o; };
+  const si = snapIndex(y); let res = scan(si); for (let d = 1; !res.length && d < G.years.length; d++) { if (si + d < G.years.length) res = scan(si + d); if (!res.length && si - d >= 0) res = scan(si - d); } // no land at all: the nearest year that has some
   return res;
 }
 const llCache = {};
@@ -309,7 +177,7 @@ function llOf(i) { // lon/lat of a hex centre
   const [lon, lat] = eeInv(HX[i] + G.X0, G.Y1 - (HY[i] - R)); return (llCache[i] = [lon, lat]);
 }
 const natHexCache = {};
-function nationHexesC(nat, t) { const key = nat.id + ':' + snapIndex(t) + (t < 1776 && nat.id === 'USA' ? 'x' : '') + (t < 1878 && nat.id === 'CAN' ? 'x' : '') + (t >= 1861 && t < 1878 && nat.id === 'SAR' ? 'i' : '') + (t < 1783 && nat.id === 'PRU' ? (t < 1742 ? 'a' : t < 1772 ? 'b' : 'x') : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
+function nationHexesC(nat, t) { const y = landYear(nat, t), key = nat.id + ':' + snapIndex(y) + (isRaj(nat, y) ? 'r' : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
 const natShareCache = {};
 function nationShares(nat, t) { // land share AND the cities inside, the same measure as the player's own stats (the Thirteen Colonies were small in land but held most Americans)
   const hx = nationHexesC(nat, t), key = nat.id + ':' + snapIndex(t) + ':' + hx.length; if (natShareCache[key]) return natShareCache[key];
@@ -364,7 +232,8 @@ let BS = 0.25; // base canvas px per km
 let baseKey = '';
 const view = { lens: 'political', year: 1700, sel: null, highlight: null, player: null, override: null, ovVer: 0 };
 // territory changed by the player's wars & treaties overrides the historical snapshot for the current year
-function polAt(si, i) { const o = view.override; if (o && si === snapIndex(view.year)) { const v = o.get(i); if (v !== undefined) return v; } return POL[si][i]; }
+let polSi = -1, polMap = null;
+function polAt(si, i) { const o = view.override; if (o && si === snapIndex(view.year)) { const v = o.get(i); if (v !== undefined) return v; } if (si !== polSi) { polMap = POL[si]; polSi = si; } return polMap[i]; }
 
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2); VW = cv.clientWidth; VH = cv.clientHeight;
