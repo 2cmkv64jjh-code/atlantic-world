@@ -857,6 +857,7 @@ Everything one sees was drawn again; rules, numbers and data are unchanged. All 
 - **The far north** (`TAIGA`): towns such as Yellowknife, Timmins or Yakutsk lie in forest or tundra without ploughed fields; the land round Sudbury is bare while its smelters smoked (1902 to 1984).
 - **Deserts the world grid does not know** (`DESERT9`): Lima, Trujillo, Arequipa, Las Vegas, Tucson and Ashgabat; flat roofs in Peru, white stone in Arequipa.
 - **Style of high buildings**: by the year they were built, not the year shown. Stepped stone towers until about 1951, glass and concrete boxes after that, no twisting towers before 2003.
+- **Tools for the pictures**: `tools/city_shots.py` draws single views of any city in any year, `tools/town_pictures.py` one small opening picture of many towns and `tools/town_sheet.py` puts them on labelled sheets; `tools/city_sweep.py` opens all 691 cities and prints page errors.
 
 **Pictures on the cards** (`stage.js` with `flags.js`, `ships.js`, `trains.js`, `machines.js`, `beasts.js`, `loft.js`, `planes.js`, `armour.js`, `motors.js`): every event, panel, great person, wonder and battle has a 3D scene built from its nation, year and place. The pictures needed at once (title, nations, guided flight, inventions, policies, wonders) are kept in `art/` as WebP. Make them again after changing the models: `python3 tools/art.py title|nations|tour|wonders|techs [name …]` with the game served on 8765; what each shows is in `tools/art_list.py`, `tools/tech_scenes.js`, `tools/wonder_scenes.js`.
 
