@@ -189,8 +189,9 @@ for f in fc['features']:
 print('rivers', len(rivers), 'numbers', sum(len(r) for r in rivers))
 
 grid = dict(cols=COLS, rows=ROWS, R=R, X0=round(X0, 3), Y1=round(Y1, 3), proj='+proj=eqearth +lon_0=11 +R=6371007.2', world=1,
-            terrain=''.join(chr(97 + int(t)) for t in T), country=rle(cidx), ctab=ctab, cname=og.get('cname'), years=BASE_YEARS,
-            polity=[rle(a) for a in polity], pnames=pnames, rivers=rivers, elev=elev.tolist())
+            terrain=''.join(chr(97 + int(t)) for t in T), country=rle(cidx), ctab=ctab, cname=og.get('cname'), rivers=rivers, elev=elev.tolist())
+# The snapshots of who held what (polity, pnames above) are no longer part of the game: borders.json has a map for every year, made from dated rules in tools/world/borders.
+# They stay in debug.npz; the names of the peoples of 1700 were taken from them (tools/world/borders/base.npz).
 json.dump(grid, open(OUT + '/grid.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 
 # ---- cities move to the new projection

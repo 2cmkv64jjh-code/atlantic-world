@@ -3,7 +3,7 @@
 
 Adds ?v=<content hash> to every local <script src> in index.html, so a returning player's
 browser fetches a script again exactly when it changed, and adds <meta name="build"> with one
-hash over the data files, which engine.js's vq() appends to data fetches (grid, series, geo packs).
+hash over the data files, which engine.js's vq() appends to data fetches (grid, series, borders, geo packs).
 The claude.ai artifact is served under a new version address on each publish and is not stamped.
 """
 import hashlib, os, re, sys
@@ -49,7 +49,7 @@ def stamp(m):
 html, n = re.subn(r'(<script[^>]*\ssrc=")([^"]+)(")', stamp, html)
 
 data = hashlib.sha1()
-for d in ['grid.json', 'series.json']:
+for d in ['grid.json', 'series.json', 'borders.json']:
     if os.path.exists(d):
         data.update(open(d, 'rb').read())
 for dirpath, _, files in sorted(os.walk('geo')):
