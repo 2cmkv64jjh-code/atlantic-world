@@ -4,7 +4,7 @@
 const WORLD_NAT_AMB = {
   CHN: [{ n: 'No century of humiliation', d: 'An economy 25% above history in 1900', y: 1900, k: 'gdp', x: 1.25 }, { n: 'The Middle Kingdom restored', d: 'The largest economy of all the nations in 1950', y: 1950, k: 'largest' }],
   JPN: [{ n: 'Open on your own terms', d: 'An economy 15% above history in 1870', y: 1870, k: 'gdp', x: 1.15 }, { n: 'Rise without ruin', d: 'An economy 20% above history in 1950', y: 1950, k: 'gdp', x: 1.2 }],
-  MUG: [{ n: 'The empire holds', d: 'Hold more land than history in 1760', y: 1760, k: 'land', x: 1.15 }, { n: 'No company raj', d: 'Still hold land in 1860, when history left the Mughals none', y: 1860, k: 'land', x: 1 }],
+  MUG: [{ n: 'The empire holds', d: 'Hold ten times the land history left the emperor in 1760', y: 1760, k: 'land', x: 10 }, { n: 'No company raj', d: 'Still rule an empire in 1855, when history had left the emperor only Delhi', y: 1855, k: 'land', x: 30 }],
   IRN: [{ n: 'Isfahan endures', d: 'Hold more land than history in 1730', y: 1730, k: 'land', x: 1.1 }, { n: 'Oil for the nation', d: 'An economy 20% above history in 1960', y: 1960, k: 'gdp', x: 1.2 }],
   KOR: [{ n: 'Keep the kingdom', d: 'An economy 20% above history in 1915', y: 1915, k: 'gdp', x: 1.2 }, { n: 'One Korea', d: 'Hold more land than history in 1960', y: 1960, k: 'land', x: 1.5 }],
   THA: [{ n: 'Ayutthaya stands', d: 'Hold more land than history in 1770', y: 1770, k: 'land', x: 1.1 }, { n: 'Tiger economy', d: 'An economy 25% above history in 2000', y: 2000, k: 'gdp', x: 1.25 }],

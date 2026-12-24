@@ -2,11 +2,11 @@
 // Dates are real historical dates; entries marked proj:true are projections (roadmaps / forecasts), not facts.
 
 const POLITY_COLORS = {
-  GBR:'#d03a3a', FRA:'#2847a8', ESP:'#e2ad1f', PRT:'#2e9e5b', NLD:'#f07f1e', PRU:'#66708a', DEU:'#66708a', DDR:'#8a8f9c',
-  AUT:'#efe3c2', HRE:'#c9b98a', RUS:'#3d8a59', SOV:'#b3202a', SWE:'#8fcbea', DNK:'#a83250', TUR:'#7b4bb0', USA:'#4f86d6',
-  CAN:'#c2185b', MEX:'#8bc34a', POL:'#f28c8c', ITA:'#5fb563', IRN:'#26a69a', SAR:'#5fb563', CHE:'#e05555', ISL:'#7fa7c9',
+  GBR:'#d03a3a', FRA:'#2847a8', ESP:'#e2ad1f', PRT:'#2e9e5b', NLD:'#f07f1e', PRU:'#66708a', DEU:'#66708a', DDR:'#94605c',
+  AUT:'#efe3c2', HRE:'#b0985c', RUS:'#3d8a59', SOV:'#b3202a', SWE:'#8fcbea', DNK:'#a83250', TUR:'#7b4bb0', USA:'#4f86d6',
+  CAN:'#c2185b', MEX:'#8bc34a', POL:'#f28c8c', ITA:'#5fb563', IRN:'#35aebb', SAR:'#5fb563', CHE:'#e05555', ISL:'#7fa7c9',
   NOR:'#c96a4a', FIN:'#b8d8f0', IRL:'#3fae5f', BEL:'#d8c040', GRC:'#5a8fd0', ROU:'#d8a830', UKR:'#e8c84a', BLR:'#9db88a',
-  Morocco:'#b85c38', Algiers:'#9c6b3c', Egypt:'#c8a060', 'Kingdom of the Two Sicilies':'#a0c060', 'Papal States':'#f0e8a0',
+  Morocco:'#b85c38', Algiers:'#9c6b3c', Egypt:'#c8a060', 'Kingdom of the Two Sicilies':'#a0c060', 'Papal States':'#e6d655',
 };
 
 const ERA_NAMES = {
@@ -16,7 +16,7 @@ const ERA_NAMES = {
   PRU:[[1700,'Brandenburg-Prussia'],[1701,'Kingdom of Prussia']], DEU:[[1700,'German Empire'],[1918,'Weimar Germany'],[1933,'German Reich'],[1949,'West Germany'],[1990,'Germany']],
   AUT:[[1700,'Habsburg Monarchy'],[1804,'Austrian Empire'],[1867,'Austria-Hungary'],[1918,'Austria']],
   RUS:[[1700,'Tsardom of Russia'],[1721,'Russian Empire'],[1917,'Russia'],[1991,'Russian Federation']], SOV:[[1700,'Soviet Union']],
-  TUR:[[1700,'Ottoman Empire'],[1923,'Turkey']], NLD:[[1700,'Dutch Republic'],[1795,'Batavian Republic'],[1815,'Netherlands']],
+  TUR:[[1700,'Ottoman Empire'],[1923,'Turkey']], NLD:[[1700,'Dutch Republic'],[1795,'Batavian Republic'],[1806,'Kingdom of Holland'],[1814,'Netherlands']],
   SWE:[[1700,'Swedish Empire'],[1721,'Sweden']], DNK:[[1700,'Denmark-Norway'],[1814,'Denmark']], POL:[[1700,'Polish–Lithuanian Commonwealth'],[1918,'Poland']],
   USA:[[1700,'United States']], CAN:[[1700,'Canada']], MEX:[[1700,'Mexico']], HRE:[[1700,'Holy Roman Empire']], SAR:[[1700,'Savoy-Sardinia']],
   ITA:[[1700,'Italy']], IRN:[[1700,'Persia'],[1935,'Iran']], DDR:[[1700,'East Germany']], CHE:[[1700,'Switzerland']], PRT:[[1700,'Portugal']],
@@ -33,7 +33,7 @@ const NATIONS = [
   {id:'SWE', n:'Sweden', codes:['SWE'], start:1700, blurb:'A Baltic great power about to fight Russia for the north.', diff:'Hard'},
   {id:'PRT', n:'Portugal', codes:['PRT'], start:1700, blurb:'Atlantic pioneer with Brazilian gold flowing in. Small but resilient.', diff:'Hard'},
   {id:'TUR', n:'Ottoman Empire', codes:['TUR'], start:1700, blurb:'A great empire spanning three continents, facing the age of reform.', diff:'Very hard'},
-  {id:'USA', n:'United States', codes:['USA'], start:1776, blurb:'Thirteen rebellious colonies on the Atlantic seaboard. Real history: the largest economy on Earth.', diff:'Easy'},
+  {id:'USA', n:'United States', codes:['USA'], rebels:['Confederate States','Vermont Republic'], start:1776, blurb:'Thirteen rebellious colonies on the Atlantic seaboard. Real history: the largest economy on Earth.', diff:'Easy'},
   {id:'MEX', n:'Mexico', codes:['MEX'], start:1821, blurb:'Newly independent and stretching from Yucatán to California. Rewrite the 19th century.', diff:'Very hard'},
   {id:'SAR', n:'Savoy → Italy', codes:['SAR','ITA'], start:1700, blurb:'The Duke of Savoy\'s Alpine state, soon a kingdom. Real history: it united Italy in 1861.', diff:'Hard'},
   {id:'DNK', n:'Denmark–Norway', codes:['DNK'], start:1700, blurb:'A twin kingdom guarding the Sound, the gate to the Baltic. Real history: it lost Norway in 1814 and became a rich welfare state.', diff:'Normal'},
