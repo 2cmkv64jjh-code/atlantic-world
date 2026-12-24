@@ -215,12 +215,13 @@ function specialDef(e) {
   const name = esc(pdisplay(e.pid, state.year)), mp = myPower(), ep = polPower(e.pid), p = odds(mp, ep), pc = Math.round(p * 100);
   const done = (msg, log) => { toast(msg); logMsg(log || msg); };
   switch (e.k) {
-    case 'hold': { const hp = odds(mp, ep * (1 + e.hx.length / 120)), hpc = Math.round(hp * 100);
+    case 'hold': { const hp = odds(mp, ep * (1 + e.hx.length / 120)), hpc = Math.round(hp * 100), more = state.squeue.filter(q => q.k === 'hold' && q !== e).length; // the end of an empire can bring a dozen of these in one turn
       return { kick: 'border change', title: `${name} claims your land`, text: `In real history, ${regionText(e.hx)} passed from your nation to ${name} around this time (wars, treaties or independence).`, ch: [
       { t: 'Accept the new border', hist: 1, em: 'The tiles leave your nation', fn: () => logMsg(`Accepted the new border with ${pdisplay(e.pid, state.year)}.`) },
       { t: 'Fight to hold it', em: `${hpc}% chance (large regions are harder to hold) · win: keep the land, −2% economy, −4 stability · lose: −3% economy, −8 stability`, fn: () => {
         if (Math.random() < hp) { giveTiles(e.hx, 'me', e.pid); state.mE *= 0.98; state.stab = Math.max(0, state.stab - 4); shiftRel(e.pid, -30); done(`⚔ You held ${e.hx.length} tiles against ${name}`, `Held ${e.hx.length} tiles against ${name} (history diverges).`); }
-        else { state.mE *= 0.97; state.stab = Math.max(0, state.stab - 8); state.army = 0; done(`⚔ ${name} took the disputed land`); } } }] }; }
+        else { state.mE *= 0.97; state.stab = Math.max(0, state.stab - 8); state.army = 0; done(`⚔ ${name} took the disputed land`); } } },
+      ...(more > 1 ? [{ t: `Accept all ${more + 1} new borders`, em: `This one and the ${more} others that history draws around ${state.year}`, fn: () => { state.squeue = state.squeue.filter(q => q.k !== 'hold'); logMsg(`Accepted ${more + 1} new borders.`); } }] : [])] }; }
     case 'invade': return { kick: 'invasion', title: `${name} invades!`, text: `A stronger, hostile neighbour attacks your border. Strength ${mp.toFixed(0)} vs ${ep.toFixed(0)}.`, ch: [
       { t: 'Defend the frontier', em: `${pc}% chance · lose: cede border tiles, −8 stability`, fn: () => {
         if (battle(e.pid)) { shiftRel(e.pid, -10); state.stab = Math.min(100, state.stab + 3); done(`🛡 Invasion by ${name} repelled`); }

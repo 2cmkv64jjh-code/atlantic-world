@@ -32,6 +32,7 @@ It is tuned for desktop browsers for now.
 | `view3d.js` | 3D map view (three.js) |
 | `cityview.js` | 3D city view: real geography, real street plans (`PLANS`), era styling |
 | `grid.json`, `series.json` | Hex grid and the historical/projected data series |
+| `borders.json` | Who held every land tile in every year from 1700 to 2012 (made by `tools/world/borders`) |
 | `geo/*.json` | Real coastlines, rivers, lakes, built-up area and roads for 145 cities |
 | `geo/streets/*.json` | Real city blocks, parks, main streets and building heights for 144 cities, from OpenStreetMap |
 | `vendor/` | three.js (MIT licence in `vendor/THREE_LICENSE.txt`) |
@@ -238,6 +239,8 @@ Each neighbour card in Diplomacy lists the working sites a war could take and an
 The source map leaves Belgium Austrian from 1815 to 1878. engine.js now makes it French in the 1800 snapshot (1795–1814) and Dutch in the 1815 snapshot, and inserts an 1831 snapshot with Belgium independent.
 
 ## Border corrections (engine.js, at load)
+*(History: since 24 December 2026 the borders come from `borders.json`, see "Borders for every year" at the end. This section and the later ones about border fixes tell how the old snapshots were mended.)*
+
 The source border maps are decades apart and miss real changes. Fixes edit a snapshot, or add one in the year the change happened; each fix carries forward into the snapshots added after it:
 - New France in 1700 and 1715 (the St Lawrence valley and lower Louisiana).
 - 1763 Treaty of Paris: Canada and Florida to Britain, western Louisiana and New Orleans to Spain.
@@ -871,3 +874,32 @@ Everything one sees was drawn again; rules, numbers and data are unchanged. All 
 **Pictures of the game itself**: `OUT=folder python3 tools/trailer_capture5.py s1 s2 …` takes the stills of the trailer, `OUT=thumb.jpg AT=lon,lat,dist,year python3 tools/thumb.py` the gallery picture.
 
 **Notes for tests**: in the workspace Chrome runs without a graphics card, so frames take seconds; `window.BV_FORCE3 = 1` keeps the battle model on regardless. `V3.stats()` gives the build time of the land, draw calls and triangles. Measured on one real graphics card (see "First look on a real graphics card"), never on a real phone.
+
+## Borders for every year (24 Dec 2026)
+
+The owner asked for the borders to be true to history. Until now the game drew 16 source maps, up to 68 years apart (1715, then 1783), with corrections for 71 more years laid over them at load. Whatever no correction had touched stood still until the next source map, so states that had ended lived on: Tibet was a country of its own until 1993, the Maratha Confederacy until 1878. That is gone. **The game now has its own map for every year from 1700 to 2012**, 279 different ones, made from dated rules.
+
+**Where it is**
+- `tools/world/borders/` holds the rules, one file for each part of the world (`asia_south.py`, `asia_west.py`, `asia_central.py`, `asia_east.py`, `asia_southeast.py`, `africa.py`, `europe.py`, `americas.py`, `oceania.py`, `peoples.py`) and `tiles.py`, the places where an old border ran through a modern province. A rule names a place (a modern province, a town, a box, a polygon or single tiles) and its owners with their years: `T(u('IN-PB'), 'MUG 1700|Sikh Misls 1763|Sikh Empire 1799|GBR 1849|IND 1947')`.
+- `python3 tools/world/borders/build.py` (20 seconds) turns them into `borders.json` (200 KB): the map of 1700, then for every year what changed. It reads the file back and compares it with the rules, year by year.
+- `loadBorders()` in `engine.js` reads it. The map of a year is unrolled when it is first asked for (0.4 ms); `POL[snapIndex(year)]` works as before. The old corrections at load (`worldBorders()` and its kin) are removed; `grid.json` no longer carries the snapshots (1.2 MB → 0.66 MB). Old saved games open: the numbers of the old states are unchanged.
+- `STATE_ERA_NAMES` in `world.js` gives states their names through time (Upper Volta → Burkina Faso, Batavian Republic → Kingdom of Holland → Netherlands). States without a colour of their own get one that differs from every neighbour's (`colours.py`).
+
+**How the map decides**
+- A tile belongs to whoever governed it. A protectorate counts as the protecting power's (Tunisia is French from 1881, Bukhara Russian from 1873, Korea Japanese from 1910). India's princely states keep their names until 1858; after that the subcontinent is British.
+- Norway from 1814 to 1905 is part of "Sweden–Norway". Egypt keeps its name and colour from 1805 on, because it can be played.
+- The occupations of the Second World War are drawn (Germany in the west and east with the front lines of 1941, 1942 and 1943, Italy, Japan and their allies), those of the First are not. The zones of 1945–49 in Germany are drawn, those in Austria are not.
+- Land without a state carries the name of its people: 1,185 states and peoples in all, from the Yolŋu to the Comanche, in a light wash. "Nobody" is left only where nobody lived.
+- After 2012 the borders are held as they were, except for new names.
+
+**How it was checked**
+- All 691 towns of the game were read through their whole line of owners, then about 330 places between them, then every tile of Europe.
+- Every tile was compared by program with two scholarly sets of borders: **CShapes 2.0** (Schvitz et al., 1886–2012) and **Cliopatria** (Seshat, CC BY 4.0, 1700–1885). What still differs is a deliberate choice (Tibet's extent, Egypt, wartime occupations), a disputed desert or a tile that lies on the line itself. Neither set is part of the game.
+- `python3 tools/flicker_scan.py` lists land that changes hands and comes straight back within three years; every case on the list is a real event. `tools/border_audit.py` prints fifty towns in key years.
+- Sources for the places: Natural Earth provinces (public domain); the names of the peoples of 1700 from historical-basemaps.
+
+**What followed from it in the game**
+- Land goals and choices that keep land ("Texas", "Belgium", "Norway", "the Thirteen Colonies", "New Spain", "Algeria") were fitted to the new maps and pass `tools/hold_check.py` and `tools/hold_check_empires.py`. The Mughals become British India in 1858 and India in 1947.
+- The balance was played through again for all 37 nations (passive, casual, builder): every grade is within its target.
+- When the end of an empire brings three or more border cards in one turn (France in 1960: 17), the card has a third button that accepts them all.
+- Fixed on the way: crisis and decision cards after 2025 could stop with an error (`sceneKind` in `scenes.js`).
