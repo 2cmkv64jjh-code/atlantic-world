@@ -20,7 +20,7 @@ export function campKind(n, cc, lat, lon, nd) {
   if (cc === 'USA' || cc === 'CAN') {
     if (lat > 60) return 'chum'; if (lon < -120.5 && lat > 43) return 'plankhouse'; if (lon < -116.5 && lat < 43) return 'wickiup'; if (lon < -106 && lat < 37.5) return 'wickiup';
     if (lat < 29.5 && lon > -84) return 'chickee'; if (lon > -100 && lon < -93.2 && lat > 31 && lat < 38.2) return 'grasshouse'; if (lon > -99 && lon < -94 && lat >= 38.2 && lat < 43) return 'earthlodge';
-    if (lon < -92.5) return 'tipi'; if (lon > -80.8 && lon < -73.8 && lat > 40.1 && lat < 45) return 'longhouse'; return lat < 36.8 ? 'daub' : 'wigwam'; }
+    if (lat < 30 && lon > -100 && lon < -94) return 'wickiup'; /* brush huts of the Texas coast and the Rio Grande */ if (lon < -92.5) return 'tipi'; if (lon > -80.8 && lon < -73.8 && lat > 40.1 && lat < 45) return 'longhouse'; return lat < 36.8 ? 'daub' : 'wigwam'; }
   if (cc === 'AUS') return 'gunyah'; if (cc === 'NZL') return 'whare'; if (cc === 'JPN' || cc === 'FJI') return 'chise'; if (cc === 'PNG') return 'daub';
   if (cc === 'BRA') return 'oca'; if (cc === 'ARG' || cc === 'URY' || cc === 'CHL') return 'toldo';
   if (/^(MNG|KAZ|KGZ|TKM)$/.test(cc) || cc === 'RUS' && lat < 56 && lon < 110) return 'ger'; if (cc === 'RUS') return 'chum';
