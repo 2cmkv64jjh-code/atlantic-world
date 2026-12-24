@@ -16,7 +16,7 @@ const ERA_NAMES = {
   PRU:[[1700,'Brandenburg-Prussia'],[1701,'Kingdom of Prussia']], DEU:[[1700,'German Empire'],[1918,'Weimar Germany'],[1933,'German Reich'],[1949,'West Germany'],[1990,'Germany']],
   AUT:[[1700,'Habsburg Monarchy'],[1804,'Austrian Empire'],[1867,'Austria-Hungary'],[1918,'Austria']],
   RUS:[[1700,'Tsardom of Russia'],[1721,'Russian Empire'],[1917,'Russia'],[1991,'Russian Federation']], SOV:[[1700,'Soviet Union']],
-  TUR:[[1700,'Ottoman Empire'],[1923,'Turkey']], NLD:[[1700,'Dutch Republic'],[1795,'Batavian Republic'],[1815,'Netherlands']],
+  TUR:[[1700,'Ottoman Empire'],[1923,'Turkey']], NLD:[[1700,'Dutch Republic'],[1795,'Batavian Republic'],[1806,'Kingdom of Holland'],[1814,'Netherlands']],
   SWE:[[1700,'Swedish Empire'],[1721,'Sweden']], DNK:[[1700,'Denmark-Norway'],[1814,'Denmark']], POL:[[1700,'Polish–Lithuanian Commonwealth'],[1918,'Poland']],
   USA:[[1700,'United States']], CAN:[[1700,'Canada']], MEX:[[1700,'Mexico']], HRE:[[1700,'Holy Roman Empire']], SAR:[[1700,'Savoy-Sardinia']],
   ITA:[[1700,'Italy']], IRN:[[1700,'Persia'],[1935,'Iran']], DDR:[[1700,'East Germany']], CHE:[[1700,'Switzerland']], PRT:[[1700,'Portugal']],
