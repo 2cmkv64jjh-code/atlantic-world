@@ -3,7 +3,7 @@
 // armies in miniature, in the dress of their nation and year, marching, firing and breaking as the phases are told. One unit is one field unit (100 by 60).
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/jsm/controls/OrbitControls.js';
-import { _t } from './stage.js?v=8ef2316671';
+import { _t } from './stage.js?v=5e74490389';
 import { kit } from './wonders3d.js?v=f11ab49e20';
 import { treeGeo, leafGeo } from './citykit.js?v=f092434c3d';
 import { tallShip, both, hullZ } from './ships.js?v=216d0b2a97';

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { paint, put, merge, grp, box, cyl, cone, ball, dome, lathe, quad, arch, poly, gable, hip, beam, ring, row, tree, cypress, block, PI, TAU, sin, cos, GOLD, LEAD, PAVE, LAWN, DARK, WIN, TILE, fl, flat, rnd, crag, pencil, wind, bulb, cross } from './markkit.js?v=792095b6f3';
 import { SIGHT2, SIGHTS2, STAGE2 } from './marks2.js?v=97f1842d4a';
-import { SIGHT3, SIGHTS3, STAGE3 } from './marks3.js?v=7847c368c7';
+import { SIGHT3, SIGHTS3, STAGE3 } from './marks3.js?v=f9397bdf9e';
 
 function colosseum() { const c = '#cfba98', t2 = '#dcc9a8', p = [box(156, .5, 134, '#c4b697', 0, -.3, 0)], N = 64, A = 62, B = 51, at = (a, k, f) => { const nx = cos(a) / A, nz = sin(a) / B, l = Math.hypot(nx, nz); f(cos(a) * A * k, sin(a) * B * k, nx / l, nz / l, Math.atan2(nx, nz)); }, L = k => TAU * Math.sqrt((A * A + B * B) / 2) * k / N * 1.04;
   for (let i = 0; i < N; i++) { const a = (i + .5) / N * TAU, u = i / N, out = u > .46 && u < .97 ? 4 : u > .43 ? 2 + (i % 2) : 0, w = L(1), v = L(.86);

@@ -35,7 +35,7 @@ const WORLD_BATTLE_INFO = {
       [0, 'c', 'Durrani\'s reserve', [46, 54], [46, 54], [46, 52], [40, 38], [36, 30]], [0, 'a', 'Camel guns', [58, 54], [58, 54], [58, 52], [55, 42], [53, 36]],
       [1, 'i', 'Ibrahim Khan Gardi', [30, 22], [28, 30], [28, 33], [28, 33, 'x'], [28, 33, 'x']], [1, 'c', 'Bhau (centre)', [50, 20], [50, 26], [50, 35], [50, 34], [52, 30, 'x']], [1, 'c', 'Scindia and Holkar', [70, 22], [70, 28], [70, 28], [70, 26], [76, 14, 'r']]] },
   'The Pyramids': { d: '21 July 1798', w: 0, s: [['France', '#2f5fb3', 'Napoleon Bonaparte · Desaix · Reynier', '25,000'], ['Mamluk Egypt', '#c9b458', 'Murad Bey · Ibrahim Bey', '6,000 Mamluk cavalry and some 15,000 foot']],
-    o: 'Cairo fell three days later. Ten days after that Nelson destroyed the French fleet at Aboukir and marooned the army in Egypt.',
+    o: 'Cairo fell three days later. On 1 August Nelson destroyed the French fleet at Aboukir and marooned the army in Egypt.',
     f: [['Napoleon Bonaparte', 'Formed five divisional squares six ranks deep, with guns at the corners.'], ['Louis Desaix', 'His square took the first and heaviest charge.'], ['Murad Bey', 'Led the finest cavalry of the East into the volleys.'], ['Ibrahim Bey', 'Watched from the far bank of the Nile, unable to cross.']],
     k: ['The divisional square against cavalry with no infantry support', 'The Mamluk forces split by the Nile', 'Fortified Embabeh became a trap against the river', 'Drill and volley fire against individual valour'],
     t: [['river', [[70, 0], [66, 30], [72, 60]], 'Nile'], ['town', 60, 30, 'Embabeh'], ['town', 86, 36, 'Cairo'], ['town', 18, 54, 'Pyramids of Giza']],

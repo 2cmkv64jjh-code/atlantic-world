@@ -607,7 +607,7 @@ function campaignAdvice() {
   const soon = WONDERS.filter(w => wonderAvail(w) && !w.by.some(c => state.nat.codes.includes(c)) && w.y - state.year <= 15)[0]; if (soon) o.push(`Rivals will finish ${theN(soon.n)} by ${soon.y}.`);
   { const prize = neighbourPids().map(n => { const wp = warPlan(n.pid), rs = regionSites(regionOf(n.pid, wp.n, effSet())); return { n, wp, rs, v: rs.reduce((a, r) => a + r.prod, 0) }; }).filter(x => x.v > 0 && x.wp.p >= 0.55 && !(state.allies || []).includes(x.n.pid)).sort((a, b) => b.v - a.v)[0];
     if (prize && !state.warCD) o.push(`${pdisplay(prize.n.pid, state.year)} holds ${siteThe(prize.rs[0].name)} on our border. A war we would likely win (${Math.round(prize.wp.p * 100)}%) could add +${(prize.v * 100).toFixed(1)}% production.`); }
-  const threat = neighbourPids().find(n => polPower(n.pid) > myPower() * 1.5 && rel(n.pid) < 35); if (threat) o.push(`${pdisplay(threat.pid, state.year)} is far stronger than us and hostile. Raise an army or seek allies.`);
+  const threat = neighbourPids().find(n => polPower(n.pid) > myPower() * 1.5 && rel(n.pid) < 30); if (threat) o.push(`${pdisplay(threat.pid, state.year)} is far stronger than us and hostile. Raise an army or seek allies.`);
   if (!o.length) o.push('The realm is in good order. Keep pushing research ahead of history.');
   return o;
 }
@@ -732,7 +732,7 @@ function refreshHUD() {
   const pct = cur ? Math.min(100, state.sci / techCost(cur) * 100) : 0;
   const ovs = (y.st.base && y.st.base.col && y.st.base.col.pop) || 0;
   $('#topstats').innerHTML = [
-    ['👥', fmtN(y.st.pop), ovs > y.st.pop * 0.02 ? `Home · +${fmtN(ovs)} overseas` : 'Population', 'showNation()'], ['💰', fmt$(y.st.gdp), 'GDP', 'showNation()'],
+    ['👥', fmtN(y.st.pop), ovs > y.st.pop * 0.02 ? `Home · +${fmtN(ovs)} ${homeYear(state.nat, state.year) ? 'abroad' : 'overseas'}` : 'Population', 'showNation()'], ['💰', fmt$(y.st.gdp), 'GDP', 'showNation()'],
     ['⚗', '+' + y.sci.toFixed(1), cur ? `${cur.n} ${pct.toFixed(0)}%` : 'Choose research!', 'showResearch()', !cur],
     ['⚒', fmtP(state.prod), `+${fmtP(y.prod)}/turn`, 'showBuild()'], ['♪', state.cul.toFixed(0), `+${y.cul.toFixed(1)}/turn`, 'showCivics()'],
     ['☯', state.stab.toFixed(0), 'Stability', 'showNation()'], ['⚔', myPower().toFixed(0), 'Strength', 'showDiplomacy()'], ['🏆', state.score.toFixed(0), state.base > 0 ? `${state.score >= state.base ? '+' : '−'}${Math.abs((state.score / state.base - 1) * 100).toFixed(0)}% vs history` : 'Legacy', 'showNation()']]
@@ -814,7 +814,7 @@ function showHelp(brief) {
   <li><b>Keeping or losing land</b>: some choices change the map for the rest of the game. Offer the Thirteen Colonies self-government, grant Texas self-rule, or fight on in Algeria, and the land stays yours. Let the South go in 1861, and the Confederacy leaves with its cities; win it back through Diplomacy.</li>
   <li>Tap any tile, city or ★ wonder on the map. Pinch or scroll to zoom: hills, forests and rivers appear up close.</li></ul>`;
   const data = `<div class="sec">Data sources</div><ul class="help small">
-  <li><b>Historical borders:</b> drawn for this game year by year from 1700 to 2012. Every change of rule has its own date and is laid on the hexes along today's provinces (Natural Earth), then checked against two research datasets, CShapes 2.0 and Cliopatria. The homelands of the peoples of North America and Australia in 1700 follow aourednik/historical-basemaps. After 2012 the borders stay as they are.</li>
+  <li><b>Historical borders:</b> drawn for this game year by year from 1700 to 2026. Every change of rule has its own date and is laid on the hexes along today's provinces (Natural Earth), then checked against two research datasets, CShapes 2.0 and Cliopatria. The homelands of the peoples of North America and Australia in 1700 follow aourednik/historical-basemaps. After 2026 the borders stay as they are.</li>
   <li><b>The map:</b> the whole world in the Equal Earth projection, so every hex (about 61 km across) covers the same real area. Coastlines, lakes, glaciers and rivers: Natural Earth. Terrain: Köppen-Geiger climate classes (Rubel & Kottek, observed 1976–2000) with heights and relief from ETOPO1.</li>
   <li><b>Hills and mountains round the cities:</b> Terrain Tiles (Mapzen/Tilezen, AWS Open Data), drawn steeper than life. They contain US 3DEP and global GMTED2010 and SRTM data courtesy of the U.S. Geological Survey, ETOPO1 (NOAA), Copernicus EU-DEM (funded by the European Union), and height models © Commonwealth of Australia (Geoscience Australia) 2017, offene Daten Österreichs (DGM Österreich), Open Government Licence – Canada, INEGI Mexico 2016, LINZ New Zealand (Crown copyright 2011), Kartverket Norway and the UK Environment Agency 2015.</li>
   <li><b>GDP per person:</b> Maddison Project Database 2020 (2011 int$). Where a country's series starts late, it's backcast from a regional trend. After 2018: a convergence projection (frontier +1.2%/yr).</li>
@@ -822,11 +822,12 @@ function showHelp(brief) {
   <li><b>Life expectancy:</b> Gapminder/UN/IHME (1800–2016), projected after. <b>Literacy:</b> OWID cross-country compilation, interpolated; modelled where missing.</li>
   <li><b>Cities:</b> ${CITIES.length} urban areas compiled from Chandler (1987), Bairoch (1988), national censuses and UN World Urbanization Prospects 2018, with real founding years for towns founded after 1800 (Chicago 1833, Las Vegas 1905, Cancún 1970). 2060 is extrapolated. Districts reflect each city's real economic specialisations.</li>
   <li><b>Transport:</b> railways, roads and air routes with the years they opened, compiled from national railway, highway and airline histories. They are routed over the terrain on the map, so lines are approximate.</li>
-  <li><b>What the borders show:</b> who governed a place, not who claimed it. A protectorate has the colour of the power that ran it, the Indian princely states keep their names until 1858, and land without a state carries the name of the people who lived there. The occupations of the Second World War are drawn; the front lines of the First are not.</li>
+  <li><b>What the borders show:</b> who governed a place, not who claimed it. A protectorate has the colour of the power that ran it, the Indian princely states keep their names until 1858, and land without a state carries the name of the people who lived there. The map of a year shows how things stood at its end, so the fronts of both World Wars, of the civil wars in America, Russia and Spain and of the war in Ukraine move from year to year. Where a conquest is still disputed the name says so: Russian-occupied Ukraine, Moroccan-held Western Sahara, the Israeli-occupied West Bank.</li>
+  <li><b>Relations between states:</b> follow the wars, treaties and alliances of each period. The dates are history, the points from 0 to 100 are this game's own estimate.</li>
   <li><b>Power stations:</b> WRI Global Power Plant Database v1.3 (CC BY 4.0), stations of 500 MW or more, plus landmark stations with their real opening and closing years (Pearl Street 1882, Niagara 1895, Hoover Dam 1936, Calder Hall 1956…). The database lists plants running around 2019, so earlier plants that closed are mostly missing; lines to cities are schematic.</li>
   <li><b>Battlefields:</b> positions from OpenStreetMap (historic=battlefield, © OpenStreetMap contributors, ODbL) where tagged; dates and notes compiled from histories. <b>Canals:</b> drawn through their real waypoints with opening and closing years.</li>
   <li><b>Sunlight in city views:</b> sun height and direction for the city's latitude, season and hour, using the method of SunCalc (Vladimir Agafonkin).</li>
-  <li>Polity totals are built by area: each country's population and GDP are split across its tiles. Russia's figures are scaled to the part inside the map. After 2025, everything is a projection, not a prediction.</li></ul>`;
+  <li>Polity totals are built by area: each country's population and GDP are split across its tiles. After 2025, everything is a projection, not a prediction.</li></ul>`;
   if (brief) { openPanel(ps + `<button class="btn gold" onclick="closePanel()">Begin</button>`); return; }
   if (mode === 'start') { $('#start').innerHTML = `<div class="pick help-s">${ps}${data}<button class="btn ghost" onclick="showStart()">← Back</button></div>`; return; }
   openPanel(ps + data);
@@ -838,7 +839,7 @@ function menu() {
 }
 // ===================== FEEDBACK (for playtesters) =====================
 // No account or server: the notes go out through the tester's own email app (or are copied), with the game details filled in
-const BUILD = '2026-12-21';
+const BUILD = '2026-12-24';
 const FB_TO = ['forehandg', 'icloud.com'].join('@'); // where playtest feedback goes (kept in pieces to deter address scrapers)
 const RECENT_ERRS = []; window.addEventListener('error', e => { RECENT_ERRS.push(String(e.message || e).slice(0, 160)); if (RECENT_ERRS.length > 5) RECENT_ERRS.shift(); });
 window.addEventListener('unhandledrejection', e => { RECENT_ERRS.push('promise: ' + String(e.reason && e.reason.message || e.reason).slice(0, 160)); if (RECENT_ERRS.length > 5) RECENT_ERRS.shift(); });

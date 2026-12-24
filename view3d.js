@@ -10,7 +10,7 @@ import { buildTerrain, paintTerrain, paintBorders, paintHighlight, paintTowns, p
 import { Flock, townGeos, townMat, townU, wayMat, wayMesh, wayU, vehicles, ships, works } from './mapkit.js?v=5dfc4cc9b2';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
 import { wonderGeo, wonderMat, wonderU } from './wonders3d.js?v=f11ab49e20';
-import { SIGHTS, SIZE, markGeo, markHas } from './marks.js?v=70d1707b6f';
+import { SIGHTS, SIZE, markGeo, markHas } from './marks.js?v=9022324546';
 
 const FOV = 38;
 let TW = null, WK = null; let renderer, scene, camera, controls, glCanvas, labelBox;
@@ -490,7 +490,7 @@ const SITES = [
   ['oil', 'Leduc oilfield', 53.30, -113.60, 1947, 0, 2], ['oil', 'Groningen gas field', 53.25, 6.75, 1963, 2024, 2],
   ['oil', 'Athabasca oil sands', 57.00, -111.50, 1967, 0, 3], ['oil', 'Bakken shale', 47.90, -103.30, 2008, 0, 3],
   ['rig', 'Gulf of Mexico offshore', 28.60, -90.50, 1947, 0, 4], ['rig', 'Ekofisk', 56.55, 3.20, 1971, 0, 1], ['rig', 'Forties', 57.70, 0.97, 1975, 0, 1],
-  ['rig', 'Brent', 61.10, 1.70, 1976, 0, 1], ['rig', 'Statfjord', 61.25, 1.85, 1979, 0, 1], ['rig', 'Cantarell', 19.40, -92.20, 1979, 0, 2],
+  ['rig', 'Brent', 61.10, 1.70, 1976, 2021, 1], ['rig', 'Statfjord', 61.25, 1.85, 1979, 0, 1], ['rig', 'Cantarell', 19.40, -92.20, 1979, 0, 2],
   ['rig', 'Troll', 60.65, 3.70, 1996, 0, 1], ['rig', 'Hibernia', 46.75, -48.78, 1997, 0, 1],
   ['wind', 'Altamont Pass wind farm', 37.73, -121.65, 1981, 0, 1], ['wind', 'Tehachapi wind farms', 35.05, -118.30, 1982, 0, 2],
   ['wind', 'Jutland wind turbines', 56.30, 8.50, 1990, 0, 2], ['wind', 'Schleswig-Holstein wind farms', 54.40, 9.30, 1995, 0, 2],
@@ -504,10 +504,41 @@ const SITES = [
   ['solar', 'Andasol solar plant', 37.23, -3.07, 2008, 0, 1], ['solar', 'Gemasolar', 37.56, -5.33, 2011, 0, 1], ['solar', 'Ivanpah solar plant', 35.57, -115.47, 2014, 0, 1],
   ['solar', 'Agua Caliente solar', 32.95, -113.49, 2014, 0, 1], ['solar', 'Topaz solar farm', 35.38, -120.07, 2014, 0, 1], ['solar', 'Solar Star', 34.83, -118.40, 2015, 0, 1],
   ['solar', 'Cestas solar farm', 44.73, -0.78, 2015, 0, 1], ['solar', 'Núñez de Balboa solar', 38.60, -6.00, 2020, 0, 1],
+  // older works of Europe, and the rest of the world: the year each went into work
+  ['iron', 'Erzberg iron mine', 47.53, 14.90, 1700, 0, 1], ['iron', 'Dannemora iron mine', 60.20, 17.85, 1700, 1992, 1], ['iron', 'Cleveland Hills ironstone', 54.50, -1.05, 1850, 1964, 1], ['oil', 'Boryslav oilfield', 49.30, 23.40, 1854, 0, 1],
+  ['iron', 'Urals ironworks', 57.90, 60.00, 1701, 0, 2], ['iron', 'Kursk Magnetic Anomaly', 51.25, 37.60, 1952, 0, 2],
+  ['coal', 'Kuznetsk Basin', 54.30, 86.70, 1898, 0, 3], ['coal', 'Pechora coal basin', 67.40, 63.80, 1939, 0, 1], ['coal', 'Karaganda coalfield', 49.80, 73.10, 1930, 0, 2], ['coal', 'Ekibastuz coalfield', 51.70, 75.40, 1954, 0, 1],
+  ['oil', 'Baku oilfields', 40.40, 49.70, 1871, 0, 2], ['oil', 'Grozny oilfields', 43.35, 45.70, 1893, 0, 1], ['oil', 'Volga-Urals oilfields', 54.80, 52.40, 1948, 0, 3], ['oil', 'Samotlor oilfield', 61.10, 76.70, 1969, 0, 4], ['oil', 'Urengoy gas field', 66.00, 76.90, 1978, 0, 2], ['oil', 'Okha oilfields', 53.50, 142.90, 1923, 0, 1], ['oil', 'Tengiz oilfield', 46.10, 53.40, 1991, 0, 1],
+  ['rig', 'Oil Rocks', 40.20, 50.90, 1951, 0, 1], ['rig', 'Sakhalin offshore', 52.50, 143.90, 1999, 0, 1],
+  ['coal', 'Zonguldak coalfield', 41.35, 31.80, 1848, 0, 1], ['oil', 'Batman oilfields', 37.90, 41.15, 1948, 0, 1],
+  ['oil', 'Masjed Soleyman oilfield', 31.95, 49.30, 1908, 0, 1], ['oil', 'Khuzestan oilfields', 30.80, 50.10, 1940, 0, 2], ['oil', 'Kirkuk oilfield', 35.45, 44.10, 1934, 0, 1], ['oil', 'Rumaila oilfield', 30.40, 47.30, 1954, 0, 1], ['oil', 'Burgan oilfield', 28.95, 47.95, 1946, 0, 1],
+  ['oil', 'Dammam oilfield', 26.40, 49.90, 1938, 0, 1], ['oil', 'Ghawar oilfield', 25.00, 49.20, 1951, 0, 3], ['oil', 'Dukhan oilfield', 25.40, 50.80, 1949, 0, 1], ['oil', 'Murban oilfields', 23.80, 53.70, 1963, 0, 1], ['oil', 'Fahud oilfield', 22.30, 56.50, 1967, 0, 1],
+  ['rig', 'Safaniya', 28.10, 48.90, 1957, 0, 1], ['rig', 'North Field', 26.10, 51.90, 1991, 0, 1],
+  ['coal', 'Raniganj coalfield', 23.55, 87.10, 1774, 0, 1], ['coal', 'Jharia coalfield', 23.75, 86.40, 1894, 0, 2], ['coal', 'Singareni coalfield', 17.60, 80.40, 1889, 0, 1], ['coal', 'Korba coalfield', 22.40, 82.70, 1959, 0, 1], ['iron', 'Singhbhum iron mines', 22.10, 85.50, 1911, 0, 2], ['iron', 'Bailadila iron mines', 18.65, 81.20, 1968, 0, 1],
+  ['oil', 'Digboi oilfield', 27.40, 95.60, 1889, 0, 1], ['rig', 'Bombay High', 19.40, 71.30, 1976, 0, 1], ['oil', 'Yenangyaung oilfield', 20.45, 94.90, 1887, 0, 1],
+  ['coal', 'Kailuan coal mines', 39.70, 118.20, 1881, 0, 1], ['coal', 'Datong coalfield', 40.00, 113.10, 1907, 0, 2], ['coal', 'Fushun coal mine', 41.85, 123.90, 1901, 2019, 1], ['coal', 'Shenfu-Dongsheng coalfield', 39.20, 110.20, 1985, 0, 3],
+  ['iron', 'Daye iron mine', 30.15, 114.90, 1890, 0, 1], ['iron', 'Anshan iron mines', 41.05, 123.00, 1917, 0, 1], ['iron', 'Bayan Obo mine', 41.80, 110.00, 1957, 0, 1],
+  ['oil', 'Yumen oilfield', 39.80, 97.50, 1939, 0, 1], ['oil', 'Karamay oilfield', 45.60, 84.90, 1955, 0, 1], ['oil', 'Daqing oilfield', 46.60, 125.00, 1960, 0, 2], ['oil', 'Shengli oilfield', 37.50, 118.50, 1964, 0, 1],
+  ['coal', 'Chikuho coalfield', 33.65, 130.75, 1880, 1976, 1], ['coal', 'Ishikari coalfield', 43.20, 142.00, 1889, 1995, 1], ['coal', 'Hồng Gai coalfield', 21.10, 107.10, 1888, 0, 1], ['rig', 'Bạch Hổ', 9.70, 108.00, 1986, 0, 1],
+  ['oil', 'Pangkalan Brandan oilfields', 4.00, 98.20, 1892, 0, 1], ['oil', 'Minas and Duri oilfields', 1.00, 101.30, 1952, 0, 2], ['coal', 'Ombilin coal mine', -0.70, 100.80, 1892, 2019, 1], ['coal', 'East Kalimantan coalfields', 0.60, 117.30, 1991, 0, 2], ['oil', 'Miri oilfield', 4.35, 114.00, 1910, 1972, 1], ['oil', 'Seria oilfield', 4.60, 114.50, 1932, 0, 1], ['rig', 'Tapis', 5.50, 105.00, 1978, 0, 1],
+  ['coal', 'Hunter Valley coalfield', -32.60, 151.10, 1801, 0, 2], ['coal', 'Latrobe Valley brown coal', -38.20, 146.40, 1924, 0, 1], ['coal', 'Bowen Basin', -22.40, 148.00, 1967, 0, 3], ['iron', 'Iron Knob', -32.70, 137.10, 1900, 0, 1], ['iron', 'Pilbara iron mines', -22.70, 118.40, 1966, 0, 4], ['rig', 'Bass Strait', -38.70, 148.20, 1969, 0, 1], ['rig', 'North West Shelf', -19.60, 116.10, 1984, 0, 2], ['rig', 'Maui gas field', -39.60, 173.20, 1979, 0, 1],
+  ['oil', 'Hassi Messaoud oilfield', 31.70, 6.10, 1958, 0, 2], ['oil', "Hassi R'Mel gas field", 32.90, 3.30, 1961, 0, 1], ['oil', 'Zelten oilfield', 28.90, 19.80, 1961, 0, 2], ['oil', 'Ras Gharib oilfield', 28.30, 32.90, 1938, 0, 1], ['rig', 'Zohr', 32.00, 32.40, 2017, 0, 1],
+  ['oil', 'Niger Delta oilfields', 4.90, 6.30, 1958, 0, 2], ['rig', 'Bonga', 4.40, 4.60, 2005, 0, 1], ['rig', 'Cabinda offshore', -5.50, 11.80, 1968, 0, 1], ['rig', 'Girassol', -7.70, 11.70, 2001, 0, 1], ['oil', 'Heglig and Unity oilfields', 9.90, 29.40, 1999, 0, 1], ['iron', 'Nimba iron mine', 7.40, -8.60, 1963, 1992, 1],
+  ['coal', 'Witbank coalfield', -25.90, 29.30, 1895, 0, 2], ['coal', 'Hwange coalfield', -18.40, 26.50, 1903, 0, 1], ['iron', 'Sishen iron mine', -27.70, 23.00, 1953, 0, 1],
+  ['oil', 'Lake Maracaibo oilfields', 10.20, -71.20, 1914, 0, 2], ['oil', 'Orinoco Belt', 8.60, -64.50, 2001, 0, 2], ['iron', 'Cerro Bolívar', 7.45, -63.40, 1954, 0, 1], ['oil', 'Barrancabermeja oilfields', 7.00, -73.70, 1918, 0, 1], ['coal', 'Cerrejón coal mine', 11.00, -72.70, 1985, 0, 1], ['oil', 'Lago Agrio oilfield', 0.10, -76.80, 1972, 0, 1],
+  ['oil', 'Talara oilfields', -4.50, -81.00, 1890, 0, 1], ['oil', 'Camiri oilfield', -20.00, -63.50, 1927, 0, 1], ['coal', 'Lota coal mines', -37.10, -73.00, 1852, 1997, 1], ['oil', 'Comodoro Rivadavia oilfields', -45.80, -67.80, 1907, 0, 2], ['oil', 'Vaca Muerta', -38.40, -69.00, 2013, 0, 2],
+  ['iron', 'Itabira iron mines', -19.70, -43.20, 1942, 0, 2], ['iron', 'Carajás iron mine', -6.10, -50.20, 1985, 0, 2], ['oil', 'Recôncavo oilfields', -12.60, -38.60, 1941, 0, 1], ['rig', 'Campos Basin', -22.60, -40.30, 1977, 0, 2], ['rig', 'Santos Basin pre-salt', -25.50, -42.80, 2010, 0, 2],
+  ['wind', 'Muppandal wind farm', 8.30, 77.60, 1986, 0, 1], ['wind', 'Jaisalmer wind park', 26.90, 70.90, 2001, 0, 1], ['wind', 'Dabancheng wind farm', 43.40, 88.20, 1989, 0, 1], ['wind', 'Gansu wind farm', 40.20, 96.90, 2009, 0, 3], ['wind', 'Zafarana wind farm', 29.10, 32.60, 2001, 0, 1], ['wind', 'Tarfaya wind farm', 27.90, -12.80, 2014, 0, 1], ['wind', 'Lake Turkana wind farm', 2.50, 36.80, 2018, 0, 1], ['wind', 'La Ventosa wind farms', 16.60, -95.00, 2009, 0, 1], ['wind', 'Osório wind farm', -29.90, -50.40, 2006, 0, 1], ['wind', 'Rio Grande do Norte wind farms', -5.40, -36.40, 2011, 0, 2],
+  ['owind', 'Donghai Bridge', 30.75, 122.10, 2010, 0, 1], ['owind', 'Jiangsu offshore wind', 33.20, 121.20, 2016, 0, 2], ['owind', 'Yangjiang offshore wind', 21.40, 111.80, 2020, 0, 1], ['owind', 'Formosa 1', 24.70, 120.70, 2017, 0, 1],
+  ['solar', 'Bhadla solar park', 27.50, 71.90, 2017, 0, 2], ['solar', 'Pavagada solar park', 14.10, 77.30, 2018, 0, 1], ['solar', 'Longyangxia solar park', 36.15, 100.50, 2013, 0, 1], ['solar', 'Tengger Desert solar park', 37.60, 105.10, 2016, 0, 1], ['solar', 'Benban solar park', 24.40, 32.70, 2019, 0, 1], ['solar', 'Noor Ouarzazate', 31.00, -6.90, 2016, 0, 1],
+  ['solar', 'Mohammed bin Rashid solar park', 24.75, 55.40, 2013, 0, 1], ['solar', 'Jasper solar plant', -28.30, 23.40, 2014, 0, 1], ['solar', 'Atacama solar plants', -22.60, -69.30, 2014, 0, 2], ['solar', 'Nyngan solar plant', -31.55, 147.20, 2015, 0, 1], ['solar', 'Villanueva solar park', 25.60, -103.00, 2018, 0, 1],
 ];
 const SITE_ISO = { 'Groningen gas field': 'NLD', 'Ruhr coalfield': 'DEU', 'Saar coalfield': 'DEU', 'Nord-Pas-de-Calais coalfield': 'FRA', 'Borinage & Charleroi coalfields': 'BEL', 'Lorraine iron basin': 'FRA', 'Upper Silesian coalfield': 'POL', 'Schleswig-Holstein wind farms': 'DEU', 'Jutland wind turbines': 'DNK',
   Ekofisk: 'NOR', Statfjord: 'NOR', Troll: 'NOR', Forties: 'GBR', Brent: 'GBR', 'Hywind Scotland (floating)': 'GBR', Hornsea: 'GBR', 'Dogger Bank': 'GBR', 'London Array': 'GBR', Walney: 'GBR',
-  'Horns Rev': 'DNK', 'Vindeby (first offshore wind farm)': 'DNK', Gemini: 'NLD', 'Gulf of Mexico offshore': 'USA', Cantarell: 'MEX', Hibernia: 'CAN', 'Block Island': 'USA', 'Vineyard Wind': 'USA' };
+  'Horns Rev': 'DNK', 'Vindeby (first offshore wind farm)': 'DNK', Gemini: 'NLD', 'Gulf of Mexico offshore': 'USA', Cantarell: 'MEX', Hibernia: 'CAN', 'Block Island': 'USA', 'Vineyard Wind': 'USA',
+  'Boryslav oilfield': 'UKR', 'Baku oilfields': 'AZE', 'Oil Rocks': 'AZE', 'Grozny oilfields': 'RUS', 'Sakhalin offshore': 'RUS', 'Kirkuk oilfield': 'IRQ', 'Rumaila oilfield': 'IRQ', 'Burgan oilfield': 'KWT', 'Ghawar oilfield': 'SAU', 'Dammam oilfield': 'SAU', Safaniya: 'SAU', 'North Field': 'QAT', 'Dukhan oilfield': 'QAT', 'Murban oilfields': 'ARE', 'Fahud oilfield': 'OMN', 'Mohammed bin Rashid solar park': 'ARE', 'Bombay High': 'IND',
+  'Bạch Hổ': 'VNM', 'Miri oilfield': 'MYS', Tapis: 'MYS', 'Seria oilfield': 'BRN', 'Bass Strait': 'AUS', 'North West Shelf': 'AUS', 'Maui gas field': 'NZL', Zohr: 'EGY', Bonga: 'NGA', 'Cabinda offshore': 'AGO', Girassol: 'AGO', 'Heglig and Unity oilfields': 'SDN', 'Nimba iron mine': 'LBR', 'Cerrejón coal mine': 'COL', 'Lake Maracaibo oilfields': 'VEN', 'Lago Agrio oilfield': 'ECU', 'Campos Basin': 'BRA', 'Santos Basin pre-salt': 'BRA',
+  'Donghai Bridge': 'CHN', 'Jiangsu offshore wind': 'CHN', 'Yangjiang offshore wind': 'CHN', 'Formosa 1': 'TWN', 'Talara oilfields': 'PER', 'Camiri oilfield': 'BOL', 'Tarfaya wind farm': 'MAR' };
 const KIND_TXT = { coal: 'Coal mining', iron: 'Iron-ore mining', oil: 'Oil & gas', rig: 'Offshore oil & gas', wind: 'Wind farm', owind: 'Offshore wind farm', solar: 'Solar power' };
 let siteHex = null, impMeshes = {}, bladeMesh = null, sailMesh = null, blades = [], sails = [], kImp = '';
 function placeSites() { // each site claims its own hex and the nearest suitable ones around it

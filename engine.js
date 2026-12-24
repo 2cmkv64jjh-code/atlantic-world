@@ -15,7 +15,7 @@ function unrle(a) { const o = new Int16Array(N); let k = 0; for (let i = 0; i < 
 
 // data URL with the build stamp, if the page has one (GitHub Pages copy; tools/stamp_build.py)
 window.vq = u => { const m = document.querySelector('meta[name="build"]'); return m ? u + (u.includes('?') ? '&' : '?') + 'v=' + m.content : u; };
-// ---- who held every land tile in every year in which a border moved, 1700-2012 (borders.json; made and explained in tools/world/borders): the map of 1700, then
+// ---- who held every land tile in every year in which a border moved, 1700-2026 (borders.json; made and explained in tools/world/borders): the map of 1700, then
 // what changed. The map of a year is unrolled when it is first asked for; the last few dozen are kept.
 let LANDH; // every land tile, in order
 function loadBorders(b) {
@@ -109,6 +109,30 @@ function sv(arr, t) { const f = Math.max(0, Math.min(arr.length - 1, (t - YRS0) 
 function cval(code, key, t) { const s = S.countries[code]; return s ? sv(s[key], t) : null; }
 // names cities really had: [until year, name], oldest first; after the last entry the game's modern name
 const HISTNAMES = {"St. Petersburg":[[1914,"St. Petersburg"],[1924,"Petrograd"],[1991,"Leningrad"]],"Volgograd":[[1925,"Tsaritsyn"],[1961,"Stalingrad"]],"Nizhny Novgorod":[[1932,"Nizhny Novgorod"],[1990,"Gorky"]],"Samara":[[1935,"Samara"],[1991,"Kuybyshev"]],"Istanbul":[[1930,"Constantinople"]],"Izmir":[[1930,"Smyrna"]],"Thessaloniki":[[1912,"Salonica"]],"Mumbai":[[1995,"Bombay"]],"Chennai":[[1996,"Madras"]],"Kolkata":[[2001,"Calcutta"]],"Bengaluru":[[2014,"Bangalore"]],"Pune":[[1978,"Poona"]],"Kanpur":[[1948,"Cawnpore"]],"Varanasi":[[1956,"Benares"]],"Kochi":[[1996,"Cochin"]],"Ho Chi Minh City":[[1976,"Saigon"]],"Jakarta":[[1942,"Batavia"]],"Yangon":[[1989,"Rangoon"]],"Tokyo":[[1868,"Edo"]],"Seoul":[[1910,"Hanseong"],[1945,"Keijō"]],"Hanoi":[[1831,"Thăng Long"]],"Ulaanbaatar":[[1924,"Urga"]],"Almaty":[[1921,"Verny"],[1993,"Alma-Ata"]],"Bishkek":[[1926,"Pishpek"],[1991,"Frunze"]],"Dushanbe":[[1929,"Dushanbe"],[1961,"Stalinabad"]],"Tbilisi":[[1936,"Tiflis"]],"Donetsk":[[1924,"Yuzovka"],[1961,"Stalino"]],"Dnipro":[[1926,"Yekaterinoslav"],[2016,"Dnipropetrovsk"]],"Lviv":[[1772,"Lwów"],[1918,"Lemberg"],[1945,"Lwów"],[1991,"Lvov"]],"Gdansk":[[1945,"Danzig"]],"Wrocław":[[1945,"Breslau"]],"Szczecin":[[1945,"Stettin"]],"Bratislava":[[1919,"Pressburg"]],"Oslo":[[1925,"Christiania"]],"Tallinn":[[1918,"Reval"]],"Vilnius":[[1795,"Wilno"],[1920,"Vilna"],[1939,"Wilno"]],"Königsberg":[[1946,"Königsberg"],[9999,"Kaliningrad"]],"Kinshasa":[[1881,"Kinshasa"],[1966,"Léopoldville"]],"Lubumbashi":[[1966,"Élisabethville"]],"Maputo":[[1976,"Lourenço Marques"]],"Harare":[[1982,"Salisbury"]],"Toronto":[[1834,"York"]],"Ottawa":[[1855,"Bytown"]],"Makassar":[[1971,"Makassar"],[1999,"Ujung Pandang"]],"Kharkiv":[[1991,"Kharkov"]],"Kyiv":[[1991,"Kiev"]],"Odesa":[[1991,"Odessa"]],"Beijing":[[1928,"Peking"],[1949,"Peiping"]],"Guangzhou":[[1949,"Canton"]],"Taipei":[[1895,"Taipei"],[1945,"Taihoku"]],"Mbuji-Mayi":[[1966,"Bakwanga"]],"Dhaka":[[1982,"Dacca"]],"Mykolaiv":[[1991,"Nikolayev"]],"Chemnitz":[[1953,"Chemnitz"],[1990,"Karl-Marx-Stadt"]],"Novosibirsk":[[1926,"Novonikolayevsk"]],"Zaporizhzhia":[[1921,"Aleksandrovsk"],[1991,"Zaporozhye"]],"Chișinău":[[1812,"Chișinău"],[1918,"Kishinev"],[1940,"Chișinău"],[1991,"Kishinev"]],"Shenyang":[[1945,"Mukden"],[1949,"Shenyang"]],"Dalian":[[1905,"Dalny"],[1945,"Dairen"]],"Nanjing":[[1949,"Nanking"]],"Chongqing":[[1949,"Chungking"]],"Xi'an":[[1949,"Sian"]],"Tianjin":[[1949,"Tientsin"]],"Qingdao":[[1949,"Tsingtao"]],"Xiamen":[[1949,"Amoy"]],"Fuzhou":[[1949,"Foochow"]],"Suzhou":[[1949,"Soochow"]],"Hangzhou":[[1949,"Hangchow"]],"Wuhan":[[1927,"Hankow"]],"Ürümqi":[[1954,"Tihwa"]],"Pyongyang":[[1910,"Pyongyang"],[1945,"Heijō"]],"Busan":[[1910,"Busan"],[1945,"Fusan"]],"Daegu":[[1910,"Daegu"],[1945,"Taikyū"]],"Kaohsiung":[[1895,"Takau"],[1945,"Takao"]],"Ljubljana":[[1918,"Laibach"]],"Zagreb":[[1918,"Agram"]],"Rijeka":[[1945,"Fiume"]],"Timișoara":[[1919,"Temesvár"]],"Cluj-Napoca":[[1919,"Kolozsvár"],[1974,"Cluj"]],"Oradea":[[1919,"Nagyvárad"]],"Sibiu":[[1919,"Hermannstadt"]],"Brașov":[[1919,"Kronstadt"],[1950,"Brașov"],[1960,"Orașul Stalin"]],"Uzhhorod":[[1919,"Ungvár"],[1938,"Užhorod"],[1945,"Ungvár"],[1991,"Uzhgorod"]],"Chernivtsi":[[1775,"Cernăuți"],[1918,"Czernowitz"],[1940,"Cernăuți"],[1991,"Chernovtsy"]],"Vinnytsia":[[1991,"Vinnitsa"]],"Poznań":[[1793,"Poznań"],[1807,"Posen"],[1815,"Poznań"],[1919,"Posen"],[1939,"Poznań"],[1945,"Posen"]],"Łódź":[[1940,"Łódź"],[1945,"Litzmannstadt"]],"Helsinki":[[1917,"Helsingfors"]],"Turku":[[1917,"Åbo"]],"Astana":[[1961,"Akmolinsk"],[1992,"Tselinograd"],[1998,"Akmola"],[2019,"Astana"],[2022,"Nur-Sultan"]],"Ashgabat":[[1919,"Askhabad"],[1927,"Poltoratsk"],[1992,"Ashkhabad"]],"Antananarivo":[[1896,"Antananarivo"],[1975,"Tananarive"]],"Togliatti":[[1964,"Stavropol"]],"Naberezhnye Chelny":[[1982,"Naberezhnye Chelny"],[1988,"Brezhnev"]],"Severodvinsk":[[1938,"Sudostroy"],[1957,"Molotovsk"]],"Yerevan":[[1936,"Erivan"]],"Banda Aceh":[[1963,"Kutaraja"]],"Ankara":[[1930,"Angora"]],"Trabzon":[[1923,"Trebizond"]],"Plovdiv":[[1878,"Philippopolis"]],"Constanța":[[1878,"Küstendje"]],"Kitchener":[[1916,"Berlin"]],"Thunder Bay":[[1970,"Fort William"]],"Cap-Haïtien":[[1804,"Cap-Français"],[1811,"Cap-Haïtien"],[1820,"Cap-Henry"]],"Santo Domingo":[[1936,"Santo Domingo"],[1961,"Ciudad Trujillo"]],"Da Nang":[[1954,"Tourane"]],"Tel Aviv":[[1909,"Jaffa"]],"Islamabad":[[1961,"Rawalpindi"]]};
+// more names, checked for the year each was given up (24 Dec 2026)
+Object.assign(HISTNAMES, {
+  // North America
+  'San Francisco': [[1847, 'Yerba Buena']], 'Atlanta': [[1843, 'Terminus'], [1845, 'Marthasville']], 'Cincinnati': [[1790, 'Losantiville']], 'Nashville': [[1784, 'Nashborough']], 'Knoxville': [[1791, "White's Fort"]], 'Charleston': [[1783, 'Charles Town']],
+  'Harrisburg': [[1785, "Harris's Ferry"]], 'Allentown': [[1838, 'Northampton']], 'Salt Lake City': [[1868, 'Great Salt Lake City']], 'Spokane': [[1891, 'Spokane Falls']], 'Kansas City': [[1853, 'Town of Kansas'], [1889, 'City of Kansas']], 'Greenville': [[1831, 'Pleasantburg']],
+  'Pittsburgh': [[1758, 'Fort Duquesne']], 'Detroit': [[1760, 'Fort Pontchartrain'], [1796, 'Fort Detroit']], 'Buffalo': [[1810, 'New Amsterdam']], 'Rochester': [[1822, 'Rochesterville']], 'St. Augustine': [[1763, 'San Agustín'], [1784, 'St. Augustine'], [1821, 'San Agustín']],
+  'Chattanooga': [[1838, "Ross's Landing"]], 'El Paso': [[1849, "Ponce's Ranch"], [1859, 'Franklin']], 'Des Moines': [[1857, 'Fort Des Moines']], 'Orlando': [[1857, 'Jernigan']], 'Tampa': [[1849, 'Fort Brooke']], 'Washington': [[1791, 'Georgetown']],
+  'Winnipeg': [[1822, 'Fort Douglas'], [1873, 'Fort Garry']], 'Victoria': [[1852, 'Fort Victoria']], 'Calgary': [[1876, 'Fort Brisebois'], [1884, 'Fort Calgary']], 'Edmonton': [[1892, 'Fort Edmonton']], 'Vancouver': [[1886, 'Granville']], 'Kitchener': [[1833, 'Ebytown'], [1916, 'Berlin']], 'Saint John': [[1783, 'Portland Point'], [1785, 'Parrtown']],
+  'Ciudad Juárez': [[1888, 'El Paso del Norte']], 'Morelia': [[1828, 'Valladolid']], 'Oaxaca': [[1821, 'Antequera']], 'Villahermosa': [[1916, 'San Juan Bautista']], 'Hermosillo': [[1828, 'Pitic']], 'Chihuahua': [[1718, 'San Francisco de Cuéllar'], [1823, 'San Felipe el Real']], 'Tuxtla Gutiérrez': [[1848, 'Tuxtla']],
+  'Nuevo Laredo': [[1848, 'Laredo']], 'Ciudad Obregón': [[1928, 'Cajeme']], 'Lázaro Cárdenas': [[1970, 'Melchor Ocampo']], 'Saltillo': [[1827, 'Saltillo'], [1831, 'Leona Vicario']],
+  // the Caribbean, Central and South America
+  'Camagüey': [[1903, 'Puerto Príncipe']], 'Colón': [[1890, 'Aspinwall']], 'Port-au-Prince': [[1793, 'Port-au-Prince'], [1804, 'Port-Républicain']], 'Georgetown': [[1784, 'Longchamps'], [1812, 'Stabroek']], 'Bogotá': [[1819, 'Santa Fe de Bogotá'], [1991, 'Bogotá'], [2000, 'Santafé de Bogotá']],
+  'Ouro Preto': [[1823, 'Vila Rica']], 'Belo Horizonte': [[1890, 'Curral del Rei'], [1897, 'Belo Horizonte'], [1901, 'Cidade de Minas']], 'Manaus': [[1856, 'Barra do Rio Negro']], 'Porto Alegre': [[1773, 'Porto dos Casais']], 'Punta Arenas': [[1927, 'Punta Arenas'], [1938, 'Magallanes']],
+  // Europe and Russia
+  'Budapest': [[1873, 'Buda and Pest']], 'Varna': [[1949, 'Varna'], [1956, 'Stalin']], 'Split': [[1918, 'Spalato']], 'Eisenhüttenstadt': [[1953, 'Fürstenberg (Oder)'], [1961, 'Stalinstadt']], 'Wolfsburg': [[1945, 'Stadt des KdF-Wagens']], 'Salzgitter': [[1951, 'Watenstedt-Salzgitter']], 'Wuppertal': [[1930, 'Elberfeld and Barmen']],
+  'Strasbourg': [[1871, 'Strasbourg'], [1918, 'Strassburg'], [1940, 'Strasbourg'], [1944, 'Strassburg']], 'Gdynia': [[1939, 'Gdynia'], [1945, 'Gotenhafen']], 'Trondheim': [[1930, 'Trondhjem'], [1931, 'Nidaros']], 'Latina': [[1945, 'Littoria']], 'Murmansk': [[1917, 'Romanov-on-Murman']], 'Khabarovsk': [[1893, 'Khabarovka']],
+  'St. Petersburg': [[1703, 'Nyen'], [1914, 'St. Petersburg'], [1924, 'Petrograd'], [1991, 'Leningrad']],
+  // Asia; Chinese towns by the postal spelling of the time, as above
+  'Yangon': [[1755, 'Dagon'], [1989, 'Rangoon']], 'Singapore': [[1942, 'Singapore'], [1945, 'Syonan-to']], 'Hue': [[1802, 'Phú Xuân']], 'Changchun': [[1932, 'Changchun'], [1945, 'Hsinking']], 'Kunming': [[1922, 'Yunnanfu']], 'Chengdu': [[1949, 'Chengtu']], 'Jinan': [[1949, 'Tsinan']], 'Ningbo': [[1949, 'Ningpo']],
+  'Wenzhou': [[1949, 'Wenchow']], 'Yangzhou': [[1949, 'Yangchow']], 'Jingdezhen': [[1949, 'Kingtehchen']], 'Zhengzhou': [[1949, 'Chengchow']], 'Hefei': [[1912, 'Luchow'], [1949, 'Hofei']], 'Guiyang': [[1949, 'Kweiyang']], 'Lanzhou': [[1949, 'Lanchow']], 'Baotou': [[1949, 'Paotow']], 'Shijiazhuang': [[1949, 'Shihkiachwang']],
+  'Tainan': [[1887, 'Taiwanfu']], 'Jamshedpur': [[1919, 'Sakchi']], 'Murshidabad': [[1704, 'Makhsudabad']], 'Mysore': [[2014, 'Mysore'], [9999, 'Mysuru']], 'Pondicherry': [[2006, 'Pondicherry'], [9999, 'Puducherry']], 'Visakhapatnam': [[1947, 'Vizagapatam']], 'Chittagong': [[1760, 'Islamabad'], [2018, 'Chittagong'], [9999, 'Chattogram']],
+  // Africa and Australia
+  'Kimberley': [[1873, 'New Rush']], 'Durban': [[1835, 'Port Natal']], 'Port Louis': [[1806, 'Port Louis'], [1810, 'Port Napoléon']], 'Monrovia': [[1824, 'Christopolis']], 'Douala': [[1884, 'Douala'], [1907, 'Kamerunstadt']], 'Darwin': [[1911, 'Palmerston']], 'Hobart': [[1881, 'Hobart Town']], 'Brisbane': [[1834, 'Moreton Bay']],
+});
 function cityName(c, y) { const h = HISTNAMES[c.n]; if (h && y != null) for (const [u, nm] of h) if (y < u) return nm; return c.n; }
 function cityPop(c, t) {
   const Y = [1700, 1750, 1800, 1850, 1900, 1950, 2000, 2025, 2060];
@@ -161,7 +185,7 @@ const pcolCache = {};
 function pcolor(p) { if (pcolCache[p]) return pcolCache[p]; const c = pcode(p); return (pcolCache[p] = POLITY_COLORS[c] || POL.colors[p] || hashCol(c, NATIVE.has(p))); }
 
 // ---- the land of a nation: every tile the map gives to its names, and to rebels who held a part of it for a time (nat.rebels: the Confederate States, the Taiping). Where a nation was ruled or occupied by others for a while, it is measured by the land of the year named here
-const LAND_OF_YEAR = { PRU: [[1945, 1949, 1949]], AUT: [[1938, 1945, 1937]], NLD: [[1810, 1814, 1809], [1940, 1945, 1939]], DNK: [[1940, 1945, 1939]], ETH: [[1936, 1941, 1935]], KOR: [[1910, 1945, 1909]], VNM: [[1884, 1945, 1883]],
+const LAND_OF_YEAR = { PRU: [[1758, 1762, 1757], [1945, 1949, 1949]], SWE: [[1714, 1721, 1713]], FRA: [[1914, 1918, 1913], [1940, 1945, 1939]], RUS: [[1941, 1945, 1940]], CHN: [[1937, 1945, 1936]], SAR: [[1917, 1918, 1916]], AUT: [[1938, 1945, 1937]], NLD: [[1810, 1814, 1809], [1940, 1945, 1939]], DNK: [[1940, 1945, 1939]], ETH: [[1936, 1941, 1935]], KOR: [[1910, 1945, 1909]], VNM: [[1884, 1945, 1883]],
   MMR: [[1886, 1948, 1948]], MUG: [[1803, 1858, 1802]] }; // the last Mughals kept only Delhi under the Company; from 1858 to 1947 the nation is the India that Britain ruled
 function landYear(nat, t) { let y = Math.max(t, nat.start); for (const [a, b, m] of LAND_OF_YEAR[nat.id] || []) if (y >= a && y < b) y = m; return y; }
 const isRaj = (nat, y) => nat.id === 'MUG' && y >= 1858 && y < 1947;
@@ -193,20 +217,24 @@ function nationShares(nat, t) { // land share AND the cities inside, the same me
 const NAT_CAPITAL = { GBR: 'London', FRA: 'Paris', ESP: 'Madrid', PRT: 'Lisbon', NLD: 'Amsterdam', DNK: 'Copenhagen', SWE: 'Stockholm', RUS: 'Moscow', TUR: 'Istanbul', AUT: 'Vienna', PRU: 'Berlin', SAR: 'Turin',
   USA: 'Washington', MEX: 'Mexico City', CAN: 'Ottawa', CHN: 'Beijing', JPN: 'Tokyo', MUG: 'Delhi', IRN: 'Tehran', KOR: 'Seoul', THA: 'Bangkok', ETH: 'Addis Ababa', EGY: 'Cairo', BRA: 'Rio de Janeiro', ARG: 'Buenos Aires', AUS: 'Sydney' };
 const HOME_ALSO = { DNK: ['NOR'] };   // the twin kingdom: Norway was home, not a colony
+// Land held only by arms, for the years of a great war: it is counted with the lands abroad, not with the people of the home country
+const HOME_OF_YEAR = { FRA: [[1945, 1949, 1939]], PRU: [[1914, 1918, 1913], [1939, 1945, 1938]], AUT: [[1914, 1918, 1913]], SAR: [[1939, 1945, 1938]], RUS: [[1914, 1918, 1913]] };
+function homeYear(nat, t) { for (const [a, b, m] of HOME_OF_YEAR[nat.id] || []) if (t >= a && t < b) return m; return 0; }
 const homeCache = new Map();
 function homeSplit(hx, nat, t, ver = '') {
   const key = nat.id + ':' + snapIndex(t) + ':' + hx.length + ':' + ver; let r = homeCache.get(key); if (r) return r;
-  const S = hx instanceof Set ? hx : new Set(hx); let start = -1;
+  const S0 = hx instanceof Set ? hx : new Set(hx), hy = homeYear(nat, t), H = hy ? new Set(nationHexesC(nat, hy)) : null, occ = H ? new Set(nationHexesC(nat, t).filter(i => !H.has(i))) : null;
+  const S = occ && occ.size ? new Set([...S0].filter(i => !occ.has(i))) : S0; let start = -1;
   const cap = CITIES.find(c => c.n === NAT_CAPITAL[nat.id]); if (cap && S.has(cap.h)) start = cap.h;
   if (start < 0) { let best = -1; for (const c of CITIES) if (S.has(c.h)) { const p = cityPop(c, t); if (p > best) { best = p; start = c.h; } } }
-  if (start < 0) { r = { home: [...S], over: [] }; homeCache.set(key, r); return r; }
+  if (start < 0) { r = { home: [...S0], over: [] }; homeCache.set(key, r); return r; }
   const seen = new Set([start]), q = [start], also = new Set((HOME_ALSO[nat.id] || []).map(c => CTAB.indexOf(c)));
   if (cap && start === cap.h && CTY[start] >= 0) also.add(CTY[start]);   // every island of the capital's own country is home (Indonesia, the Philippines, Hawaii), however far by sea
   if (also.size) for (const i of S) if (also.has(CTY[i]) && !seen.has(i)) { seen.add(i); q.push(i); }
   for (let k = 0; k < q.length; k++) for (const j of neighbors(q[k])) {
     if (S.has(j)) { if (!seen.has(j)) { seen.add(j); q.push(j); } }
     else if (TER[j] <= 2) for (const m of neighbors(j)) if (S.has(m) && !seen.has(m)) { seen.add(m); q.push(m); } }
-  r = { home: q, over: [...S].filter(i => !seen.has(i)) }; if (homeCache.size > 400) homeCache.clear(); homeCache.set(key, r); return r;
+  r = { home: q, over: [...S0].filter(i => !seen.has(i)) }; if (homeCache.size > 400) homeCache.clear(); homeCache.set(key, r); return r;
 }
 function realOfHexes(hx, nat, t, ver, whole) {
   const sp = homeSplit(hx, nat, t, ver); if (!sp.over.length) return whole();

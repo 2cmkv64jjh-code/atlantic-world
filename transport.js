@@ -9,14 +9,14 @@ const RAIL_LINES = [
   ['Liverpool', 'Manchester', 1830], ['Liverpool', 'Birmingham', 1837], ['London', 'Birmingham', 1838], ['London', 'Leeds', 1840], ['Manchester', 'Leeds', 1841],
   ['Glasgow', 'Edinburgh', 1842], ['Leeds', 'Edinburgh', 1848], ['Manchester', 'Glasgow', 1848], ['Dublin', 'Belfast', 1855],
   // France, the Low Countries, Germany
-  ['Brussels', 'Antwerp', 1835], ['Leipzig', 'Dresden', 1839], ['Berlin', 'Leipzig', 1841], ['Brussels', 'Cologne', 1843], ['Paris', 'Lille', 1846], ['Lille', 'Brussels', 1846],
+  ['Brussels', 'Antwerp', 1836], ['Leipzig', 'Dresden', 1839], ['Berlin', 'Leipzig', 1841], ['Brussels', 'Cologne', 1843], ['Paris', 'Lille', 1846], ['Lille', 'Brussels', 1846],
   ['Berlin', 'Hamburg', 1846], ['Amsterdam', 'Rotterdam', 1847], ['Cologne', 'Ruhr (Essen)', 1847], ['Berlin', 'Gdansk', 1852], ['Paris', 'Bordeaux', 1853], ['Munich', 'Stuttgart', 1854],
   ['Lyon', 'Marseille', 1855], ['Antwerp', 'Rotterdam', 1855], ['Paris', 'Lyon', 1856], ['Bordeaux', 'Toulouse', 1856], ['Ruhr (Essen)', 'Amsterdam', 1856], ['Toulouse', 'Marseille', 1858],
-  ['Lyon', 'Geneva', 1858], ['Cologne', 'Frankfurt', 1859], ['Frankfurt', 'Stuttgart', 1859], ['Frankfurt', 'Munich', 1854], ['Hamburg', 'Copenhagen', 1864],
+  ['Lyon', 'Geneva', 1858], ['Cologne', 'Frankfurt', 1859], ['Frankfurt', 'Stuttgart', 1853], ['Frankfurt', 'Munich', 1854], ['Hamburg', 'Copenhagen', 1864],
   // Central Europe, the Alps, Italy
   ['Vienna', 'Prague', 1845], ['Vienna', 'Krakow', 1848], ['Vienna', 'Budapest', 1850], ['Dresden', 'Prague', 1851], ['Turin', 'Genoa', 1853], ['Milan', 'Venice', 1857],
   ['Turin', 'Milan', 1859], ['Munich', 'Vienna', 1860], ['Zurich', 'Geneva', 1862], ['Rome', 'Naples', 1863], ['Milan', 'Florence', 1864], ['Florence', 'Rome', 1866],
-  ['Munich', 'Venice', 1867], ['Zurich', 'Milan', 1882], ['Krakow', 'Warsaw', 1848], ['Berlin', 'Warsaw', 1870],
+  ['Munich', 'Venice', 1867], ['Zurich', 'Milan', 1882], ['Krakow', 'Warsaw', 1848], ['Berlin', 'Warsaw', 1862],
   // Iberia
   ['Madrid', 'Valencia', 1859], ['Madrid', 'Bilbao', 1863], ['Lisbon', 'Porto', 1864], ['Bilbao', 'Bordeaux', 1864], ['Madrid', 'Barcelona', 1865], ['Madrid', 'Seville', 1866],
   ['Madrid', 'Lisbon', 1866], ['Barcelona', 'Marseille', 1878],
@@ -190,7 +190,7 @@ const AIR_ROUTES = [
 const SEA_LANES = [
   ['New York', 'Boston', 1700, 2060, 2], ['New York', 'Charleston', 1700, 1900, 2], ['Boston', 'Halifax', 1750, 2060, 1], ['New York', 'New Orleans', 1820, 2060, 2], ['Charleston', 'Liverpool', 1700, 1760, 1],
   ['Havana', 'Veracruz', 1700, 2060, 2], ['Havana', 'New Orleans', 1800, 2060, 1], ['Miami', 'Havana', 1900, 1961, 2], ['Miami', 'Nassau', 1920, 2060, 2], ['New York', 'San Juan', 1900, 2060, 2],
-  ['Seville', 'Santo Domingo', 1700, 1820, 1], ['London', 'Kingston', 1700, 2060, 2], ['Bordeaux', 'Cap-Haïtien', 1711, 1804, 2], ['New York', 'Panama City', 1849, 2060, 2],
+  ['Cádiz', 'Santo Domingo', 1700, 1820, 1], ['London', 'Kingston', 1700, 2060, 2], ['Bordeaux', 'Cap-Haïtien', 1711, 1804, 2], ['New York', 'Panama City', 1849, 2060, 2],
   ['Panama City', 'San Francisco', 1855, 2060, 2], ['San Francisco', 'Seattle', 1860, 2060, 2], ['San Francisco', 'Los Angeles', 1870, 2060, 2], ['Vancouver', 'Seattle', 1890, 2060, 1],
   ['Anchorage', 'Seattle', 1915, 2060, 1], ['New York', 'San Francisco', 1914, 2060, 2], ['Buffalo', 'Cleveland', 1825, 2060, 1], ['Buffalo', 'Detroit', 1825, 2060, 1], ['Detroit', 'Chicago', 1835, 2060, 2],
   ['Chicago', 'Milwaukee', 1840, 2060, 1], ['London', 'Hamburg', 1700, 2060, 2], ['London', 'Rotterdam', 1700, 2060, 2], ['Stockholm', 'Helsinki', 1700, 2060, 2], ['Stockholm', 'St. Petersburg', 1720, 2060, 1],

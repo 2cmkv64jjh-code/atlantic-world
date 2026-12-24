@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { makeNoise } from './terrain3d.js?v=fa798e47dc';
 import { wonderGeo, wonderMat, wonderU } from './wonders3d.js?v=f11ab49e20';
 import { TOWNCANALS, WATERS, PLACES, BRIDGES, SHORE, BANK, WIDTH } from './waters.js?v=a52fe05fd1';
-import { SIGHTS, markGeo } from './marks.js?v=70d1707b6f';
+import { SIGHTS, markGeo } from './marks.js?v=9022324546';
 // the housing estates of the later twentieth century: [first year, share of the outer blocks in the end, 0 slabs / 1 higher slabs / 2 towers from the 1980s / 3 towers, colours]
 const EASTB = ['#d8d4c8', '#c9c4b8', '#e0dcd2', '#bcc4c8', '#d3c0a2'], ASIA = ['#e6dccb', '#d9c3ac', '#efe9dd', '#cfd3d2', '#c9a58c'], WARMB = ['#dcb48c', '#d6a07a', '#e6d2ae', '#cc9270', '#e9dcc4'], ESTATE = {
   CHN: [1956, .86, 2, ASIA], PRK: [1958, .9, 2, ['#e3cfc0', '#cfd9d3', '#e9dfc4', '#d6d9e0', '#dcc3b4']], MNG: [1962, .6, 1, EASTB], KOR: [1974, .8, 2, ['#e9e6dd', '#dcd9d0', '#cfd6da', '#e3dccb', '#d9cfc0']], HKG: [1958, .95, 3, ['#e0c9b4', '#cfd8cf', '#e6dfd0', '#c9b9c4', '#d6d9dc']], MAC: [1970, .9, 3, ASIA], SGP: [1962, .85, 2, ['#efeae0', '#e3cdb4', '#dfe5e4', '#e9d6cc', '#d3dbd0']], TWN: [1974, .6, 2, ASIA], VNM: [1966, .35, 2, WARMB], JPN: [1960, .20, 2, ['#e6e4dc', '#d9d6cc', '#cfd3d4', '#e0d9c9', '#c9c2b4']],
@@ -29,8 +29,8 @@ import { WALLS } from './townwalls.js?v=cb9f8daeb4';
 import { setWood, countryside, woodland, woodMat, woodAt, nz, nzRaw, suburbs } from './country.js?v=8a9a30620b';
 import { FOUNDED, campKind } from './founded.js?v=66f0a05a17';
 import { horse, cattle, deer, dog, camel, sheep, llama, figure } from './beasts.js?v=46719c3c41';
-import { folkCast, folkGeo, folkFar, folkMats, folkHue, folkRng, strolling } from './folk.js?v=272aa91e52';
-import { localLife, lifeGeo, pastures, beastGeo } from './streetlife.js?v=1d0c579ae8';
+import { folkCast, folkGeo, folkFar, folkMats, folkHue, folkRng, strolling } from './folk.js?v=fdf362505f';
+import { localLife, lifeGeo, pastures, beastGeo } from './streetlife.js?v=1f71334737';
 
 // ---------- shared state ----------
 let R3, scene, camera, controls, root, sky, skyScene, pmrem, envRT, sunL, moonL, hemi, stars;

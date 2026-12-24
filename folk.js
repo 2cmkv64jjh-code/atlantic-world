@@ -1,7 +1,7 @@
 // The people of the cities: in the dress of their country and year (the wardrobe of stage.js), walking on legs that really step,
 // standing in talk or sitting at a café table. Three depths of detail: a face close by, a full figure down the street, a few faces of colour far off.
 import * as THREE from 'three';
-import { _t } from './stage.js?v=8ef2316671';
+import { _t } from './stage.js?v=5e74490389';
 const { man, dress, rng } = _t, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 
 // countries without a wardrobe of their own borrow a neighbour's

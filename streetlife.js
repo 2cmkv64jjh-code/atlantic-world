@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { paint, put, merge, box, cyl, beam, quad, row, PI, TAU, sin, cos, lerp } from './markkit.js?v=792095b6f3';
 import { horse, camel, cattle, elephant, donkey, llama, sheep, dog } from './beasts.js?v=46719c3c41';
 import { tractor } from './machines.js?v=bac08a1f3e';
-import { folkCast, folkGeo } from './folk.js?v=272aa91e52';
+import { folkCast, folkGeo } from './folk.js?v=fdf362505f';
 import { _m } from './motors.js?v=98ed47bc12';
 const W1 = '#ffffff', BK = '#1c1b1d', WD = '#7a5a3a', DW = '#4f3826', GLS = '#26323a', IRON = '#3a3c3e', CHR = '#cdd1d4', CV = '#e6dec9', RUB = '#1c1d1e', V = (x, y, z) => new THREE.Vector3(x, y, z), Y1 = V(0, 1, 0), M0 = new THREE.Matrix4(), Q0 = new THREE.Quaternion();
 const set = s => new Set(s.split(' ')), ramp = (y, a, b, c, d) => y <= a ? 0 : y < b ? (y - a) / (b - a) : y <= c ? 1 : y < d ? 1 - (y - c) / (d - c) : 0;
