@@ -1,4 +1,4 @@
-# Ages of the World 1700–2060 — handoff (23 Dec 2026): finished, all graphic art redrawn
+# Ages of the World 1700–2060 — handoff (24 Dec 2026): finished, all graphic art redrawn
 
 Start here in a fresh session. This file is the short version; `README.md` has the full history and the build notes.
 
@@ -11,7 +11,7 @@ A Civilization-style strategy game of the whole world, 1700–2060, built from r
 | Thing | Location |
 |---|---|
 | Repo (public) | `2cmkv64jjh-code/atlantic-world`, branch `main`, at the latest commit |
-| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1798081124-ad99`, 425 of 512 files, about 147 of 256 MiB |
+| Live artifact | https://claude.ai/artifact/MpQkXEPydjtGr2E8GQ48x1 (slug `a8955df8-7c1c-40e5-992e-234b8a6f6afa`), version `1798090252-891d`, 425 of 512 files, about 147 of 256 MiB |
 | Tester page (no account needed) | https://2cmkv64jjh-code.github.io/atlantic-world/ — refresh with `sh tools/publish_pages.sh` from `main` (it stamps script and data URLs with content hashes via `tools/stamp_build.py`, so returning players get changes at once) |
 | Trailer (Motion artifact) | https://claude.ai/artifact/UyqNaQNhVk4uiTAx1fWci5 (slug `e296348a-cd84-4428-92ee-8e6614e16e62`); content is in its database (`modules/*`, `assets/*`) |
 | Long handoff log | Claude Doc `CwThKCEjgde1yhYRGx2UKK` (append-only log of every round) |
@@ -40,7 +40,7 @@ The owner uses a phone: keep replies short, lead with the result, and say plainl
 - **World map:** towns are laid out by region and age (`TSTY` and `updateCities` in view3d.js). The "Capital" tag ends with the state it served (`GOV_END` in view3d.js).
 - **Balance (21 Dec):** `python3 tools/balance.py [NATS] [passive,casual,builder,warrior]` plays whole campaigns and prints grade, victories and leftovers; run it after any change to costs, bonuses or legacy. Target on Standard: passive D–C, casual C–B, builder B–S for every nation. Prices follow `plainProd()`; difficulty is `DIFF`, cultural works `CULT`, the first-turn guide `COACH` (all campaign.js). One save per nation. `tools/coach_check.py` plays the guide with real taps.
 - **Release check, 16 Dec (all passed, no page errors):** `tools/playtest.py` to 1937 ERRS []; `tools/techpace.py` clean to 2060 for all 37 nations; all 37 nations start and play a turn; all 55 battle scenes open; 24 random cities open across 1720–2050; `tools/anach.mjs` clean; phone first turns (`tools/first_turns_phone.py`) clean. Nations, battles and cities: `PORT=<port> python3 tools/release_check.py` (about 25 minutes, run nothing heavy beside it).
-- **Checked again 23 Dec with the final art:** `release_check.py` clean (37 nations, 55 battles, 24 cities, 0 errors); `tools/city_sweep.py` opened all 691 cities, one year each, 0 errors; 208 dated foundings opened before and after their year; about 700 opening pictures of towns looked at.
+- **Checked again 24 Dec on the final version:** `release_check.py` clean (37 nations, 55 battles, 24 cities, 0 errors); `tools/city_sweep.py` opened all 691 cities, one year each, 0 errors; 208 dated foundings opened before and after their year; about 700 opening pictures of towns looked at; the guided flight looked at in 38 pictures (`tools/tour_film.py`); `tools/first_turns_phone.py` and `tools/coach_check.py` (phone and computer layout) clean. Run each of these alone: beside another job their clicks run out of time.
 - **Tools for the pictures:** `tools/city_shots.py` (single views of a city in any year), `tools/town_pictures.py` with `tools/town_sheet.py` (one small picture of many towns, looked at in sheets of 24), `tools/city_sweep.py` (page errors in all cities), `tools/tour_film.py` (the guided flight as pictures).
 
 ## How the game loads city data (matters for publishing)
