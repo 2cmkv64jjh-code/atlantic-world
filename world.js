@@ -329,7 +329,7 @@ const WORLD_ERA_NAMES = {
   VNM: [[1700, 'Đại Việt'], [1802, 'Vietnam'], [1887, 'Annam'], [1945, 'Vietnam']],
   IDN: [[1700, 'Indonesia']], AFG: [[1700, 'Afghanistan'], [1747, 'Durrani Empire'], [1823, 'Emirate of Afghanistan'], [1926, 'Kingdom of Afghanistan'], [1973, 'Afghanistan']],
   SAU: [[1700, 'Emirate of Nejd'], [1932, 'Saudi Arabia']],
-  EGY: [[1700, 'Egypt'], [1867, 'Khedivate of Egypt'], [1914, 'Sultanate of Egypt'], [1922, 'Kingdom of Egypt'], [1953, 'Egypt']],
+  EGY: [[1700, 'Egypt'], [1867, 'Khedivate of Egypt'], [1914, 'Sultanate of Egypt'], [1922, 'Kingdom of Egypt'], [1953, 'Egypt'], [1958, 'United Arab Republic'], [1972, 'Egypt']],
   ETH: [[1700, 'Ethiopian Empire'], [1974, 'Ethiopia']], ZAF: [[1700, 'South Africa'], [1910, 'Union of South Africa'], [1961, 'South Africa']],
   BRA: [[1700, 'Brazil'], [1822, 'Empire of Brazil'], [1889, 'Brazil']],
   ARG: [[1700, 'United Provinces of the Río de la Plata'], [1831, 'Argentine Confederation'], [1861, 'Argentina']],
@@ -341,7 +341,7 @@ const WORLD_ERA_NAMES = {
 const STATE_ERA_NAMES = {
   HRE: [[1700, 'Holy Roman Empire'], [1806, 'Confederation of the Rhine']], SWE: [[1700, 'Swedish Empire'], [1721, 'Sweden'], [1814, 'Sweden–Norway'], [1905, 'Sweden']],
   'Cisalpine Republic': [[1700, 'Cisalpine Republic'], [1802, 'Italian Republic'], [1805, 'Kingdom of Italy']], 'Kingdom of the Two Sicilies': [[1700, 'Naples and Sicily'], [1816, 'Kingdom of the Two Sicilies']],
-  Parma: [[1700, 'Duchy of Parma']], Modena: [[1700, 'Duchy of Modena']], Oldenburg: [[1700, 'Duchy of Oldenburg'], [1815, 'Grand Duchy of Oldenburg']], Tuscany: [[1700, 'Grand Duchy of Tuscany'], [1801, 'Kingdom of Etruria'], [1814, 'Grand Duchy of Tuscany']], Genoa: [[1700, 'Republic of Genoa'], [1797, 'Ligurian Republic']], Venice: [[1700, 'Republic of Venice']], Mantua: [[1700, 'Duchy of Mantua']],
+  'Kingdom of Hawaii': [[1700, 'Kingdom of Hawaii'], [1894, 'Republic of Hawaii']], 'Rif Republic': [[1700, 'Republic of the Rif']], Parma: [[1700, 'Duchy of Parma']], Modena: [[1700, 'Duchy of Modena']], Oldenburg: [[1700, 'Duchy of Oldenburg'], [1815, 'Grand Duchy of Oldenburg']], Tuscany: [[1700, 'Grand Duchy of Tuscany'], [1801, 'Kingdom of Etruria'], [1814, 'Grand Duchy of Tuscany']], Genoa: [[1700, 'Republic of Genoa'], [1797, 'Ligurian Republic']], Venice: [[1700, 'Republic of Venice']], Mantua: [[1700, 'Duchy of Mantua']],
   Lorraine: [[1700, 'Duchy of Lorraine']], Hanover: [[1700, 'Electorate of Hanover'], [1814, 'Kingdom of Hanover']], Saxony: [[1700, 'Electorate of Saxony'], [1806, 'Kingdom of Saxony']], Bavaria: [[1700, 'Electorate of Bavaria'], [1806, 'Kingdom of Bavaria']],
   'Württemberg': [[1700, 'Duchy of Württemberg'], [1806, 'Kingdom of Württemberg']], Baden: [[1700, 'Margraviate of Baden'], [1806, 'Grand Duchy of Baden']], Palatinate: [[1700, 'Electoral Palatinate']], Courland: [[1700, 'Duchy of Courland']],
   Serbia: [[1700, 'Revolutionary Serbia'], [1815, 'Principality of Serbia'], [1882, 'Kingdom of Serbia'], [1992, 'Serbia and Montenegro'], [2006, 'Serbia']], Montenegro: [[1700, 'Montenegro'], [1910, 'Kingdom of Montenegro'], [2006, 'Montenegro']], Romania: [[1700, 'United Principalities'], [1866, 'Principality of Romania'], [1881, 'Kingdom of Romania'], [1947, 'Romania']],
@@ -365,7 +365,7 @@ if (typeof POLITY_COLORS !== 'undefined') for (const k in WORLD_COLORS) if (!POL
 
 // ---------- playable nations beyond the Atlantic ----------
 const WORLD_NATIONS = [
-  { id: 'CHN', n: 'Qing China', codes: ['CHN'], start: 1700, blurb: 'The largest economy and a third of humanity under the Kangxi Emperor. Real history: a century of humiliation, then the fastest rise ever recorded.', diff: 'Hard' },
+  { id: 'CHN', n: 'Qing China', codes: ['CHN'], rebels: ['Taiping Heavenly Kingdom', 'Dali Sultanate'], start: 1700, blurb: 'The largest economy and a third of humanity under the Kangxi Emperor. Real history: a century of humiliation, then the fastest rise ever recorded.', diff: 'Hard' },
   { id: 'JPN', n: 'Japan', codes: ['JPN'], start: 1700, blurb: 'The shogun\'s closed and peaceful realm, with one of the largest cities on Earth. Real history: it industrialised in a generation after 1868.', diff: 'Normal' },
   { id: 'MUG', n: 'Mughal Empire → India', codes: ['MUG', 'IND'], start: 1700, blurb: 'Aurangzeb\'s empire holds a quarter of world output and is about to break apart. Real history: conquest by a trading company, then independence in 1947.', diff: 'Very hard' },
   { id: 'IRN', n: 'Persia', codes: ['IRN'], start: 1700, blurb: 'Safavid Isfahan is one of the great cities of the age, and its dynasty has twenty years left.', diff: 'Hard' },

@@ -893,7 +893,7 @@ The owner asked for the borders to be true to history. Until now the game drew 1
 - After 2012 the borders are held as they were, except for new names.
 
 **How it was checked**
-- All 691 towns of the game were read through their whole line of owners, then about 330 places between them, then every tile of Europe.
+- All 691 towns of the game were read through their whole line of owners, then some 600 places between them, then every tile of Europe.
 - Every tile was compared by program with two scholarly sets of borders: **CShapes 2.0** (Schvitz et al., 1886–2012) and **Cliopatria** (Seshat, CC BY 4.0, 1700–1885). What still differs is a deliberate choice (Tibet's extent, Egypt, wartime occupations), a disputed desert or a tile that lies on the line itself. Neither set is part of the game.
 - `python3 tools/flicker_scan.py` lists land that changes hands and comes straight back within three years; every case on the list is a real event. `tools/border_audit.py` prints fifty towns in key years.
 - Sources for the places: Natural Earth provinces (public domain); the names of the peoples of 1700 from historical-basemaps.

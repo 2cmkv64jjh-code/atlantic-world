@@ -160,13 +160,13 @@ function hashCol(str, native) { let h = 0; for (const ch of str) h = (h * 31 + c
 const pcolCache = {};
 function pcolor(p) { if (pcolCache[p]) return pcolCache[p]; const c = pcode(p); return (pcolCache[p] = POLITY_COLORS[c] || POL.colors[p] || hashCol(c, NATIVE.has(p))); }
 
-// ---- the land of a nation: every tile the map gives to its names. Where a nation was ruled or occupied by others for a while, it is measured by the land of the year named here
+// ---- the land of a nation: every tile the map gives to its names, and to rebels who held a part of it for a time (nat.rebels: the Confederate States, the Taiping). Where a nation was ruled or occupied by others for a while, it is measured by the land of the year named here
 const LAND_OF_YEAR = { PRU: [[1945, 1949, 1949]], AUT: [[1938, 1945, 1937]], NLD: [[1810, 1814, 1809], [1940, 1945, 1939]], DNK: [[1940, 1945, 1939]], ETH: [[1936, 1941, 1935]], KOR: [[1910, 1945, 1909]], VNM: [[1884, 1945, 1883]],
   MMR: [[1886, 1948, 1948]], MUG: [[1803, 1858, 1802]] }; // the last Mughals kept only Delhi under the Company; from 1858 to 1947 the nation is the India that Britain ruled
 function landYear(nat, t) { let y = Math.max(t, nat.start); for (const [a, b, m] of LAND_OF_YEAR[nat.id] || []) if (y >= a && y < b) y = m; return y; }
 const isRaj = (nat, y) => nat.id === 'MUG' && y >= 1858 && y < 1947;
 function nationHexes(nat, t) {
-  const y = landYear(nat, t), codes = new Set(isRaj(nat, y) ? ['GBR'] : nat.codes), pid = new Set(G.pnames.map((n, k) => codes.has(n) ? k : -1).filter(k => k >= 0));
+  const y = landYear(nat, t), codes = new Set(isRaj(nat, y) ? ['GBR'] : nat.codes.concat(nat.rebels || [])), pid = new Set(G.pnames.map((n, k) => codes.has(n) ? k : -1).filter(k => k >= 0));
   const raj = isRaj(nat, y) && new Set(['IND', 'PAK', 'BGD'].map(c => CTAB.indexOf(c))), scan = s => { const arr = POL[s], o = []; for (const i of LANDH) if (pid.has(arr[i]) && (!raj || raj.has(CTY[i]))) o.push(i); return o; };
   const si = snapIndex(y); let res = scan(si); for (let d = 1; !res.length && d < G.years.length; d++) { if (si + d < G.years.length) res = scan(si + d); if (!res.length && si - d >= 0) res = scan(si - d); } // no land at all: the nearest year that has some
   return res;

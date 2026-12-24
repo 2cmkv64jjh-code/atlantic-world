@@ -33,7 +33,7 @@ const NATIONS = [
   {id:'SWE', n:'Sweden', codes:['SWE'], start:1700, blurb:'A Baltic great power about to fight Russia for the north.', diff:'Hard'},
   {id:'PRT', n:'Portugal', codes:['PRT'], start:1700, blurb:'Atlantic pioneer with Brazilian gold flowing in. Small but resilient.', diff:'Hard'},
   {id:'TUR', n:'Ottoman Empire', codes:['TUR'], start:1700, blurb:'A great empire spanning three continents, facing the age of reform.', diff:'Very hard'},
-  {id:'USA', n:'United States', codes:['USA'], start:1776, blurb:'Thirteen rebellious colonies on the Atlantic seaboard. Real history: the largest economy on Earth.', diff:'Easy'},
+  {id:'USA', n:'United States', codes:['USA'], rebels:['Confederate States'], start:1776, blurb:'Thirteen rebellious colonies on the Atlantic seaboard. Real history: the largest economy on Earth.', diff:'Easy'},
   {id:'MEX', n:'Mexico', codes:['MEX'], start:1821, blurb:'Newly independent and stretching from Yucatán to California. Rewrite the 19th century.', diff:'Very hard'},
   {id:'SAR', n:'Savoy → Italy', codes:['SAR','ITA'], start:1700, blurb:'The Duke of Savoy\'s Alpine state, soon a kingdom. Real history: it united Italy in 1861.', diff:'Hard'},
   {id:'DNK', n:'Denmark–Norway', codes:['DNK'], start:1700, blurb:'A twin kingdom guarding the Sound, the gate to the Baltic. Real history: it lost Norway in 1814 and became a rich welfare state.', diff:'Normal'},
