@@ -25,7 +25,7 @@ import { OutputPass } from './vendor/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/jsm/postprocessing/ShaderPass.js';
 import { DepthAO } from './ao.js?v=274ca44fa3';
 import { readRelief, lieOfLand, bestSide, overlook, mouths } from './relief.js?v=3558c9f0ec';
-import { WALLS } from './townwalls.js?v=7012bba929';
+import { WALLS } from './townwalls.js?v=cb9f8daeb4';
 import { setWood, countryside, woodland, woodMat, woodAt, nz, nzRaw, suburbs } from './country.js?v=8a9a30620b';
 import { FOUNDED, campKind } from './founded.js?v=66f0a05a17';
 import { horse, cattle, deer, dog, camel, sheep, llama, figure } from './beasts.js?v=46719c3c41';
@@ -391,8 +391,8 @@ async function loadGeo(c) {
   if (GEO[c.n] !== undefined) return GEO[c.n];
   if (!PLANS_MORE) { PLANS_MORE = await fetchGzJson('geo/plans.json').catch(() => ({})); for (const k in PLANS_MORE) if (!PLANS[k]) PLANS[k] = PLANS_MORE[k];
     for (const k in WALLS) { const P = PLANS[k] || (PLANS[k] = { src: 'hand', items: [] }); for (const w of WALLS[k]) { let p = w.p, g = w.g || []; if (w.r) { const [la, lo, R, ng, nb = ng * 2] = w.r, m = Math.cos(la * Math.PI / 180), at = a => [la + Math.cos(a) * R / 110540, lo + Math.sin(a) * R / 111320 / m]; p = []; if (w.t === 2) { for (let i = 0; i < nb; i++) p.push(at((i + .5) / nb * 6.2832)); for (let i = 0; i < ng; i++) g.push(at((Math.floor((i + .5) / ng * nb) + 1) / nb * 6.2832)); } else for (let i = 0, n = Math.max(18, ng * 2); i < n; i++) p.push([...at(i / n * 6.2832), i % (n / ng) < 1 ? 1 : 0]); }
-      P.items.push({ k: 'wall', pts: w.o ? p : [...p, p[0]], closed: !w.o, t: w.t || 1, col: w.c, g, w: 0, since: w.s ?? 1700, ...(w.u ? { until: w.u } : {}), name: w.n }); } }
-    for (const k in TOWNCANALS) { const P = PLANS[k] || (PLANS[k] = { src: 'hand', items: [] }); for (const [name, since, until, w, pts] of TOWNCANALS[k]) P.items.push({ k: 'canal', pts, w, since, ...(until ? { until } : {}), name }); } } // dated parks and squares for 276 more cities (tools/plans/wdpts.py)
+      P.items.push({ k: 'wall', pts: w.o ? p : [...p, p[0]], closed: !w.o, t: w.t || 1, col: w.c, g, w: 0, since: w.s ?? 1700, ...(w.u ? { until: w.u } : {}), name: w.n, own: 1 }); } }
+    for (const k in TOWNCANALS) { const P = PLANS[k] || (PLANS[k] = { src: 'hand', items: [] }); for (const [name, since, until, w, pts] of TOWNCANALS[k]) P.items.push({ k: 'canal', pts, w, since, ...(until ? { until } : {}), name, own: 2 }); } } // dated parks and squares for 276 more cities (tools/plans/wdpts.py)
   try { if (!GEOIDX) GEOIDX = await fetch(vq('geo/index.json')).then(r => r.json()); const slug = GEOIDX[c.n]; if (slug && !GEOPACK) GEOPACK = await fetchGzJson('geo/pack.json').catch(() => ({}));
     GEO[c.n] = slug ? (GEOPACK && GEOPACK[slug]) || await fetch(vq('geo/' + slug + '.json')).then(r => r.json()) : null; }
   catch (e) { GEO[c.n] = null; }
@@ -1298,7 +1298,7 @@ function planShapes(name, y, warp, fd, ll, Rc) {
   const R2D = Math.PI / 180, dens = (real) => { const out = []; for (let i = 0; i < real.length; i++) { out.push(real[i]); if (i + 1 < real.length) { const [a, b] = real[i], [c2, d] = real[i + 1], n = Math.ceil(Math.hypot(c2 - a, d - b) / 120); for (let t = 1; t < n; t++) out.push([a + (c2 - a) * t / n, b + (d - b) * t / n]); } } return out; };
   const toScene = real => dens(real).map(([x, yy]) => warp(x, yy));
   const sw = (real, w, min) => { let rm = 1e12; for (const [x, yy] of real) rm = Math.min(rm, Math.hypot(x, yy)); return Math.max(min, w * fd(rm)); };
-  const res = { lines: [], polys: [], names: [], src: P.src };
+  const res = { lines: [], polys: [], names: [], canals: [], src: P.src };
   for (const it of P.items) { if (!live(it)) continue;
     let reals = [];
     if (it.pts) reals = [it.pts.map(([la, lo]) => ll(la, lo))];
@@ -1311,7 +1311,7 @@ function planShapes(name, y, warp, fd, ll, Rc) {
       res.polys.push({ k: it.k, plaza: !!it.plaza, pts: it.k === 'lake' ? toScene(pr.map(([x, z]) => [cx + (x - sx) / sc, cy - (z - sz) / sc])) : pr, name: it.name }); if (it.k === 'park') res.names.push(it.name); continue; }
     const kind = it.canal ? 'canal' : it.glacis ? 'green' : it.wall ? 'wall' : it.k === 'ring' || it.k === 'star' ? 'blvd' : it.k;
     for (const real of reals) res.lines.push({ k: kind, tree: !!it.tree, pts: toScene(real), w: sw(real, it.w, kind === 'canal' ? 9.5 : kind === 'green' ? 40 : kind === 'wall' ? 30 : it.k === 'star' ? 13 : kind === 'blvd' ? 18 : 12), rw: it.w, name: it.name, ...(kind === 'wall' && it.t && it.pts ? { st: it.t, col: it.col, wet: it.wet, closed: it.closed, w: [0, 24, 54, 14, 22][it.t], vs: it.pts.map(q => [...warp(...ll(q[0], q[1])), q[2]]), gs: (it.g || []).map(q => warp(...ll(q[0], q[1]))) } : {}) });
-    res.names.push(it.name); }
+    if (it.own === 2) res.canals.push(it.name); else if (!it.own) res.names.push(it.name); }
   if (P.grid && (P.gridSince == null || y >= P.gridSince)) { const [ax, ay] = ll(P.grid[0], P.grid[1]), [bx, by] = ll(P.grid[2], P.grid[3]); res.theta = Math.atan2(-(by - ay), bx - ax); }
   res.names = [...new Set(res.names)];
   return res;
@@ -1645,6 +1645,7 @@ function geoSetup(c, y, Rc, popK, site, era, grass, waterMat, extra = {}) {
   if (motor.length) built.notes.push('Motorways on their real routes');
   else if (out.roads.length) built.notes.push(era <= 1 ? 'Country roads on their real routes' : 'Main roads on their real routes');
   if (geo.coastal || geo.lakes.length || rivers.length) built.notes.push('Coastline, rivers and lakes from real map data');
+  if (plan && plan.canals && plan.canals.length) built.notes.push('Canals and streams of the time: ' + [...new Set(plan.canals)].join(', ') + ' (courses drawn by hand)');
   if (plan && plan.names.length) built.notes.push('Real plan: ' + plan.names.slice(0, 6).join(', ') + (plan.names.length > 6 ? '…' : '') + (plan.src === 'wd' ? ' (shapes from OpenStreetMap, years from Wikidata and city histories)' : plan.src === 'wdpt' ? ' (places and years from Wikidata; sizes approximate)' : ''));
   if (geo.urban.length) built.notes.push(`City outline: today's real built-up area, shrunk to its ${y} size`);
   return out;
@@ -1823,7 +1824,7 @@ function build(c0, y) { const c = styled(c0, y);
   if (HL) { // level ground for the great buildings, the harbour, the airfield, and for the railway as far as the edge of the town: beyond it runs into tunnels
     for (const l of built.landmarks.concat(built.minor || [])) { if (l.peak || l.span || (l.k === 'WONDER' && BRIDGE.has(l.w.id))) continue; const T = l.k === 'AERO' ? null : footOf(l), q = l.k === 'AERO' ? 400 : l.k === 'PORT' ? 130 : T && T.x1 - T.x0 < 420 ? Math.hypot(T.x1 - T.x0, T.z1 - T.z0) / 2 + 6 : 60; HL.level(l.x, l.z, q, l.m ? 34 : 56); } for (const [a, b] of built.quayP || []) HL.level(a, b, 60);
     for (const l of built.rails || []) { const e = Rc * 1.02, a = -Math.min(e, l.e0), b = Math.min(e, l.e1); HL.along(l.px + l.ca * a, l.pz + l.sa * a, l.px + l.ca * b, l.pz + l.sa * b, 17); } }
-  if (hasRail && ['USA', 'CAN', 'MEX'].includes(c.c) && y >= 1940) built.notes = built.notes.map(n => n.replace(/^Electric trains/, 'Diesel trains')); // North American railways went diesel, not electric
+  if (hasRail && ['USA', 'CAN', 'MEX'].includes(c.c) && y >= 1940) built.notes = built.notes.filter(Boolean).map(n => n.replace(/^Electric trains/, 'Diesel trains')); // North American railways went diesel, not electric
 
   // ----- blocks & buildings -----
   const isNA = site.reg === 'na', growth = cityPop(c, y) / Math.max(0.1, cityPop(c, y - 10));
@@ -1853,7 +1854,7 @@ function build(c0, y) { const c = styled(c0, y);
   const TIGHT = era >= 2 && !NEWT.has(c.n) && c.n !== 'Brasília' ? { south: .84, islam: .90, africa: .68, latam: .80 }[site.reg] || 0 : 0, tightCol = { south: '#a39a76', islam: site.desert ? '#bfab82' : '#a89e7a', africa: '#9d8a62', latam: '#8c9166' }[site.reg]; // how much of the plot a house of the outskirts covers
   const FRAME = isNA && era <= 1 && /^(USA|CAN|AUS|NZL|BLZ|BHS|BMU|GUY|SUR|TTO|BRB)$/.test(c.c) && !['Québec', 'Quebec', 'Quebec City', 'Montréal', 'Montreal'].includes(c.n), frameAt = !FRAME ? 9 : ['Philadelphia', 'Baltimore', 'New York', 'Boston', 'Washington', 'Pittsburgh', 'Richmond'].includes(c.n) && popK > 9 ? .74 : popK < 6 ? 0 : popK < 20 ? .16 : popK < 60 ? .30 : popK < 150 ? .46 : .62; // beyond this share of the way out the houses are of timber
   const VERN = FRAME ? 'frame' : c.n === 'Jakarta' && y < 1809 ? null : era >= 3 ? (['CHN', 'KOR'].includes(c.c) ? 'court' : c.c === 'JPN' ? 'machi' : null) /* what is left of the old lanes round the palace */ : ['MLI', 'NER', 'TCD', 'BFA', 'MRT', 'SDN', 'GMB', 'SEN', 'GIN'].includes(c.c) ? 'mud' : c.c === 'MNG' && y < 1930 ? 'ger' : c.c === 'MDG' && y >= 1869 ? null : flatLand(c, site, y) ? 'flat' : ['CHN', 'KOR', 'PRK', 'MNG'].includes(c.c) ? 'court' : ['JPN', 'VNM', 'TWN'].includes(c.c) ? 'machi' : site.reg === 'latam' ? 'patio' : site.reg === 'africa' ? (site.lat > 8 && site.lat < 20 ? 'mud' : 'thatch') : site.reg === 'south' ? (['NPL', 'BTN'].includes(c.c) ? null : ['THA', 'KHM', 'LAO', 'MMR', 'IDN', 'MYS', 'BRN', 'LKA'].includes(c.c) ? 'stilt' : 'haveli') : /^(RUS|BLR)$/.test(c.c) && y < 1870 && c.n !== 'St. Petersburg' ? 'izba' : /^(UKR|MDA|ROU)$/.test(c.c) && y < 1870 && c.n !== 'Odesa' ? 'khata' : ['SWE', 'NOR', 'FIN', 'ISL'].includes(c.c) && y < 1890 ? 'falu' : null;
-  if (VERN && era <= 2) built.notes.push({ court: 'Courtyard houses under grey tiles', machi: 'Narrow wooden townhouses', patio: 'Patio houses with red tile roofs', mud: 'Flat-roofed earth houses round family yards', thatch: 'Low houses and round huts under thatch', stilt: 'Wooden houses on stilts', haveli: 'Tall courtyard houses with flat roofs', flat: 'Courtyard houses with flat roofs', izba: 'Log houses with shingled roofs around the stone centre', falu: 'Wooden houses painted red, ochre and white' }[VERN]);
+  if (VERN && era <= 2) built.notes.push({ court: 'Courtyard houses under grey tiles', machi: 'Narrow wooden townhouses', patio: 'Patio houses with red tile roofs', mud: 'Flat-roofed earth houses round family yards', thatch: 'Low houses and round huts under thatch', stilt: 'Wooden houses on stilts', haveli: 'Tall courtyard houses with flat roofs', flat: 'Courtyard houses with flat roofs', izba: 'Log houses with shingled roofs around the stone centre', falu: 'Wooden houses painted red, ochre and white', frame: 'Wooden houses with porches, gardens and picket fences', ger: 'Felt tents in wooden yards', khata: 'Whitewashed cottages under thatch' }[VERN]);
   { const tim = { London: .05, Paris: .10, Berlin: .10, Vienna: .03, Prague: .04, Copenhagen: .22, Munich: .05, Dresden: .06, Warsaw: .05, Stockholm: .04, Hamburg: .5, Edinburgh: .03, Glasgow: .03, Dublin: .03, Bath: .02, Lyon: .05, Bordeaux: .04, Marseille: .02 }[c.n] ?? { DEU: .58, GBR: .34, FRA: .32, DNK: .42, CHE: .26, AUT: .05, CZE: .08, POL: .16, NLD: .03, BEL: .10, SWE: .05, LUX: .12, EST: .06, LVA: .08 }[c.c], wood = tim != null ? tim * [1, .42, .2, .07, 0][era] : site.reg === 'east' && era <= 2 ? (['JPN', 'VNM', 'TWN'].includes(c.c) ? 1.9 : 1.12) : ottoman && era <= 1 ? .35 : 0, shut = { med: .72, latam: .5, na: era <= 1 ? .4 : .06, north: ['FRA', 'CHE', 'AUT', 'DEU'].includes(c.c) ? .42 : .08, ortho: .15, islam: .25, south: .4, africa: .45, east: 0 }[site.reg] || 0, bal = mansardCity ? .8 : site.reg === 'med' || site.reg === 'latam' ? .55 : site.reg === 'islam' ? .3 : era >= 2 ? .16 : 0; U.uStyle.value.set(wood, era >= 3 ? shut * .6 : shut, bal, mansardCity ? 1 : 0);
     const kd = ['CHN', 'KOR', 'PRK', 'MNG', 'TWN', 'VNM', 'HKG', 'MAC'].includes(c.c) ? 1 : c.c === 'JPN' ? 2 : (['islam', 'south', 'africa'].includes(site.reg) && !(c.c === 'ZAF')) || (site.reg === 'latam' && y < 1905) ? 3 : 0; U.uLand.value.set(kd, !kd ? 0 : site.reg === 'latam' ? (y < 1850 ? .8 : .45) : y < 1900 ? 1 : y < 1930 ? .8 : y < 1950 ? .5 : y < 1980 ? (kd === 3 ? .35 : .18) : kd === 3 ? .16 : .06, y < 1836 ? 1 : 0); }
   const rail = built.rail;
@@ -2885,7 +2886,7 @@ function landmarkKit(era, site, c, y, r) {
   for (const k of ['GOV', 'HALL', 'FAITH', 'CULTURE', 'CAMPUS', 'INDUSTRY', 'MOTOR', 'RAIL', 'ENERGY', 'MIL', 'PHARMA', 'TECH', 'MINING']) K[k] = (x, z, rad) => { const g = model(k, x, z, rad); if (!g) return null;
     if (k === 'INDUSTRY') built.notes.push(era === 0 || era === 1 && !steamMills(built.c.c, built.y) ? 'Water mills and workshops' : era === 1 ? 'Coal smoke from the mills' : g.userData.name === 'steelworks' ? 'Steelworks: blast furnaces and factory smokestacks' : era === 3 ? 'Industrial plant' : 'Solar-roofed clean factories (projected)');
     if (k === 'MOTOR') built.notes.push('Car factory with finished cars in the yard and a test track');
-    if (k === 'ENERGY') built.notes.push({ solarFarm: 'Solar farm (projected)', gasworks: 'Gasworks with its gasholders', oilField: 'Oil field and storage tanks', powerPlant: 'Power station with cooling towers' }[g.userData.name]);
+    if (k === 'ENERGY') built.notes.push({ solarFarm: 'Solar farm (projected)', gasworks: 'Gasworks with its gasholders', oilField: 'Oil field and storage tanks', powerPlant: 'Power station with cooling towers', greenPlant: ['ISL', 'NZL', 'CRI'].includes(c.c) ? 'Geothermal and hydroelectric power works' : 'Hydroelectric power works' }[g.userData.name] || 'Power station');
     if (k === 'TECH' && era >= 3) built.notes.push('Tech campus'); return g; };
   K.hall = K.HALL; K.GREATHALL = (x, z, rad) => model('GREATHALL', x, z, rad); K.PARISH = (x, z, n) => model('PARISH', x, z, 17, seedL + n * 7);
   K.ENT = (x, z, rad) => { const g = model('ENT', x, z, rad); if (g && y >= 1955) { const l = [], k = g.userData.h / 34; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; l.push(Math.cos(a) * 49 * k, 30 * k, Math.sin(a) * 36 * k); } beacon(g, l, 34, '#f4f8ff', () => U.uNight.value); built.notes.push('Stadium (floodlit at night)'); } return g; };
@@ -3348,7 +3349,7 @@ function worksHtml() {
       return `<div class="wk">${ic(w)}<b>${esc(w.n)}</b><em>${esc(w.d)}</em><button ${state.prod >= st.cost ? '' : 'disabled'} onclick="CityView.buildHere('${w.id}')">Build · ${fmtP(st.cost)} ⚒</button></div>`; }).join('') + '</div>';
   } catch (e) { return ''; } }
 function buildHere(id) { if (!city || typeof buildWork !== 'function') return; if (buildWork(city.n, id)) { setYear(year); const w = WORKS.find(x => x.id === id); const lm = { park: null }[id]; overlay.querySelector('#cv-notes').dataset.focus = 'Built: ' + w.n; hudNotes(); } }
-function hudNotes() { const el = overlay.querySelector('#cv-notes'), f = el.dataset.focus; el.innerHTML = (f ? `<div class="cv-focus">📍 ${esc(f)}</div>` : '') + `<div class="kicker">What you're seeing</div>` + [...new Set(built.notes)].map(n => `<div>· ${esc(n)}</div>`).join('') + `<div class="note">Generated from this city's real population, districts and geography for ${year}. ${built.realStreets ? 'Streets and blocks follow today\'s real plan (map data © OpenStreetMap contributors); the buildings on them are illustrative.' : 'Buildings and street layout are illustrative, not a survey.'}</div>`; }
+function hudNotes() { const el = overlay.querySelector('#cv-notes'), f = el.dataset.focus; el.innerHTML = (f ? `<div class="cv-focus">📍 ${esc(f)}</div>` : '') + `<div class="kicker">What you're seeing</div>` + [...new Set(built.notes.filter(Boolean))].map(n => `<div>· ${esc(n)}</div>`).join('') + `<div class="note">Generated from this city's real population, districts and geography for ${year}. ${built.realStreets ? 'Streets and blocks follow today\'s real plan (map data © OpenStreetMap contributors); the buildings on them are illustrative.' : 'Buildings and street layout are illustrative, not a survey.'}</div>`; }
 function focus(k) { const lm = k.startsWith('S:') ? built.landmarks.find(l => l.sight === k.slice(2)) : k.startsWith('W:') ? built.landmarks.find(l => l.k === 'WONDER' && l.w.id === k.slice(2)) : built.landmarks.find(l => l.k === k); if (lm) focusLm(lm); }
 
 // ---------- open / close ----------
