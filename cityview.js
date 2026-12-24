@@ -3367,7 +3367,7 @@ async function open(c, y) {
   if (!R3) { try { init(); } catch (e) { console.warn('city view unavailable:', e && e.message); window.toast && toast('Walking the city needs WebGL, which this browser has switched off.'); return; } }
   overlay.classList.add('open'); document.body.classList.add('cv-open'); overlay.querySelector('#cv-card').innerHTML = '<div class="kicker">Loading the city…</div>'; { const yy = Math.round(y || view.year); overlay.querySelector('#cv-year').textContent = yy; overlay.querySelector('#cv-slider').value = yy; }
   const seq = ++openSeq; await loadGeo(c); await Promise.all([loadStreets(c), loadCore(c), loadHills(c)]); if (seq !== openSeq) return;
-  city = c; year = Math.round(y || view.year); active = true; overlay.classList.add('open'); document.body.classList.add('cv-open');
+  city = c; year = Math.round(y || view.year); active = true; overlay.classList.add('open'); document.body.classList.add('cv-open'); if (document.activeElement && !overlay.contains(document.activeElement)) document.activeElement.blur();
   overlay.querySelector('#cv-notes').dataset.focus = ''; resize(); emitters = []; build(c, year);
   const Rc = built.Rc; controls.target.set(0, 0, 0); controls.maxDistance = Math.max(1200, Rc * 7);
   const away = built.away ?? (built.site.water ? Math.atan2(-built.site.water.z, -built.site.water.x) : 0.8); // look from land towards the water, or up at the mountains

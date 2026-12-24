@@ -59,7 +59,7 @@ New street cities need no new artifact slots: add the slug to `geo/streets/index
 
 Every planned item is done. What is left is optional:
 
-0. **Tibet on the map after 1950:** the source map of 1960 still shows Tibet as a separate state, so the game does too until 1994 (it was part of China from 1951). Seen while working on the pictures, not changed: it is a question of data, not of art.
+0. **Two borders of the source maps that are wrong for a time (data, not art; seen on 23 Dec, not changed):** Tibet stays a separate state until 1993 (part of China from 1951), and the Maratha Confederacy covers central India until 1878 (it ended in 1818; British or princely states after that). The second one shows in the guided flight at 1858 beside the caption on British rule. A fix belongs in the border data and changes the land of China and Britain in the campaign: run `tools/balance.py` and the release check after it.
 
 1. **Trailer:** all 12 stills retaken on 23 Dec with the final art by `tools/trailer_capture5.py`; the two Paris pictures by `tools/city_shots.py`, whose first lines give the views (upload with `upload_asset`, then write the new `ref`, `w`, `h` into `assets/<name>.webp` of its database). Played through on 23 Dec with the new pictures.
 2. **Known approximations:** the 1942 front is a traced line of mid-November positions at 61 km hexes; Africa between the 1830 and 1878 source maps has only the main dated changes (Egyptian Sudan, Oyo, Liberia, Boer republics); Wikidata park and square sizes are approximate. Cities have era names (`HISTNAMES` in engine.js); add more there.
