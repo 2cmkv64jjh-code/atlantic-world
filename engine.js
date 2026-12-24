@@ -29,7 +29,7 @@ function loadBorders(b) {
   POL = []; POL.colors = b.colors; b.years.forEach((y, si) => Object.defineProperty(POL, si, { enumerable: true, get: () => { if (si !== last) { map = unroll(si); last = si; } return map; } }));
 }
 async function loadData() {
-  const [g, s, b] = await Promise.all(['grid.json', 'series.json', 'borders.json'].map(f => fetch(vq(f)).then(r => r.json())));
+  const [g, s, b, pe] = await Promise.all(['grid.json', 'series.json', 'borders.json', 'people.json'].map(f => fetch(vq(f)).then(r => r.json())));
   G = g; S = s; COLS = g.cols; ROWS = g.rows; N = COLS * ROWS; R = g.R; HW = Math.sqrt(3) * R;
   HEXAREA = 2.598 * R * R; TER = new Uint8Array(N); for (let i = 0; i < N; i++) TER[i] = g.terrain.charCodeAt(i) - 97;
   CTY = unrle(g.country); CTAB = g.ctab;
@@ -58,19 +58,13 @@ async function loadData() {
       if (CTY[c.h] < 0) { const e = Object.entries(m).sort((a, b) => b[1] - a[1])[0]; CTY[c.h] = e ? +e[0] : -1; } } });
   { const c = CITIES.find(x => x.n === 'Copenhagen'), ci = CTAB.indexOf('DNK'); if (c && ci >= 0) CTY[c.h] = ci; } // a coarse tile puts it on the wrong side of the strait
   loadBorders(b);
-  // Population series corrections, applied once at load: [year, factor] points, linear between, 1 after the last
-  //  DEU: before 1945 the series counts the German Empire of 1913 (Posen, Silesia, East and West Prussia, Pomerania beyond the Oder, Alsace-Lorraine),
-  //       which are present-day Poland, Russia and France here and carry their own people
-  //  CZE: the series is a smooth line; the censuses of the Czech lands run 2.5M (1700), 4.6M (1800), 7.6M (1869), 9.4M (1900), 10.7M (1930), then 8.9M after the expulsions (1950)
-  //  UKR: the series runs below the estimates for the lands of present-day Ukraine (about 28M in 1897, 35.2M in 1913, 40.5M in 1939 with the western regions)
-  //  GBR: before 1800 the series runs well above the censuses and estimates for Great Britain and Northern Ireland (6.9M in 1700, 7.9M in 1750, 11.3M in 1800)
-  const POP_FIX = { DEU: [[1700, .73], [1870, .74], [1913, .79], [1919, .84], [1938, .86], [1946, 1]], GBR: [[1700, .70], [1750, .72], [1800, .92], [1830, .96], [1850, 1]],
-    UKR: [[1800, 1], [1850, 1.15], [1870, 1.18], [1897, 1.24], [1913, 1.33], [1926, 1.28], [1939, 1.2], [1946, 1.0]],
-    CZE: [[1700, .65], [1750, .66], [1800, .83], [1850, 1.09], [1870, 1.15], [1890, 1.22], [1900, 1.27], [1910, 1.31], [1920, 1.26], [1930, 1.29], [1940, 1.3], [1946, 1.0], [1950, 1]] };
-  for (const code in POP_FIX) { const d = S.countries[code], B = POP_FIX[code]; if (!d || !d.pop || d._fixed) continue; d._fixed = 1; const end = B[B.length - 1][0];
-    d.pop = d.pop.map((v, i) => { const y = YRS0 + i * YSTEP; let f = 1; if (y < end) { f = B[0][1]; for (let k = 1; k < B.length; k++) if (y >= B[k - 1][0]) f = y >= B[k][0] ? B[k][1] : B[k - 1][1] + (B[k][1] - B[k - 1][1]) * (y - B[k - 1][0]) / (B[k][0] - B[k - 1][0]); } return v * f; }); }
+  // The population series is corrected where it runs away from censuses and standard estimates (people.json, made by tools/world/people):
+  // total: millions by year, growing evenly between the points; factor: [year, factor] points on the series, linear between. After the last point the series holds.
+  for (const code in { ...pe.total, ...pe.factor }) { const d = S.countries[code], B = pe.total[code], F = pe.factor[code]; if (!d || !d.pop || d._fixed) continue; d._fixed = 1; const L = B || F;
+    d.pop = d.pop.map((v, i) => { const y = YRS0 + i * YSTEP; if (y >= L[L.length - 1][0]) return v; let k = 1; while (L[k][0] <= y) k++; const [a, p] = L[k - 1], [z, q] = L[k], u = (y - a) / (z - a); return B ? p * Math.pow(q / p, u) * 1e6 / d.f : v * (p + (q - p) * u); }); }
   CINFO = CTAB.map(code => ({ code, n: 0, s: S.countries[code] }));
   for (let i = 0; i < N; i++) if (CTY[i] >= 0) CINFO[CTY[i]].n++;
+  loadPeople(pe);
   WONDERS.forEach(w => { const [x, y] = projectLL(w.lon, w.lat); w.x = x; w.yy = y; w.h = pickHex(x, y); });
   CITIES.forEach(c => c.pop = t => cityPop(c, t));
 }
@@ -147,35 +141,57 @@ let SNAP = null; // for every year from 1700, the number of the map in force
 function snapIndex(t) { if (!SNAP || SNAP.of !== G.years) { const Y = G.years, o = new Uint16Array(Y[Y.length - 1] - YRS0 + 1); for (let i = 0, k = 0; i < o.length; i++) { while (k + 1 < Y.length && Y[k + 1] <= YRS0 + i) k++; o[i] = k; } o.of = Y; SNAP = o; }
   const i = Math.floor(t) - YRS0; return i <= 0 ? 0 : SNAP[i < SNAP.length ? i : SNAP.length - 1]; }
 
-// polity aggregates (cached per snapshot)
-const shareCache = {};
-function polityShares(si) {
-  if (shareCache[si]) return shareCache[si];
-  const arr = POL[si], m = {};
-  for (const i of LANDH) { const p = arr[i], c = CTY[i]; if (p < 0 || c < 0) continue; (m[p] = m[p] || {}); m[p][c] = (m[p][c] || 0) + 1; }
-  const out = {};
-  const cin = {}; for (const c of CITIES) { const p = arr[c.h], k = CTY[c.h]; if (p < 0 || k < 0) continue; ((cin[p] = cin[p] || {})[k] = cin[p][k] || []).push(c); }
-  for (const p in m) out[p] = Object.entries(m[p]).map(([c, n]) => [+c, n / CINFO[c].n, (cin[p] && cin[p][c]) || []]);
-  return (shareCache[si] = out);
-}
-// a part of a country holds its share of the land AND of the people where they actually lived: 25% by area, 75% by that year's city population
-// (the Thirteen Colonies held almost all of America's people in 1776 on a small part of its land). A whole country still adds up to exactly 1.
-const ccityCache = {}; let ccityAll = null;
-function countryCityPop(c, t) { const k = c + ':' + t; if (k in ccityCache) return ccityCache[k];
-  if (!ccityAll) { ccityAll = {}; for (const x of CITIES) { const kk = CTY[x.h]; if (kk >= 0) (ccityAll[kk] = ccityAll[kk] || []).push(x); } }
-  let v = 0; for (const x of ccityAll[c] || []) v += cityPop(x, t); return (ccityCache[k] = v); }
-// The United States filled in from east to west, so land is a poor guide to where its people were: there the share follows its towns, with a low floor for the frontier
-const SHARE_RULE = { USA: { w: 0.62, lo: 0.1 } };
-function shareAt(entry, t) { const [c, area, cs] = entry; if (!cs) return area; const all = countryCityPop(c, t); if (!(all > 0)) return area; let inn = 0; for (const x of cs) inn += cityPop(x, t); const R_ = SHARE_RULE[CTAB[c]], w = R_ ? R_.w : (window.W_CITY ?? 0.55), lo = R_ ? R_.lo : 0.6; return (1 - w) * area + w * Math.max(area * lo, Math.min(inn / all, area * 15)); } // between 0.6 and 15 times its share of the land: one port town must not carry a tenth of Russia, and a land without big towns still has its farmers
+// ---------- where the people lived ----------
+// Every land tile carries a share of the people of its present-day country. The towns of the game stand on their own tiles with their people of the year. The rest,
+// the country people, are spread by soil and climate and by the towns within reach: land without a town for hundreds of miles is all but empty (Siberia, the
+// American West before 1850). For 34 countries the censuses say how many lived in each great region; there the spread only decides within a region (tools/world/people).
+const RURAL = { ep: 0.0081, al: 0.563, sg: 110.0, g0: 12.0, ka: 0.8, soil: [0.0, 0.0, 0.0, 1.0, 0.96, 1.221, 0.245, 0.14, 0.201, 0.029, 0.0, 0.497, 0.741, 0.658], reach: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.49, 1.0, 0.74, 1.49, 1.0, 1.0, 0.69, 1.0] }; // soil and reach by terrain, fitted to 109 known shares
+let PLACE = null, LOCX = null, REGN = null, REGT = null; // country -> its tiles, towns and regions; tile -> its place in that list
+function loadPeople(pe) { REGN = pe.regions; REGT = new Uint16Array(N); let i = 0; for (let k = 0; k < pe.tiles.length; k += 2) { if (pe.tiles[k]) REGT.fill(pe.tiles[k], i, i + pe.tiles[k + 1]); i += pe.tiles[k + 1]; }
+  PLACE = {}; LOCX = new Int32Array(N).fill(-1); const n = {}; for (const h of LANDH) { const c = CTY[h]; if (c < 0) continue; const L = PLACE[c] || (PLACE[c] = { c, hx: [] }); LOCX[h] = L.hx.length; L.hx.push(h); }
+  for (const x of CITIES) { const L = PLACE[CTY[x.h]]; if (L) (L.own = L.own || []).push(x); } }
+function placeOf(c) { const L = PLACE[c]; if (!L || L.at) return L; // on first use: the towns within reach of every tile, and its region
+  const n = L.hx.length, at = new Int32Array(n + 1), who = [], K = []; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const h of L.hx) { x0 = Math.min(x0, HX[h]); x1 = Math.max(x1, HX[h]); y0 = Math.min(y0, HY[h]); y1 = Math.max(y1, HY[h]); }
+  const far = RURAL.sg * 8, near = CITIES.filter(q => HX[q.h] > x0 - far && HX[q.h] < x1 + far && HY[q.h] > y0 - far && HY[q.h] < y1 + far);
+  L.hx.forEach((h, k) => { const sg = RURAL.sg * RURAL.reach[TER[h]], cut = sg * 5.5; for (const q of near) { const dx = HX[h] - HX[q.h], dy = HY[h] - HY[q.h]; if (dx > cut || dx < -cut || dy > cut || dy < -cut) continue; const d = Math.sqrt(dx * dx + dy * dy); if (d < cut) { who.push(q.k); K.push(Math.exp(-d / sg)); } } at[k + 1] = who.length; });
+  L.at = at; L.who = Uint16Array.from(who); L.K = Float32Array.from(K); L.own = L.own || [];
+  const code = CTAB[c], R_ = []; REGN.forEach((r, i) => { if (r[0] === code) R_.push(i + 1); });
+  if (R_.length) { L.reg = Uint8Array.from(L.hx, h => R_.indexOf(REGT[h]) + 1); L.defs = R_.map(i => REGN[i - 1]);
+    for (let k = 0; k < n; k++) if (!L.reg[k]) { let bd = 1e18, b = 1; for (let m = 0; m < n; m++) if (REGT[L.hx[m]] && L.reg[m]) { const dx = HX[L.hx[m]] - HX[L.hx[k]], dy = HY[L.hx[m]] - HY[L.hx[k]], d = dx * dx + dy * dy; if (d < bd) { bd = d; b = L.reg[m]; } } L.reg[k] = b; } } // a tile the map made into land for a port
+  L.raw = {}; L.ppl = new Map(); return L; }
+function ruralAt(L, dec) { let w = L.raw[dec]; if (w) return w; const n = L.hx.length, q = L.q || (L.q = {}); w = new Float32Array(n);
+  const m = new Float32Array(CITIES.length); for (const k of new Set(L.who)) m[k] = Math.pow(Math.max(cityPop(CITIES[k], dec), .001), RURAL.al);
+  for (let k = 0; k < n; k++) { let g = 0; for (let j = L.at[k]; j < L.at[k + 1]; j++) g += m[L.who[j]] * L.K[j]; g /= RURAL.g0; w[k] = RURAL.soil[TER[L.hx[k]]] * (RURAL.ep + g / (1 + g) * (1 + RURAL.ka * Math.log(1 + g))) + 1e-9; }
+  return (L.raw[dec] = w); }
+function regAt(d, t) { const Y = d[2], V = d[3]; if (t <= Y[0]) return V[0]; for (let k = 1; k < Y.length; k++) if (t <= Y[k]) return V[k - 1] * Math.pow(V[k] / V[k - 1], (t - Y[k - 1]) / (Y[k] - Y[k - 1])); return V[V.length - 1]; }
+// thousands of people on every tile of a country in year t, in the order of PLACE[c].hx
+function peopleOf(c, t) { const L = placeOf(c), s = CINFO[c].s; if (!L || !s) return null; let o = L.ppl.get(t); if (o) return o;
+  const n = L.hx.length, P = sv(s.pop, t) * s.f / 1000, w = ruralAt(L, Math.round(t / 10) * 10); o = new Float32Array(n);
+  let U = 0; for (const x of L.own) U += cityPop(x, t); const kk = U > 0 ? Math.min(1, .85 * P / U) : 0; for (const x of L.own) o[LOCX[x.h]] += cityPop(x, t) * kk; const rest = P - U * kk;
+  if (!L.reg) { let W = 0; for (let k = 0; k < n; k++) W += w[k]; const f = rest / W; for (let k = 0; k < n; k++) o[k] += w[k] * f; }
+  else { const m = L.defs.length, T = L.defs.map(d => regAt(d, t)), sum = T.reduce((a, b) => a + b, 0), ur = new Float64Array(m), W = new Float64Array(m); for (let k = 0; k < n; k++) { ur[L.reg[k] - 1] += o[k]; W[L.reg[k] - 1] += w[k]; }
+    const ru = T.map((v, i) => { const g = v / sum * P; return W[i] > 0 ? Math.max(g - ur[i], .12 * g) : 0; }), S_ = ru.reduce((a, b) => a + b, 0); for (let k = 0; k < n; k++) { const i = L.reg[k] - 1; o[k] += w[k] / W[i] * ru[i] * rest / S_; } }
+  if (L.ppl.size > 24) L.ppl.delete(L.ppl.keys().next().value); L.ppl.set(t, o); return o; }
+// a set of tiles as [country, its tiles there]; the figures of such a set in a year
+function tilesBy(hexes) { const m = new Map(); for (const h of hexes) { const c = CTY[h]; if (c < 0 || LOCX[h] < 0) continue; const a = m.get(c); if (a) a.push(h); else m.set(c, [h]); } return [...m]; }
 function aggShares(shares, t) {
   let pop = 0, gdp = 0, le = 0, lit = 0;
-  for (const e of shares) { const c = e[0], s = CINFO[c].s; if (!s) continue; const sh = shareAt(e, t); const p = sv(s.pop, t) * s.f * sh; pop += p; gdp += p * sv(s.gdp, t); le += p * sv(s.le, t); lit += p * sv(s.lit, t); }
+  for (const [c, hx] of shares) { const s = CINFO[c].s, o = s && peopleOf(c, t); if (!o) continue; let p = 0; if (hx.length === o.length) p = sv(s.pop, t) * s.f; else { for (const h of hx) p += o[LOCX[h]]; p *= 1000; } pop += p; gdp += p * sv(s.gdp, t); le += p * sv(s.le, t); lit += p * sv(s.lit, t); }
   return pop > 0 ? { pop, gdp, gdppc: gdp / pop, le: le / pop, lit: lit / pop } : { pop: 0, gdp: 0, gdppc: 0, le: 0, lit: 0 };
 }
-function polityStats(p, t) { const sh = polityShares(snapIndex(t))[p]; if (sh) return aggShares(sh, t);
+// all states and peoples of a year at once: Map(number of the state -> its figures)
+const polCache = new Map();
+function politiesAt(t) { let M = polCache.get(t); if (M) return M; const arr = POL[snapIndex(t)], A = new Map();
+  for (const cc in PLACE) { const c = +cc, s = CINFO[c].s, L = PLACE[c], o = s && peopleOf(c, t); if (!o) continue; const g = sv(s.gdp, t), le = sv(s.le, t), li = sv(s.lit, t); let lp = -9, a = null;
+    for (let k = 0; k < o.length; k++) { const p = arr[L.hx[k]]; if (p < 0) continue; if (p !== lp) { a = A.get(p); if (!a) A.set(p, a = [0, 0, 0, 0]); lp = p; } const v = o[k]; a[0] += v; a[1] += v * g; a[2] += v * le; a[3] += v * li; } }
+  M = new Map(); for (const [p, a] of A) M.set(p, a[0] > 0 ? { pop: a[0] * 1000, gdp: a[1] * 1000, gdppc: a[1] / a[0], le: a[2] / a[0], lit: a[3] / a[0] } : { pop: 0, gdp: 0, gdppc: 0, le: 0, lit: 0 });
+  if (polCache.size > 40) polCache.delete(polCache.keys().next().value); polCache.set(t, M); return M; }
+function polityStats(p, t) { const r = politiesAt(t).get(+p); if (r) return r;
   // a state that exists only in this game (e.g. the Confederate States if you let the South go): measured from the land it holds
-  if (typeof state !== 'undefined' && state && state.lost && typeof sharesOf === 'function') { const hx = []; for (const h in state.lost) if (state.lost[h] === p) hx.push(+h); if (hx.length) return aggShares(sharesOf(hx), t); }
+  if (typeof state !== 'undefined' && state && state.lost) { const hx = []; for (const h in state.lost) if (state.lost[h] === p) hx.push(+h); if (hx.length) return aggShares(tilesBy(hx), t); }
   return null; }
+// one state through the years, without counting all the others
+function polityOver(p, years, key) { return years.map(y => { const arr = POL[snapIndex(y)], hx = []; for (const i of LANDH) if (arr[i] === p) hx.push(i); return hx.length ? aggShares(tilesBy(hx), y)[key] : null; }); }
 function pcode(p) { return G.pnames[p]; }
 function eraName(code, t) { const e = ERA_NAMES[code]; if (!e) return code; let n = e[0][1]; e.forEach(([y, nm]) => { if (t >= y) n = nm; }); return n; }
 function pdisplay(p, t) { const c = pcode(p); return ERA_NAMES[c] ? eraName(c, t) : c; }
@@ -203,13 +219,7 @@ function llOf(i) { // lon/lat of a hex centre
 const natHexCache = {};
 function nationHexesC(nat, t) { const y = landYear(nat, t), key = nat.id + ':' + snapIndex(y) + (isRaj(nat, y) ? 'r' : ''); return natHexCache[key] || (natHexCache[key] = nationHexes(nat, t)); }
 const natShareCache = {};
-function nationShares(nat, t) { // land share AND the cities inside, the same measure as the player's own stats (the Thirteen Colonies were small in land but held most Americans)
-  const hx = nationHexesC(nat, t), key = nat.id + ':' + snapIndex(t) + ':' + hx.length; if (natShareCache[key]) return natShareCache[key];
-  const hs = new Set(hx), m = {}, cin = {};
-  for (const i of hx) { const c = CTY[i]; if (c >= 0) m[c] = (m[c] || 0) + 1; }
-  for (const x of CITIES) if (hs.has(x.h) && CTY[x.h] >= 0) (cin[CTY[x.h]] = cin[CTY[x.h]] || []).push(x);
-  return (natShareCache[key] = Object.entries(m).map(([c, n]) => [+c, n / CINFO[c].n, cin[c] || []]));
-}
+function nationShares(nat, t) { const hx = nationHexesC(nat, t), key = nat.id + ':' + snapIndex(landYear(nat, t)) + ':' + hx.length; return natShareCache[key] || (natShareCache[key] = tilesBy(hx)); }
 // ---- home and overseas. A nation's people, income per person, life expectancy and literacy are those of its home
 // territory: the land joined to its capital, allowing a hop over one sea tile (so Japan's islands, Britain and Ireland,
 // Denmark's islands count as one). Colonies beyond the sea are kept apart in `col`, so that British India does not
@@ -238,7 +248,7 @@ function homeSplit(hx, nat, t, ver = '') {
 }
 function realOfHexes(hx, nat, t, ver, whole) {
   const sp = homeSplit(hx, nat, t, ver); if (!sp.over.length) return whole();
-  const h = aggShares(sharesOf(sp.home), t), o = aggShares(sharesOf(sp.over), t); h.col = { pop: o.pop, gdp: o.gdp }; return h;
+  const h = aggShares(tilesBy(sp.home), t), o = aggShares(tilesBy(sp.over), t); h.col = { pop: o.pop, gdp: o.gdp }; return h;
 }
 function nationReal(nat, t) { return realOfHexes(nationHexesC(nat, t), nat, t, '', () => aggShares(nationShares(nat, t), t)); }
 function nationCities(nat, t) { const hs = new Set(nationHexesC(nat, t)); return CITIES.filter(c => hs.has(c.h) && cityPop(c, t) > 0).sort((a, b) => cityPop(b, t) - cityPop(a, t)); }
@@ -287,18 +297,19 @@ const SC_CIVIDIS = [[0, 32, 77], [65, 77, 108], [124, 123, 120], [187, 175, 113]
 const SC_DIVERGE = [[178, 45, 45], [222, 140, 110], [232, 229, 210], [120, 190, 125], [25, 130, 85]];
 const LENSES = {
   political: { n: 'Political' }, terrain: { n: 'Terrain' },
-  population: { n: 'Population', ic: '👥', unit: 'people per km²', scale: SC_INFERNO, v: (i, t) => hexDensity(i, t), tr: v => Math.log10(Math.max(v, 0.1) / 0.3) / Math.log10(3000 / 0.3), legend: ['0.3', '3', '30', '300', '3000'], src: 'Gapminder & UN WPP via Our World in Data; cities: Chandler, Bairoch, UN WUP' },
+  population: { n: 'Population', ic: '👥', unit: 'people per km²', scale: SC_INFERNO, v: (i, t) => hexDensity(i, t), tr: v => Math.log10(Math.max(v, 0.1) / 0.3) / Math.log10(3000 / 0.3), legend: ['0.3', '3', '30', '300', '3000'], src: 'Gapminder & UN WPP via Our World in Data, national censuses; cities: Chandler, Bairoch, UN WUP' },
   prosperity: { n: 'Prosperity', ic: '$', unit: 'GDP per person (2011 $)', scale: SC_INCOME, v: (i, t) => hexC(i, 'gdp', t), tr: v => Math.log10(v / 400) / Math.log10(250), legend: ['$400', '$2K', '$10K', '$40K', '$100K'], src: 'Maddison Project Database 2020' },
   growth: { n: 'Economic growth', ic: '↗', unit: 'GDP per person, % a year over 20 years', scale: SC_DIVERGE, v: (i, t) => { const a = hexC(i, 'gdp', Math.max(1700, t - 20)), b = hexC(i, 'gdp', t); return a && b && t - 20 >= 1700 ? (Math.pow(b / a, 1 / 20) - 1) * 100 : null; }, tr: v => (v + 2) / 8, legend: ['−2%', '0%', '+2%', '+4%', '+6%'], src: 'Maddison Project Database 2020' },
   popgrowth: { n: 'Population growth', ic: '⇡', unit: 'people, % a year over 20 years', scale: SC_DIVERGE, v: (i, t) => { const a = hexDensity(i, Math.max(1700, t - 20)), b = hexDensity(i, t); return a && b && t - 20 >= 1700 ? (Math.pow(b / a, 1 / 20) - 1) * 100 : null; }, tr: v => (v + 1) / 4, legend: ['−1%', '0%', '+1%', '+2%', '+3%'], src: 'Gapminder & UN WPP via Our World in Data' },
   output: { n: 'Economic density', ic: '⚒', unit: 'GDP per km² (2011 $)', scale: SC_INFERNO, v: (i, t) => { const d = hexDensity(i, t), g = hexC(i, 'gdp', t); return d && g ? d * g : null; }, tr: v => Math.log10(Math.max(v, 1) / 1e3) / Math.log10(1e5), legend: ['$1K', '$10K', '$100K', '$1M', '$100M'], src: 'Maddison 2020 × population density' },
   health: { n: 'Life expectancy', ic: '✚', unit: 'years at birth', scale: SC_VIRIDIS, v: (i, t) => hexC(i, 'le', t), tr: v => (v - 25) / 60, legend: ['25', '40', '55', '70', '85'], src: 'Gapminder, UN WPP & IHME via Our World in Data' },
-  literacy: { n: 'Literacy', ic: '✒', unit: '% of adults', scale: SC_CIVIDIS, v: (i, t) => hexC(i, 'lit', t), tr: v => v / 100, legend: ['0%', '25%', '50%', '75%', '100%'], src: 'Our World in Data literacy compilation' },
+  literacy: { n: 'Literacy', ic: '✒', unit: '% of adults', scale: SC_CIVIDIS, v: (i, t) => hexC(i, 'lit', t), tr: v => v / 100, legend: ['0%', '25%', '50%', '75%', '100%'], src: 'National censuses and UNESCO; before the first count estimates from signatures and church books' },
   elevation: { n: 'Elevation', ic: '▲', unit: 'metres (approx.)', scale: [[34, 92, 60], [120, 150, 80], [190, 165, 110], [150, 110, 80], [245, 245, 250]], v: (i) => G.elev[i] * 10, tr: v => Math.sqrt(v / 3500), legend: ['0', '220', '900', '2000', '3500'], src: 'Natural Earth relief, generalised to the hex grid' },
 };
-function hexC(i, key, t) { const c = CTY[i]; if (c < 0 || !CINFO[c].s) return null; return sv(CINFO[c].s[key], t); }
+// what a country's series says of a tile; nothing where a people without a state lived, whom those series do not count
+function hexC(i, key, t) { const c = CTY[i]; if (c < 0 || !CINFO[c].s) return null; const p = polAt(snapIndex(t), i); return p < 0 || NATIVE.has(p) ? null : sv(CINFO[c].s[key], t); }
 let HEXAREA = 1;
-function hexDensity(i, t) { const c = CTY[i]; if (c < 0 || !CINFO[c].s) return null; const s = CINFO[c].s; let p = sv(s.pop, t) * s.f / CINFO[c].n; const city = CHEX[i]; if (city) p += cityPop(city, t) * 1000; return p / HEXAREA; }
+function hexDensity(i, t) { const c = CTY[i]; if (c < 0 || !CINFO[c].s || LOCX[i] < 0) return null; return peopleOf(c, t)[LOCX[i]] * 1000 / HEXAREA; }
 
 function hexPath(g, x, y, r) { g.moveTo(x + r * 0.866, y - r * 0.5); g.lineTo(x + r * 0.866, y + r * 0.5); g.lineTo(x, y + r); g.lineTo(x - r * 0.866, y + r * 0.5); g.lineTo(x - r * 0.866, y - r * 0.5); g.lineTo(x, y - r); g.closePath(); }
 function noise(i) { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); }
@@ -498,7 +509,7 @@ function drawMiniLegend() {
   el.style.display = 'block';
   const key = view.lens; if (el.dataset.k === key) return; el.dataset.k = key;
   const grad = [0, .25, .5, .75, 1].map(u => lerpCol(lz.scale, u)).join(',');
-  el.innerHTML = `<div class="lg-h"><span class="lg-ic">${lz.ic || '◈'}</span><div><div class="lg-t">${lz.n}</div><div class="lg-u">${lz.unit}</div></div></div><div class="lg-bar" style="background:linear-gradient(90deg,${grad})"></div><div class="lg-l">${lz.legend.map(x => `<span>${x}</span>`).join('')}</div>${lz.src ? `<div class="lg-s">${lz.src}</div>` : ''}`;
+  el.innerHTML = `<div class="lg-h"><span class="lg-ic">${lz.ic || '◈'}</span><div><div class="lg-t">${lz.n}</div><div class="lg-u">${lz.unit}</div></div></div><div class="lg-bar" style="background:linear-gradient(90deg,${grad})"></div><div class="lg-l">${lz.legend.map(x => `<span>${x}</span>`).join('')}</div>${/^(prosperity|growth|output|health|literacy)$/.test(key) ? '<div class="lg-s"><i class="lg-n"></i>Peoples without a state: no figures</div>' : ''}${lz.src ? `<div class="lg-s">${lz.src}</div>` : ''}`;
 }
 
 // ===================== INPUT =====================
@@ -576,17 +587,17 @@ function showCity(c, panel) {
 function dchip(d, fut) { const D = DISTRICTS[d[0]] || [d[0], '#ccc']; return `<span class="dchip${fut ? ' fut' : ''}" style="--c:${D[1]}">${D[0]}<em>${fut ? 'from ' : 'since '}${d[1]}</em></span>`; }
 function showHex(i) {
   const t = view.year, si = snapIndex(t), p = isLand(i) ? polAt(si, i) : -1, c = CTY[i];
-  let html = `<div class="kicker">${TER_NAMES[TER[i]]}${TER_YIELD[TER[i]] ? ' · ' + TER_YIELD[TER[i]] : ''}${isLand(i) ? ' · ~' + (G.elev[i] * 10).toLocaleString('en-US') + ' m' : ''}</div>`;
+  let html = `<div class="kicker">${TER_NAMES[TER[i]]}${TER_YIELD[TER[i]] ? ' · ' + TER_YIELD[TER[i]] : ''}${isLand(i) ? ' · ~' + (G.elev[i] * 10).toLocaleString('en-US') + ' m' + (d => d == null ? '' : ' · ' + (d < .1 ? 'almost nobody lives here' : '~' + (d < 10 ? +d.toFixed(1) : Math.round(d).toLocaleString('en-US')) + ' people per km²'))(hexDensity(i, t)) : ''}</div>`;
   { const sx = window.siteAt && siteAt(i, t); if (sx) html += `<div class="site${sx.off ? ' off' : ''}"><b>${esc(sx.name)}</b><span>${sx.txt} · ${sx.off ? (t < sx.y0 ? 'opens ' + sx.y0 : 'closed ' + sx.y1) : sx.y1 > 9000 ? 'its future is your decision' : sx.y1 ? sx.y0 + '–' + sx.y1 : 'since ' + sx.y0}</span>${typeof RES_KIND !== 'undefined' && !sx.off ? `<span>Adds ${(RES_KIND[sx.kind][1] * 100).toFixed(1)}% production per tile to the nation that holds it</span>` : ''}</div>`; }
   if (p >= 0) {
     const mine = window.isPlayerPid && isPlayerPid(p), st = mine ? playerStats(t) : polityStats(p, t), nm = pdisplay(p, t), cities = CITIES.filter(x => polAt(si, x.h) === p && cityPop(x, t) > 0).sort((a, b) => cityPop(b, t) - cityPop(a, t)).slice(0, 6);
     const hexes = []; for (let k = 0; k < N; k++) if (polAt(si, k) === p) hexes.push(k); view.highlight = hexes;
-    const series = YRS.map(y => { const sh = polityShares(snapIndex(y))[p]; return sh ? aggShares(sh, y).gdp : null; });
+    const series = polityOver(p, YRS, 'gdp');
     html += `<h2 class="title own" style="--pc:${pcolor(p)}">${typeof flagTag === 'function' ? flagTag(pcode(p), t) : ''}${esc(nm)}</h2><div class="sub">${NATIVE.has(p) ? 'Indigenous nation · ' : ''}${mine ? 'Your nation · ' : ''}${hexes.length} tiles · borders as of ${G.years[si]}</div>`;
     { const r = window.rulerLine ? rulerLine(pcode(p), t) : ''; if (r && !mine) html += `<div class="sub">${t}: <b>${esc(r)}</b></div>`; }
-    if (st && st.pop > 0) html += statBlock([[fmtN(st.pop), 'People'], [fmt$(st.gdp), 'GDP'], [fmtPc(st.gdppc), 'Per person'], [st.le.toFixed(0), 'Life exp.'], [st.lit.toFixed(0) + '%', 'Literacy']]) +
+    if (NATIVE.has(p)) html += (st && st.pop > 0 ? statBlock([[fmtN(st.pop), 'People, estimated']]) : '') + `<div class="note">Income, life expectancy and literacy of peoples without a state aren't in the country datasets, so none are shown here.</div>`;
+    else if (st && st.pop > 0) html += statBlock([[fmtN(st.pop), 'People'], [fmt$(st.gdp), 'GDP'], [fmtPc(st.gdppc), 'Per person'], [st.le.toFixed(0), 'Life exp.'], [st.lit.toFixed(0) + '%', 'Literacy']]) +
       `<div class="sec">GDP of this polity's territory over time</div>${spark(series, YRS, t, { log: true })}`;
-    if (NATIVE.has(p)) html += `<div class="note">Population and GDP for Indigenous nations aren't in the country datasets, so none are shown here.</div>`;
     if (cities.length) html += `<div class="sec">Largest cities</div><div class="list">${cities.map(x => `<button onclick="showCity(CITIES[${x.k}])"><b class="tw">${window.townTag && window.HAS_GL !== false ? townTag(x, t) : ''}${esc(x.n)}</b><span>${fmtN(cityPop(x, t) * 1000)}</span></button>`).join('')}</div>`;
   } else html += `<h2 class="title">${TER[i] < 3 ? TER_NAMES[TER[i]] : 'Unclaimed land'}</h2>`;
   if (c >= 0 && CINFO[c].s) { const s = CINFO[c].s; html += `<div class="sec">Present-day ${esc(s.n)} · ${t}</div>` + statBlock([[fmtN(cval(CTAB[c], 'pop', t)), 'People'], [fmtPc(cval(CTAB[c], 'gdp', t)), 'GDP/person'], [cval(CTAB[c], 'le', t).toFixed(1), 'Life exp.']]);
@@ -601,7 +612,7 @@ function showWonder(w) {
 function bonusText(b) { const o = []; if (b.cul) o.push(`+${b.cul} culture/turn`); if (b.sci) o.push(`+${Math.round(b.sci * 100)}% science`); if (b.g) o.push(`+${b.g}% economy/turn`); if (b.stab) o.push(`+${b.stab} stability`); if (b.prod) o.push(`+${Math.round(b.prod * 100)}% production`); if (b.pop) o.push(`+${b.pop}% population/turn`); if (b.le) o.push(`+${b.le} life exp./turn`); if (b.lit) o.push(`+${b.lit} literacy/turn`); return o.join(' · ') || '—'; }
 
 // ===================== ADVISORS & EXPLORER =====================
-function majorPolities(t) { const si = snapIndex(t), sh = polityShares(si); return Object.keys(sh).map(Number).filter(p => !NATIVE.has(p)).map(p => [p, aggShares(sh[p], t)]).filter(x => x[1].pop > 0); }
+function majorPolities(t) { return [...politiesAt(t)].filter(x => !NATIVE.has(x[0]) && x[1].pop > 0); }
 function showAdvisors() {
   const t = view.year, M = majorPolities(t), byG = [...M].sort((a, b) => b[1].gdp - a[1].gdp), byPc = [...M].filter(x => x[1].pop > 1e6).sort((a, b) => b[1].gdppc - a[1].gdppc);
   const cities = CITIES.map(c => [c, cityPop(c, t)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
@@ -639,7 +650,7 @@ function showExplorer() {
   openPanel(`<div class="kicker">Explorer · ${t}${t > 2025 ? ' (projected)' : ''}</div><h2 class="title">Countries in present-day borders</h2>
   ${sc}<div class="tbl"><table><thead><tr>${H('n', 'Country')}${H('pop', 'People')}${H('gdp', 'GDP')}${H('gdppc', '$/person')}${H('le', 'Life')}${H('lit', 'Lit.')}</tr></thead><tbody>
   ${rows.map(r => `<tr onclick="exHL('${r.k}')"><td>${typeof flagTag === 'function' ? flagTag(r.k, 2026) || '<span class="flg none"></span>' : ''}${esc(r.n)}</td><td>${fmtN(r.pop)}</td><td>${fmt$(r.gdp)}</td><td>${fmtPc(r.gdppc)}</td><td>${r.le.toFixed(0)}</td><td>${r.lit.toFixed(0)}</td></tr>`).join('')}</tbody></table></div>
-  <div class="note">Sources: Maddison Project Database 2020 (GDP/person, 2011 int$; after 2018 a convergence projection), Gapminder & UN WPP (population, medium projection), Gapminder/UN/IHME (life expectancy; after 2016 projected), OWID literacy compilation. Values for whole countries; the map only shows the part inside the frame.</div>`, 'wide');
+  <div class="note">Sources: Maddison Project Database 2020 (GDP/person, 2011 int$; after 2018 a convergence projection), Gapminder & UN WPP, corrected by national censuses (population, medium projection), Gapminder/UN/IHME (life expectancy; after 2016 projected), national censuses & UNESCO (literacy). Values are for whole present-day countries.</div>`, 'wide');
 }
 function exHL(k) { const ci = CTAB.indexOf(k); const hx = []; for (let i = 0; i < N; i++) if (CTY[i] === ci) hx.push(i); view.highlight = hx; if (hx.length) { let sx = 0, sy = 0; hx.forEach(i => { sx += HX[i]; sy += HY[i]; }); flyTo(sx / hx.length, sy / hx.length, Math.max(cam.s, 0.12)); } draw(); }
 
