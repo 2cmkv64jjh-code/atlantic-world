@@ -2,7 +2,7 @@
 // Every town on the flat map is a small model of its country, its size and its age, drawn once from the air and kept as a picture:
 // gables and spires, tiled courts and domes, minarets, pagodas, temple towers, then chimneys, tenements and towers of glass.
 import * as THREE from 'three';
-import { kit, models, wonderSprite } from './wonders3d.js?v=eaa44458dd';
+import { kit, models, wonderSprite } from './wonders3d.js?v=f11ab49e20';
 const { box, cyl, cone, dome, block, gable, hip, eaves, put, ball, tree, poly, lathe, paint } = kit, PI = Math.PI, TAU = PI * 2, cos = Math.cos, sin = Math.sin;
 const STY = {
   north: { w: ['#e8dfcb', '#dccba8', '#b8674c', '#efe7d6', '#c98f68', '#d9d3c4'], r: ['#8a4a3a', '#74463a', '#5c626a', '#99523c'], k: 'gable', t: '#4a7034' }, med: { w: ['#f1e4c6', '#e9d2a2', '#f5ecda', '#e3bd8c', '#eed9b4'], r: ['#c4633f', '#b8593a', '#cc7048'], k: 'hip', t: '#47693a' },
@@ -48,4 +48,4 @@ window.townPicture = (tier, era, sty) => { const c = wonderSprite(`town.${tier}.
 window.townKind = (p, t) => [p < 15 ? 0 : p < 100 ? 1 : p < 700 ? 2 : p < 4000 ? 3 : 4, t < 1890 ? 0 : t < 1935 ? 1 : t < 1985 ? 2 : 3];
 // the same picture for a list: an empty place that is filled when the picture is drawn
 const fill = () => { const l = document.querySelectorAll('i.twn:not(.on)'); let left = 0; for (const e of l) { const [t, a, s] = e.dataset.t.split('.'), p = window.townPicture(+t, +a, s); if (!p) { left++; continue; } e.style.backgroundImage = `url(${p.url || (p.url = p.toDataURL('image/png'))})`; e.classList.add('on'); } if (left) setTimeout(fill, 140); };
-window.townTag = (c, y) => { const [t, a] = window.townKind(window.cityPopOf ? window.cityPopOf(c, y) : 50, y); setTimeout(fill, 40); return `<i class="twn" data-t="${t}.${a}.${window.cityStyle ? window.cityStyle(c) : 'med'}" aria-hidden="true"></i>`; };
+window.townTag = (c, y) => { const [t, a] = window.townKind(window.cityPopOf ? window.cityPopOf(c, y) : 50, y); setTimeout(fill, 40); return `<i class="twn" data-t="${t}.${a}.${window.cityStyle ? window.cityStyle(c, y) : 'med'}" aria-hidden="true"></i>`; };

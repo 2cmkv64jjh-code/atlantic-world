@@ -3,8 +3,8 @@
 // cars and aircraft of each age; and the ribbons that railways, roads and rivers are drawn with.
 import * as THREE from 'three';
 import { makeNoise } from './terrain3d.js?v=fa798e47dc';
-import { kit } from './wonders3d.js?v=eaa44458dd';
-import { tallShip, hullZ, both as twoSided } from './ships.js?v=e0828b7b6b';
+import { kit } from './wonders3d.js?v=f11ab49e20';
+import { tallShip, hullZ, both as twoSided } from './ships.js?v=216d0b2a97';
 const { paint, put, merge, grp, box, cyl, cone, ball, dome, lathe, gable, hip, eaves, beam, ring, ship, lattice, poly } = kit;
 const TAU = Math.PI * 2, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
 

@@ -1,7 +1,7 @@
 // ===================== MACHINES =====================
 // Tractors, harvesters, mine lorries and shovels, for the pictures. The front looks along +z, the ground is y = 0.
 import * as THREE from 'three';
-import { kit } from './wonders3d.js?v=eaa44458dd';
+import { kit } from './wonders3d.js?v=f11ab49e20';
 const { paint, put, grp, box, cyl } = kit;
 const PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C3 = c => new THREE.Color(c), lerp = (a, b, u) => a + (b - a) * u, yAx = V(0, 1, 0), q0 = new THREE.Quaternion(), m0 = new THREE.Matrix4();
 const rod = (a, b, r0, r1, c, n = 8) => { const d = V(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length() || .001, g = paint(new THREE.CylinderGeometry(r1, r0, l, n, 1), c); g.applyMatrix4(m0.compose(V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q0.setFromUnitVectors(yAx, d.normalize()), V(1, 1, 1))); return g; };

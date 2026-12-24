@@ -1,7 +1,7 @@
 // ===================== TRAINS =====================
 // Engines and coaches of the railway age, wheel by wheel, for the pictures. The front looks along +z, the rail head is y = 0.
 import * as THREE from 'three';
-import { kit } from './wonders3d.js?v=eaa44458dd';
+import { kit } from './wonders3d.js?v=f11ab49e20';
 import { mono, shell } from './loft.js?v=8142437cc1';
 const { paint, put, grp, box, cyl } = kit;
 const PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C3 = c => new THREE.Color(c), lerp = (a, b, u) => a + (b - a) * u, yAx = V(0, 1, 0), q0 = new THREE.Quaternion(), m0 = new THREE.Matrix4();

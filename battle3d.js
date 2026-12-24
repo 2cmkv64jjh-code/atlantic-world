@@ -3,13 +3,13 @@
 // armies in miniature, in the dress of their nation and year, marching, firing and breaking as the phases are told. One unit is one field unit (100 by 60).
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/jsm/controls/OrbitControls.js';
-import { _t } from './stage.js?v=c3c4f8abad';
-import { kit } from './wonders3d.js?v=eaa44458dd';
-import { treeGeo, leafGeo } from './citykit.js?v=55aed678d4';
-import { tallShip, both, hullZ } from './ships.js?v=e0828b7b6b';
-import { tank } from './armour.js?v=ffb6681019';
+import { _t } from './stage.js?v=8ef2316671';
+import { kit } from './wonders3d.js?v=f11ab49e20';
+import { treeGeo, leafGeo } from './citykit.js?v=f092434c3d';
+import { tallShip, both, hullZ } from './ships.js?v=216d0b2a97';
+import { tank } from './armour.js?v=7b27fedd93';
 import { warbird, biplane, heavy } from './planes.js?v=80830810ba';
-import { horse } from './beasts.js?v=a6eddf0308';
+import { horse } from './beasts.js?v=46719c3c41';
 import { makeNoise } from './terrain3d.js?v=fa798e47dc';
 const PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C3 = c => new THREE.Color(c), lerp = (a, b, u) => a + (b - a) * u, clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = (a, b, v) => { const u = clamp((v - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
 const { box, cyl, cone, put, paint, block, poly, dome } = kit, { man, dress, rng, fuse, natOf } = _t;

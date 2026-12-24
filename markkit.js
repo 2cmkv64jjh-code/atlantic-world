@@ -1,7 +1,7 @@
 // ===================== PARTS FOR THE SIGHTS OF THE CITIES =====================
 // what marks.js and marks2.js are built of, beside the parts of wonders3d.js
 import * as THREE from 'three';
-import { kit } from './wonders3d.js?v=eaa44458dd';
+import { kit } from './wonders3d.js?v=f11ab49e20';
 export const { paint, put, merge, grp, box, cyl, cone, ball, dome, lathe, quad, arch, poly, gable, hip, eaves, beam, ring, row, lattice, water, tree, fir, cypress, pine, person, horse, block, col, cable } = kit;
 export const PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, lerp = (a, b, u) => a + (b - a) * u;
 export const GOLD = '#d9aa3a', LEAD = '#87918f', PAVE = '#cfc6b2', LAWN = '#6d9450', DARK = '#2e261d', WIN = '#39434f', MARB = '#f1ede3', TILE = '#a8624a';

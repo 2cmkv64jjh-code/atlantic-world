@@ -2,7 +2,7 @@
 // Tanks of three ages, with every link of the track: 1 the rhomboid of 1917, 2 the Second World War, 3 after 1960. The gun looks along +z.
 import * as THREE from 'three';
 import { paint, spin } from './loft.js?v=8142437cc1';
-import { skinOf } from './beasts.js?v=a6eddf0308';
+import { skinOf } from './beasts.js?v=46719c3c41';
 const PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, V = (x, y, z) => new THREE.Vector3(x, y, z), C3 = c => new THREE.Color(c), lerp = (a, b, u) => a + (b - a) * u, yA = V(0, 1, 0), m0 = new THREE.Matrix4(), q0 = new THREE.Quaternion();
 const rod = (a, b, r0, r1, c, n = 10) => { const d = V(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length() || .001; return paint(new THREE.CylinderGeometry(r1, r0, l, n, 1), c).applyMatrix4(m0.compose(V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q0.setFromUnitVectors(yA, d.normalize()), V(1, 1, 1))); };
 const bx = (w, h, d, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => paint(new THREE.BoxGeometry(w, h, d), c).applyMatrix4(m0.compose(V(x, y, z), q0.setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1)));
