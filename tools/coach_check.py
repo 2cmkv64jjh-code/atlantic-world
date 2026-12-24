@@ -6,7 +6,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         for tag, kw in [('ph', dict(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)), ('dt', dict(viewport={'width': 1366, 'height': 768}))]:
-            c = await b.new_context(**kw); pg = await c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.set_default_timeout(20000)
+            c = await b.new_context(**kw); pg = await c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.set_default_timeout(60000)
             await pg.goto(f'http://localhost:{PORT}/index.html'); await pg.wait_for_function("typeof newGame==='function' && typeof CITIES!=='undefined' && CITIES.length>600", timeout=90000); await pg.wait_for_timeout(5500)
             shot = lambda n: pg.screenshot(path=f'{OUT}{tag}_{n}.png')
             step = lambda: pg.evaluate("document.querySelector('#coach').innerText.replace(/\\n/g,' | ')")

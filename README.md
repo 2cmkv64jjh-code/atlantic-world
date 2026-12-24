@@ -891,7 +891,7 @@ The owner asked for the borders to be true to history. Until now the game drew 1
 - The occupations of the Second World War are drawn (Germany in the west and east with the front lines of 1941, 1942 and 1943, Italy, Japan and their allies), those of the First are not. The zones of 1945–49 in Germany are drawn, those in Austria are not.
 - States that fought for their independence are on the map while they lasted: Vermont 1777–91, the Confederacy 1861–65 with the ground the Union armies took each year, the Taiping 1853–64, Texas, Serbia 1807–13, the Rif 1921–26. A playable nation does not lose the land to its rebels (`rebels` in the list of nations): the campaign asks about it in its own events. Not drawn: civil wars without a lasting line and secessions after 1945 that hardly anyone recognised (Katanga, Biafra).
 - Land without a state carries the name of its people: 1,190 states and peoples in all, from the Yolŋu to the Comanche, in a light wash. "Nobody" is left only where nobody lived.
-- After 2012 the borders are held as they were, except for new names.
+- After 2012 the borders are held as they were (Crimea and the Donbas are shown as in 2012), except for new names.
 
 **How it was checked**
 - All 691 towns of the game were read through their whole line of owners, then some 600 places between them, then every tile of Europe.
